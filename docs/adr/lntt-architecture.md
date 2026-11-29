@@ -44,6 +44,24 @@ change that moves the code it describes.
 machine is reached through ports written in the area's terms, and the technology lives only in
 adapters, chosen at the edge.
 
+### Ports and adapters
+
+The terms are those of Alistair Cockburn's *Ports and Adapters*, the architecture also called
+hexagonal.
+
+- **A port** is an interface the area declares for what it needs from outside: in Effect, a
+  `Context.Service`. It belongs to the area that uses it, so it is written in that area's
+  terms (read the board, apply a step) and not in a tool's (`graphql(query)`).
+- **An adapter** is an implementation of a port that translates between the area and one
+  technology: in Effect, a `Layer` that provides the service. The GitHub adapter turns a step
+  into a GraphQL mutation and GitHub's answer into the board's state.
+- **Driving adapters** call the area: the CLI and the library. **Driven adapters** are called
+  by it, through its ports: GitHub, git, the file system, a process.
+
+In object-oriented terms a port is an interface and an adapter an implementation, with two
+constraints: the interface is shaped by its caller, and the implementation is the only place
+that knows the technology.
+
 ### An area and its folders
 
 An area is a feature of `lntt`: `board`, `worktree`, `review`, `ci`, `local` (the project's
