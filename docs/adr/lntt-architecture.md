@@ -11,13 +11,13 @@ tags: [lntt, effect, architecture, hexagonal, ports, adapters, cli, tests]
 `@lntt/lntt` runs on Effect ([effect-in-lntt](./effect-in-lntt.md)), and its services already
 have live and in-memory layers. What the code does not have is one place for each concern:
 
-- **One command is spread across unrelated files.** The board is `board-cli.ts` (arguments),
-  `board/command.ts` (the program), `board.ts` and `board-ready.ts` (rules) and `board/github.ts`
-  (GraphQL), with no name that tells which is which.
+- **One command is spread across unrelated files.** A review is `review-cli.ts` (arguments),
+  `review.ts` (the round), `review-store.ts` (its state) and the modules of `review/`, with no
+  name that tells which is which.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
-  with every command's operations and a generic `graphql(query, vars)`; the board's program sends
-  GraphQL strings through it, so a spec of `lntt board` answers GraphQL, and a board on GitLab
-  would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
+  with every command's operations and a generic `graphql(query, vars)`; the candidate automation
+  sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
+  on GitLab would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
   written inline in several modules, so the worktree workflow is git's worktree, by
   construction.
 - **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
@@ -107,7 +107,9 @@ record, so a static one still fails.
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes.
+the code it fixes. A piece shared across areas that has not moved yet (the configuration, `gh`) is
+imported from where it is, as a named exception to the table in `biome.jsonc` with the issue that
+moves it.
 
 ### Ports in the domain's terms
 

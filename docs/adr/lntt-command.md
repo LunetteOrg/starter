@@ -50,7 +50,7 @@ lntt ci local | candidate | proved
   descriptions, renames by case, and creates and updates the declared views (name,
   layout, filter, visible fields: the inputs the API has) through GitHub's GraphQL API, passing every
   existing option back with its id so no item loses its value
-  (`packages/lntt/src/board/domain/plan.ts`). A change the API cannot make, or a removal, is
+  (`packages/lntt/src/board/domain/plan.ts`, written by `packages/lntt/src/board/adapters/github.ts`). A change the API cannot make, or a removal, is
   printed for a person with its reason, settings page, steps and, for a removal, the
   items or issues it touches. Writes are 1.2 s apart (GitHub's secondary rate limit
   drops faster ones without an error), and `--apply` reads the board back. It stops on
@@ -66,7 +66,8 @@ lntt ci local | candidate | proved
   `--check` exits 1 on any difference, an entry left to a person included.
 - **`lntt board ready --apply` writes only a status value.** It sets the option
   `board.fields.status.ready` on the items of the eligible issues, and creates nothing on
-  the Project; the candidate's merge does the same (`packages/lntt/src/board/domain/ready.ts`).
+  the Project; the candidate's merge does the same (the criteria in
+  `packages/lntt/src/board/domain/ready.ts`, the write in `packages/lntt/src/board/adapters/github.ts`).
 - **What a person types is what an agent runs.** Skills, workflows, git hooks and
   `orca.yaml` call `lntt`, never a package's files by path, with one exception: the
   candidate workflow runs `node packages/lntt/bin/lntt.ts`, because it installs only

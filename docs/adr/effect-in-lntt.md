@@ -117,7 +117,9 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   asynchronously, so a document written before an exit 3 or 4 would arrive cut.
   `runMain`'s own error reporting is off: its log format is not `lntt`'s.
 - **`exit.ts` imports no Effect,** because every command loads it while it reads its
-  arguments, before Effect: a usage error exits 2 having loaded none. `effect/Runtime` and
+  arguments, before Effect: in an area that has not taken the shape of
+  [lntt-architecture](./lntt-architecture.md), a usage error exits 2 having loaded none (on
+  `effect/cli`, `src/main.ts` loads Effect to parse). `effect/Runtime` and
   `NodeRuntime` take about 24 ms each to load (measured on 2026-11-11, `effect` 4.1.4,
   node 24.22.1, median of 11 fresh processes). Running on `runCommand` is what a command
   pays for one way to run: `lntt guide`, which prints a file, took 120 ms before it ran on
