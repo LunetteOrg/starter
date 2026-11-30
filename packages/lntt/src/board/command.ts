@@ -10,14 +10,14 @@ import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { type BoardConfig, describeStep, type Manual, PAUSE_MS, planBoard } from '../board.ts'
-import { holdsLine, type ProjectIssue, type ReadyRules, readyRules } from '../board-ready.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { getValue } from '../config/project.ts'
 import { exit } from '../exit.ts'
 import { Gh, type GhError, GhLive } from '../gh/gh.ts'
 import { runCommand } from '../run-command.ts'
 import { SpawnerLive } from '../spawner.ts'
+import { type BoardConfig, describeStep, type Manual, PAUSE_MS, planBoard } from './domain/plan.ts'
+import { holdsLine, type ProjectIssue, type ReadyRules, readyRules } from './domain/ready.ts'
 import {
   applyStep,
   BoardFailed,

@@ -40,7 +40,7 @@
 
 import { type Automated, matchAutomated } from '../automated.ts'
 import { candidateNumber as numberOf } from '../base/names.ts'
-import type { ReadyRules } from '../board-ready.ts'
+import type { ReadyRules } from '../board/domain/ready.ts'
 
 export interface CandidateConfig {
   // The branch candidates merge into (main).

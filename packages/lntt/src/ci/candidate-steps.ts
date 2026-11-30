@@ -11,7 +11,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { openCandidateOf } from '../base/names.ts'
-import { same } from '../board.ts'
+import { same } from '../board/domain/plan.ts'
 import {
   holdsLine,
   issueOnBoardOf,
@@ -21,7 +21,7 @@ import {
   NotOnBoard,
   waitingOf,
   waitingQuery,
-} from '../board-ready.ts'
+} from '../board/domain/ready.ts'
 import { Gh, type GhOperations } from '../gh/gh.ts'
 import { Git, type GitResult } from '../git/git.ts'
 import { retroComment } from '../pull-request.ts'

@@ -15,7 +15,7 @@
 // over the Gh service too, with the queries and the readings below (waitingQuery and waitingOf,
 // issueQuery, itemsQuery and issueOnBoardOf) and MOVE_TO_READY (src/ci/candidate.ts).
 
-import { same } from './board.ts'
+import { same } from './plan.ts'
 
 export const DEFAULT_READY = 'Ready'
 

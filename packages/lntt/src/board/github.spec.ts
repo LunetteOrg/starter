@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import type { BoardState } from '../board.ts'
 import { Gh } from '../gh/gh.ts'
+import type { BoardState } from './domain/plan.ts'
 import { applyStep } from './github.ts'
 
 // GitHub's GraphQL API that records each request and answers the field query.

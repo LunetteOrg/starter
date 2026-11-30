@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { readyRules } from '../board-ready.ts'
+import { readyRules } from '../board/domain/ready.ts'
 import {
   announce,
   candidateMerged,

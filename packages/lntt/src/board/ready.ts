@@ -3,6 +3,7 @@
 // The queries and how an answer reads are plain logic (src/board-ready.ts).
 
 import * as Effect from 'effect/Effect'
+import { Gh } from '../gh/gh.ts'
 import {
   firstStatusPage,
   firstStatusQuery,
@@ -10,8 +11,7 @@ import {
   type ProjectIssue,
   type ReadyRules,
   type ReadyTarget,
-} from '../board-ready.ts'
-import { Gh } from '../gh/gh.ts'
+} from './domain/ready.ts'
 import { planned } from './github.ts'
 
 // Every open issue of `repo` at the first status of the configured Project. A Project without

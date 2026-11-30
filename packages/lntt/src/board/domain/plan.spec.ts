@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { type BoardConfig, type BoardState, type Count, describeStep, planBoard } from './board.ts'
+import { type BoardConfig, type BoardState, type Count, describeStep, planBoard } from './plan.ts'
 
 // A board as the configuration writes it, and a Project that already has part of it.
 const board = {

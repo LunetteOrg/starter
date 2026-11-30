@@ -8,7 +8,7 @@ import {
   readyRules,
   waitingOf,
   waitingQuery,
-} from './board-ready.ts'
+} from './ready.ts'
 
 const BOARD = {
   github: { project: { owner: 'DemoOrg', number: 1, title: 'Demo' } },

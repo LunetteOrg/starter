@@ -5,9 +5,9 @@
 
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import { type BoardState, BoardUnread, PAUSE_MS, type Step } from '../board.ts'
-import { NotOnBoard } from '../board-ready.ts'
 import { Gh } from '../gh/gh.ts'
+import { type BoardState, BoardUnread, PAUSE_MS, type Step } from './domain/plan.ts'
+import { NotOnBoard } from './domain/ready.ts'
 
 // The board is not what the configuration names, or not read whole (what the plain logic throws
 // as a BoardUnread or a NotOnBoard): an expected failure, said by its message.
