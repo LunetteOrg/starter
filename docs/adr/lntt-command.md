@@ -37,10 +37,11 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** This describes the groups whose code has
   not yet taken the shape of [lntt-architecture](./lntt-architecture.md), where the entry point
-  is one `effect/cli` command in `src/main.ts`. `bin/lntt.ts` dispatches to
+  is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board`. For the
+  others, `bin/lntt.ts` dispatches to
   `src/cli.ts` (configuration, operator, `AGENTS.md`, local apps, viewer, browser),
   `src/check-cli.ts`, `src/branch-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
-  `src/refs-cli.ts`, `src/hook-cli.ts`, `src/board-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
+  `src/refs-cli.ts`, `src/hook-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
   `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
   Effect loads, and runs them on Effect from the group's folder (`src/check/`, `src/dump/`,
   `src/hook/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
@@ -49,7 +50,7 @@ lntt ci local | candidate | proved
   descriptions, renames by case, and creates and updates the declared views (name,
   layout, filter, visible fields: the inputs the API has) through GitHub's GraphQL API, passing every
   existing option back with its id so no item loses its value
-  (`packages/lntt/src/board.ts`). A change the API cannot make, or a removal, is
+  (`packages/lntt/src/board/domain/plan.ts`). A change the API cannot make, or a removal, is
   printed for a person with its reason, settings page, steps and, for a removal, the
   items or issues it touches. Writes are 1.2 s apart (GitHub's secondary rate limit
   drops faster ones without an error), and `--apply` reads the board back. It stops on
@@ -65,7 +66,7 @@ lntt ci local | candidate | proved
   `--check` exits 1 on any difference, an entry left to a person included.
 - **`lntt board ready --apply` writes only a status value.** It sets the option
   `board.fields.status.ready` on the items of the eligible issues, and creates nothing on
-  the Project; the candidate's merge does the same (`packages/lntt/src/board-ready.ts`).
+  the Project; the candidate's merge does the same (`packages/lntt/src/board/domain/ready.ts`).
 - **What a person types is what an agent runs.** Skills, workflows, git hooks and
   `orca.yaml` call `lntt`, never a package's files by path, with one exception: the
   candidate workflow runs `node packages/lntt/bin/lntt.ts`, because it installs only

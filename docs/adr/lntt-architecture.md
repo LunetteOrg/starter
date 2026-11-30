@@ -100,7 +100,14 @@ nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
-above, each turned on for an area when its code takes this shape.
+above, each turned on for an area when its code takes this shape. Biome reads an `import()` as an
+import: the `import()` of `app/` and `live.ts` in `cli/` carries a `biome-ignore` that names this
+record, so a static one still fails.
+
+An area takes this shape in one change, with its tests and the passages of the other records
+that describe its code. Before that change, new code in the area (a new command, a new use case)
+takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
+the code it fixes.
 
 ### Ports in the domain's terms
 
@@ -109,9 +116,9 @@ above, each turned on for an area when its code takes this shape.
 
   ```ts
   class BoardStore extends Context.Service<BoardStore, {
-    readonly read: Effect.Effect<BoardState, BoardFailed>
-    readonly apply: (step: Step) => Effect.Effect<void, BoardFailed>
-  }>()('BoardStore') {}
+    readonly read: (board: BoardRef) => Effect.Effect<BoardState, BoardFailed>
+    readonly apply: (state: BoardState, step: Step) => Effect.Effect<void, BoardFailed>
+  }>()('@lntt/lntt/board/BoardStore') {}
   ```
 
   GraphQL lives in `board/adapters/github.ts` and nowhere else; a board on GitLab is another
@@ -121,6 +128,10 @@ above, each turned on for an area when its code takes this shape.
   worktree, a clone, a Jujutsu workspace, a branch in place) and `History` (how the work is
   recorded and published: commits and a push, Jujutsu changes and bookmarks, a store that is
   published at the end). A use case never names `git add`, a staging area or a worktree.
+- **A port's expected failure is declared in the port's file** (`BoardFailed` in
+  `board/ports/board-store.ts`), as a `Data.TaggedError`: `domain/` imports no Effect, so what a
+  domain function finds wrong it throws as a plain error, and the port's file turns it into the
+  port's failure.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; `loadConfig` is its adapter's. A process
   is started only in `platform/process` (`run`, `which`), used by adapters; a use case never
@@ -154,7 +165,9 @@ above, each turned on for an area when its code takes this shape.
   code of the command that runs, as [lntt-command](./lntt-command.md#decision) asks of a
   group.
 - **`main.ts` gives the exit codes** of [the `lntt` command](./lntt-command.md#decision): a
-  `CliError` is a usage error and exits 2; the rest are
+  `CliError` is a usage error and exits 2, its help and errors on stderr so that stdout carries
+  only a result; an area's expected failure, which its handler labels with the command
+  (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
   use case with its live layers. No file in an area imports `lib/`.
