@@ -71,11 +71,14 @@ const ELIGIBLE: ProjectIssue = {
 }
 
 // `lntt board <args>` on a board in memory: the error it ends with, stdout and stderr.
-const lntt = (...args: string[]) => {
+const lntt = (...args: string[]) => lnttWith(CONFIG, ...args)
+
+// The same, on a configuration of its own.
+const lnttWith = (config: Record<string, unknown>, ...args: string[]) => {
   const memory = BoardStoreMemory({ state: STATE, repository: 'o/r', atFirstStatus: [ELIGIBLE] })
   const layer = Layer.mergeAll(
     memory.layer,
-    Layer.succeed(ProjectConfig)(ProjectConfig.of({ data: Effect.succeed(CONFIG) })),
+    Layer.succeed(ProjectConfig)(ProjectConfig.of({ data: Effect.succeed(config) })),
   )
   return Effect.gen(function* () {
     const exit = yield* Effect.flip(Command.runWith(board, { version: 'test' })(args)).pipe(Effect.option)
@@ -131,6 +134,14 @@ describe('lntt board', () => {
         apply.board.moved.map((t) => t.item),
         ['I_7'],
       )
+    }),
+  )
+
+  it.effect("a failure of ready is labelled with ready's command", () =>
+    Effect.gen(function* () {
+      const r = yield* lnttWith({ board: { github: CONFIG.board.github } }, 'ready')
+      assert.ok(r.error !== null && !CliError.isCliError(r.error))
+      assert.match((r.error as { message: string }).message, /^lntt board ready: nothing to check/)
     }),
   )
 

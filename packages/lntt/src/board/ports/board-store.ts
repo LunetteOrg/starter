@@ -1,7 +1,7 @@
 // BoardStore: what the board's use cases need from the place a board lives, in the board's terms
 // (docs/adr/lntt-architecture.md#ports-in-the-domains-terms). The use cases (../app/) read the
-// board, apply a step of the plan, and move an issue to the ready status; they never learn that
-// the board is a GitHub Project. The adapters are ../adapters/github.ts (BoardStoreGitHub, the
+// board, apply a step of the plan, and move an issue to the ready status; they never call GitHub
+// or send it a query. The adapters are ../adapters/github.ts (BoardStoreGitHub, the
 // only GraphQL of the board) and ../adapters/memory.ts (BoardStoreMemory, for the specs).
 
 import * as Context from 'effect/Context'

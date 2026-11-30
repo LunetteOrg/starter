@@ -1,8 +1,8 @@
 // `lntt board`: the board's command on effect/cli, a driving adapter of the board
 // (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters). It declares the
 // subcommands, their flags and help; each handler loads its use case (../app/) and the board's
-// live layers (../live.ts) with import() when it runs, so src/main.ts loads this declaration and
-// no more of the board for another command.
+// live layers (../live.ts) with import() when it runs, so src/main.ts loads this declaration, the
+// port and the domain it names, and none of the use cases or adapters for another command.
 //
 //   lntt board sync [--apply | --check]   ../app/sync.ts
 //   lntt board ready [--apply]            ../app/ready.ts

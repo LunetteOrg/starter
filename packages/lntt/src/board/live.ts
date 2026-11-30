@@ -1,6 +1,6 @@
 // The board's live layers: its port on GitHub (BoardStoreGitHub over gh) and the project's
 // configuration, over Node's processes and file system. The board's command loads this module
-// with import() when it runs (./cli/board.ts), so no other command loads GitHub's adapter.
+// with import() when it runs (./cli/board.ts), so src/main.ts loads it only for lntt board.
 //
 // GITHUB_REPOSITORY, when the session names one, is the repository the Ready check speaks for:
 // read here, at the edge, and given to the adapter.
