@@ -19,6 +19,8 @@ export interface BoardMemoryStart {
   holders?: ReadonlyMap<string, number>
   // The repository the store names; undefined: it cannot name one.
   repository?: string
+  // A board that cannot be read: what every read answers.
+  unreadable?: string
   // A failure the board answers to the step of this kind or the move of this issue.
   refuse?: (asked: Step | ReadyTarget) => string | undefined
   // A write the board accepts and does not apply: what a read right after a write can show.
@@ -47,6 +49,9 @@ export function BoardStoreMemory(start: BoardMemoryStart) {
     const message = board.refuse?.(asked)
     return message === undefined ? undefined : new BoardFailed({ message })
   }
+
+  const unreadable = () =>
+    board.unreadable === undefined ? undefined : Effect.fail(new BoardFailed({ message: board.unreadable }))
 
   const write = (step: Step) => {
     const s = board.state
@@ -101,9 +106,9 @@ export function BoardStoreMemory(start: BoardMemoryStart) {
   const layer = Layer.succeed(BoardStore)(
     BoardStore.of({
       read: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           board.asked.push('read')
-          return structuredClone(board.state)
+          return unreadable() ?? Effect.succeed(structuredClone(board.state))
         }),
       countHolders: (_state, removals) =>
         Effect.sync(() => {
@@ -126,9 +131,9 @@ export function BoardStoreMemory(start: BoardMemoryStart) {
           : Effect.succeed(board.repository)
       }),
       atFirstStatus: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           board.asked.push('atFirstStatus')
-          return structuredClone(board.atFirstStatus ?? [])
+          return unreadable() ?? Effect.succeed(structuredClone(board.atFirstStatus ?? []))
         }),
       moveToReady: (target) =>
         Effect.suspend(() => {
