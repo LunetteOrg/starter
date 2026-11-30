@@ -56,7 +56,7 @@ export interface BoardState {
 
 type NewOption = { name: string; color: string; description: string }
 
-export type Step =
+export type BoardStep =
   | { kind: 'createField'; key: string; name: string; dataType: string; options?: NewOption[] }
   | { kind: 'renameField'; fieldId: string; from: string; to: string }
   | {
@@ -83,7 +83,7 @@ export type Step =
     }
 
 // What the command leaves to a person: why, where and how.
-export interface Manual {
+export interface ManualChange {
   what: string
   why: string
   url: string | null
@@ -92,14 +92,14 @@ export interface Manual {
 
 // How many items of the Project hold an option, or how many issues of the organization
 // have a type: what a removal would touch.
-export type Count = (what: Removal) => number
+export type HolderCount = (what: BoardRemoval) => number
 
 // What a removal would take away: an option of a field from the Project's items, or an issue
 // type from the organization's issues.
-export type Removal = { field: string; option: string } | { type: string }
+export type BoardRemoval = { field: string; option: string } | { type: string }
 
 // A removal as a key of a Map of counts.
-export const removalKey = (what: Removal) =>
+export const removalKey = (what: BoardRemoval) =>
   'type' in what ? `type\u0000${what.type}` : `option\u0000${what.field}\u0000${what.option}`
 
 // Which board: its owner (an organization or a user) and its number.
@@ -143,9 +143,13 @@ const DATA_TYPES: Record<string, string> = {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? ' has' : 's have'} it`
 
-export function planBoard(board: BoardConfig, state: BoardState, count: Count): { steps: Step[]; manual: Manual[] } {
-  const steps: Step[] = []
-  const manual: Manual[] = []
+export function planBoard(
+  board: BoardConfig,
+  state: BoardState,
+  count: HolderCount,
+): { steps: BoardStep[]; manual: ManualChange[] } {
+  const steps: BoardStep[] = []
+  const manual: ManualChange[] = []
   const fieldPage = (databaseId: number) => `${state.url}/settings/fields/${databaseId}`
 
   for (const [key, field] of Object.entries(board.fields ?? {})) {
@@ -252,7 +256,7 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
     } else {
       const live = state.issueTypes
       const matched = new Set<string>()
-      const after: Step[] = []
+      const after: BoardStep[] = []
       for (const name of wanted) {
         const found = live.find((t) => t.name === name) ?? live.find((t) => sameName(t.name, name))
         const description = types.descriptions?.[name]
@@ -291,7 +295,7 @@ const LAYOUTS: Record<string, string> = { table: 'TABLE_LAYOUT', board: 'BOARD_L
 // fields) as steps, the grouping and the columns it cannot set as entries for a person.
 // A key a view leaves out is not managed; a view the configuration does not name is
 // left alone.
-function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual: Manual[]): void {
+function planViews(views: ViewConfig[], state: BoardState, steps: BoardStep[], manual: ManualChange[]): void {
   if (views.length > 0 && !state.viewsComplete) {
     throw new BoardUnread('the Project has more than 50 views, or a view more than 50 visible fields: not read whole')
   }
@@ -341,7 +345,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
       })
     } else {
       const changes: string[] = []
-      const input: Extract<Step, { kind: 'updateView' }>['input'] = {}
+      const input: Extract<BoardStep, { kind: 'updateView' }>['input'] = {}
       if (live.name !== view.name) {
         changes.push(`rename "${live.name}" → "${view.name}"`)
         input.name = view.name
@@ -384,7 +388,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
 
 const optionText = (o: { name: string; color: string }) => (o.color === 'GRAY' ? o.name : `${o.name} ${o.color}`)
 
-export function describeStep(step: Step): string {
+export function describeStep(step: BoardStep): string {
   switch (step.kind) {
     case 'createField': {
       const type = { SINGLE_SELECT: 'single select', DATE: 'date', NUMBER: 'number', TEXT: 'text' }[step.dataType]

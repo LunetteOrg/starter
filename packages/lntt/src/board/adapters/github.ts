@@ -14,7 +14,14 @@ import * as Layer from 'effect/Layer'
 import * as Ref from 'effect/Ref'
 import { Gh, type GhError } from '../../gh/gh.ts'
 import { sameName } from '../domain/names.ts'
-import { type BoardRef, type BoardState, BoardUnread, type Removal, removalKey, type Step } from '../domain/plan.ts'
+import {
+  type BoardRef,
+  type BoardRemoval,
+  type BoardState,
+  type BoardStep,
+  BoardUnread,
+  removalKey,
+} from '../domain/plan.ts'
 import {
   assess,
   type IssueOnBoard,
@@ -23,7 +30,7 @@ import {
   type ReadyFacts,
   type ReadyRules,
   type ReadyTarget,
-  type Waiting,
+  type WaitingOnIssue,
 } from '../domain/ready.ts'
 import { BoardFailed, BoardStore, planned } from '../ports/board-store.ts'
 
@@ -148,7 +155,7 @@ export const BoardStoreGitHub = (options: { readonly repository?: string } = {})
         return yield* planned(() => boardStateOf(data, board))
       })
 
-      const countHolders = Effect.fnUntraced(function* (state: BoardState, removals: ReadonlyArray<Removal>) {
+      const countHolders = Effect.fnUntraced(function* (state: BoardState, removals: ReadonlyArray<BoardRemoval>) {
         const values = new Map<string, Map<string, number>>()
         const counts = new Map<string, number>()
         for (const what of removals) {
@@ -208,7 +215,7 @@ export const BoardStoreGitHub = (options: { readonly repository?: string } = {})
       })
 
       // One step of the plan, written. A view created with a filter takes a second write.
-      const apply = Effect.fnUntraced(function* (state: BoardState, step: Step) {
+      const apply = Effect.fnUntraced(function* (state: BoardState, step: BoardStep) {
         switch (step.kind) {
           case 'createField':
             yield* write(
@@ -486,7 +493,7 @@ export function waitingQuery(repo: string, number: number): { query: string; var
   }
 }
 
-export function waitingOf(answer: Record<string, unknown>, repo: string): Waiting {
+export function waitingOf(answer: Record<string, unknown>, repo: string): WaitingOnIssue {
   const data = answer.repository as {
     issue: {
       state: string

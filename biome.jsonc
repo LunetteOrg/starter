@@ -142,7 +142,8 @@
                       "!../ports/**",
                       "!../../ports/**",
                       "!../../platform/**",
-                      "!../../gh/gh.ts"
+                      "!../../gh/gh.ts",
+                      "node:*"
                     ],
                     "message": "adapters/ import domain/, ports/, the shared src/ports/, platform/ and Effect (docs/adr/lntt-architecture.md)"
                   }

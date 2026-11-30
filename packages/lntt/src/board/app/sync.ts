@@ -10,19 +10,19 @@ import { getValue } from '../../config/project.ts'
 import {
   type BoardConfig,
   type BoardRef,
+  type BoardRemoval,
   describeStep,
-  type Manual,
+  type ManualChange,
   planBoard,
-  type Removal,
   removalKey,
 } from '../domain/plan.ts'
 import { BoardFailed, BoardStore, planned } from '../ports/board-store.ts'
 import { configured } from './configured.ts'
 import { lines } from './report.ts'
 
-const printManual = (manual: Manual[]) => {
+const printManual = (manual: ManualChange[]) => {
   if (manual.length === 0) return Effect.void
-  const entry = (m: Manual) =>
+  const entry = (m: ManualChange) =>
     `  ${m.what}: ${m.why}\n${m.url ? `    ${m.url}\n` : ''}${m.steps.map((s, i) => `    ${i + 1}. ${s}\n`).join('')}`
   return lines(`by hand, in GitHub's UI:\n${manual.map(entry).join('')}`)
 }
@@ -35,7 +35,7 @@ const planOf = (board: BoardConfig, ref: BoardRef) =>
   Effect.gen(function* () {
     const store = yield* BoardStore
     const state = yield* store.read(ref)
-    const removals: Removal[] = []
+    const removals: BoardRemoval[] = []
     yield* planned(() =>
       planBoard(board, state, (what) => {
         removals.push(what)

@@ -161,7 +161,7 @@ export interface ProjectIssue extends ReadyFacts {
 
 // --- One issue, for the candidate's merge -----------------------------------------
 
-export interface Waiting {
+export interface WaitingOnIssue {
   // The closed issue's state as read: only a closed one unblocks anything.
   closed: boolean
   // The open issues of this repository blocked by it: another repository's configuration

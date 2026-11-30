@@ -12,6 +12,7 @@ import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfig } from '../../config/load.ts'
 import { BoardStoreMemory } from '../adapters/memory.ts'
 import type { BoardState } from '../domain/plan.ts'
+import type { ProjectIssue } from '../domain/ready.ts'
 import { BoardLayer, board } from './board.ts'
 
 // lntt board's Command over Command.runWith: which use case its arguments run, and in which mode,
@@ -54,9 +55,24 @@ const CONFIG = {
   },
 }
 
+// An issue at the first status that meets every criterion of CONFIG.
+const ELIGIBLE: ProjectIssue = {
+  number: 7,
+  title: 'a task',
+  type: 'Task',
+  parent: null,
+  openSubIssues: 0,
+  blockers: [],
+  moreBlockers: false,
+  moreFields: false,
+  fields: [],
+  verdict: { kind: 'eligible' },
+  target: { project: 'PVT_1', item: 'I_7', field: 'F_status', option: 'o_ready' },
+}
+
 // `lntt board <args>` on a board in memory: the error it ends with, stdout and stderr.
 const lntt = (...args: string[]) => {
-  const memory = BoardStoreMemory({ state: STATE, repository: 'o/r' })
+  const memory = BoardStoreMemory({ state: STATE, repository: 'o/r', atFirstStatus: [ELIGIBLE] })
   const layer = Layer.mergeAll(
     memory.layer,
     Layer.succeed(ProjectConfig)(ProjectConfig.of({ data: Effect.succeed(CONFIG) })),
@@ -108,8 +124,13 @@ describe('lntt board', () => {
       assert.strictEqual(r.error, null)
       assert.match(r.out, /DemoOrg project 1, o\/r, dry run/)
       assert.deepStrictEqual(r.board.asked, ['repository', 'atFirstStatus'])
+      assert.deepStrictEqual(r.board.moved, [])
       const apply = yield* lntt('ready', '--apply')
       assert.strictEqual(apply.error, null)
+      assert.deepStrictEqual(
+        apply.board.moved.map((t) => t.item),
+        ['I_7'],
+      )
     }),
   )
 

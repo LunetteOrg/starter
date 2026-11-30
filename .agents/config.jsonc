@@ -47,7 +47,7 @@
       },
       {
         // An adapter against the real service, beside it in src/ (docs/adr/lntt-architecture.md#tests):
-        // GitHub on a sandbox, in CI only, skipped and said so elsewhere.
+        // GitHub on a sandbox where one is configured, skipped and said so elsewhere.
         "name": "adapters",
         "files": ["packages/lntt/src/**/*.test.ts"],
         "environment": "vitest, node; the real service: git, files and processes in a temp dir, GitHub on a sandbox",

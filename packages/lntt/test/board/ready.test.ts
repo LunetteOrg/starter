@@ -155,6 +155,12 @@ describe('lntt board ready', () => {
     assert.deepEqual(writes(), [])
   })
 
+  test('GITHUB_REPOSITORY names the repository: gh is not asked for one', () => {
+    const r = lntt([], { GITHUB_REPOSITORY: 'o/other', GH_REPO_FAIL: '1' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stdout, /DemoOrg project 1 \(Demo\), o\/other, dry run/)
+  })
+
   test('--apply moves only the eligible ones, to the option of the configuration', () => {
     const r = lntt(['--apply'])
     assert.equal(r.status, 0, r.stderr)

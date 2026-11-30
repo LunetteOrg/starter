@@ -7,7 +7,7 @@
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import { type BoardRef, type BoardState, BoardUnread, type Removal, type Step } from '../domain/plan.ts'
+import { type BoardRef, type BoardRemoval, type BoardState, type BoardStep, BoardUnread } from '../domain/plan.ts'
 import { NotOnBoard, type ProjectIssue, type ReadyRules, type ReadyTarget } from '../domain/ready.ts'
 
 // The board could not be read or written, or is not what the configuration names: an expected
@@ -39,10 +39,10 @@ export class BoardStore extends Context.Service<
     // would take away, by removalKey: what the person is told the removal touches.
     readonly countHolders: (
       state: BoardState,
-      removals: ReadonlyArray<Removal>,
+      removals: ReadonlyArray<BoardRemoval>,
     ) => Effect.Effect<ReadonlyMap<string, number>, BoardFailed>
     // One step of the plan, written on the board `state` was read from.
-    readonly apply: (state: BoardState, step: Step) => Effect.Effect<void, BoardFailed>
+    readonly apply: (state: BoardState, step: BoardStep) => Effect.Effect<void, BoardFailed>
     // The repository whose issues the Ready check speaks for.
     readonly repository: Effect.Effect<string, BoardFailed>
     // The open issues of `repo` at the board's first status, each with its Ready verdict.

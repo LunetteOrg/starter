@@ -5,16 +5,16 @@ import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import { Gh, GhError } from '../../gh/gh.ts'
-import { type BoardState, removalKey, type Step } from '../domain/plan.ts'
+import { type BoardState, type BoardStep, removalKey } from '../domain/plan.ts'
 import { readyRules } from '../domain/ready.ts'
 import { BoardStore } from '../ports/board-store.ts'
 import { BoardStoreGitHub, issueOnBoardOf, issueQuery, PAUSE_MS, waitingOf, waitingQuery } from './github.ts'
 
 // One step written through the port, as the store sends it.
-const write = (state: BoardState, step: Step) => Effect.flatMap(BoardStore, (store) => store.apply(state, step))
+const write = (state: BoardState, step: BoardStep) => Effect.flatMap(BoardStore, (store) => store.apply(state, step))
 
 // One step written, with the clock moved past any pause before a write.
-const applyStep = (state: BoardState, step: Step) =>
+const applyStep = (state: BoardState, step: BoardStep) =>
   Effect.gen(function* () {
     const fiber = yield* Effect.forkChild(write(state, step))
     yield* TestClock.adjust('1 minute')
@@ -166,6 +166,23 @@ describe("the pause GitHub's secondary rate limit asks between two writes", () =
       assert.deepStrictEqual(
         sent.map((s) => s.at),
         [0, 10_000],
+      )
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect('a write soon after the last one waits only what is left of the pause', () => {
+    const { sent, layer } = timed()
+    return Effect.gen(function* () {
+      yield* write(live, { kind: 'renameField', fieldId: 'F_status', from: 'status', to: 'Status' })
+      yield* TestClock.adjust('500 millis')
+      const fiber = yield* Effect.forkChild(
+        write(live, { kind: 'renameField', fieldId: 'F_status', from: 'Status', to: 'status' }),
+      )
+      yield* TestClock.adjust('1 minute')
+      yield* Fiber.join(fiber)
+      assert.deepStrictEqual(
+        sent.map((s) => s.at),
+        [0, PAUSE_MS],
       )
     }).pipe(Effect.provide(layer))
   })
@@ -600,6 +617,29 @@ describe('BoardStoreGitHub: apply', () => {
     }),
   )
 
+  it.effect('an existing view takes its new name, layout, filter and fields in one update', () =>
+    Effect.gen(function* () {
+      const g = github()
+      g.state.live.views = [liveView()]
+      yield* g.run((store) =>
+        Effect.flatMap(store.read(ORG), (state) =>
+          store.apply(state, {
+            kind: 'updateView',
+            id: 'V_old',
+            name: 'New',
+            changes: [],
+            input: { name: 'New', layout: 'BOARD_LAYOUT', filter: 'is:open', fields: ['Status'] },
+          }),
+        ),
+      )
+      const view = g.state.live.views[0]
+      assert.deepStrictEqual(
+        [view.name, view.layout, view.filter, view.fields.nodes.map((f: Json) => f.name)],
+        ['New', 'BOARD_LAYOUT', 'is:open', ['Status']],
+      )
+    }),
+  )
+
   it.effect("a write GitHub refuses is a failure with gh's message", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
@@ -641,8 +681,13 @@ describe('BoardStoreGitHub: apply', () => {
     () =>
       Effect.gen(function* () {
         const g = github()
-        const create: Step = { kind: 'createField', key: 'horizon', name: 'Horizon', dataType: 'TEXT' }
-        const view: Step = { kind: 'createView', name: 'Plan', layout: 'TABLE_LAYOUT', fields: ['Status', 'Horizon'] }
+        const create: BoardStep = { kind: 'createField', key: 'horizon', name: 'Horizon', dataType: 'TEXT' }
+        const view: BoardStep = {
+          kind: 'createView',
+          name: 'Plan',
+          layout: 'TABLE_LAYOUT',
+          fields: ['Status', 'Horizon'],
+        }
         yield* g.run((store) =>
           Effect.gen(function* () {
             const state = yield* store.read(ORG)
@@ -856,6 +901,34 @@ describe('BoardStoreGitHub: the issues at the first status', () => {
         readyGitHub().run((store) => store.atFirstStatus(readyRulesOf(BOARD), 'o/r'), { noProject: true }),
       )
       assert.strictEqual(gone.message, 'no Project 1 of DemoOrg')
+    }),
+  )
+
+  it.effect('other status names: the first status and the ready option are the configured ones', () =>
+    Effect.gen(function* () {
+      const g = readyGitHub()
+      const board = structuredClone(BOARD) as Json
+      board.fields.status = { name: 'Stato', type: 'singleSelect', options: ['Nuova', 'Pronta'], ready: 'Pronta' }
+      g.state.options = [
+        { id: 'o_new', name: 'Nuova' },
+        { id: 'o_go', name: 'Pronta' },
+      ]
+      g.state.items = [item('I_20', 'Nuova', 20), item('I_21', 'Todo', 21)]
+      const issues = yield* g.run((store) => store.atFirstStatus(readyRulesOf(board), 'o/r'))
+      assert.deepStrictEqual(
+        issues.map((i) => [i.number, i.target.option]),
+        [[20, 'o_go']],
+      )
+    }),
+  )
+
+  it.effect('two moves are PAUSE_MS apart', () =>
+    Effect.gen(function* () {
+      const g = readyGitHub()
+      const target = (item: string) => ({ project: 'PVT_1', item, field: 'F_status', option: 'o_ready' })
+      yield* g.run((store) => Effect.andThen(store.moveToReady(target('I_10')), store.moveToReady(target('I_12'))))
+      assert.deepStrictEqual(g.moves, ['move I_10 o_ready', 'move I_12 o_ready'])
+      assert.strictEqual((g.times[1] as number) - (g.times[0] as number), PAUSE_MS)
     }),
   )
 

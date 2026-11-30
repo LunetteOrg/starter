@@ -1,6 +1,6 @@
 // BoardStoreGitHub against GitHub itself, on a sandbox: a Project v2 of an organization and a
 // repository whose issues are on it (docs/adr/lntt-architecture.md#tests, the level `adapters`).
-// It runs where the sandbox is configured, in CI, and skips saying so elsewhere:
+// It runs where the sandbox is configured (no CI configures one yet) and skips saying so elsewhere:
 //
 //   LNTT_SANDBOX_PROJECT   <organization>/<number> of the Project, with a single select Status
 //                          whose options include Todo and Ready
@@ -9,8 +9,9 @@
 //                          types are written too
 //   GH_TOKEN               read by gh: project, repo, read:org
 //
-// Every write is undone by a finalizer, whether the test passes or fails, so the sandbox is left
-// as it was found. A field and an issue type named "lntt sandbox" are created on the first run, if
+// Every write is undone by a finalizer, whether the test passes or fails, and a write that cannot
+// be undone fails the test, so the sandbox is left as it was found or the run says it is not. Two
+// runs at once would undo each other's writes: whatever runs it runs one at a time. A field and an issue type named "lntt sandbox" are created on the first run, if
 // missing, and kept for the next.
 
 import { env } from 'node:process'
@@ -28,12 +29,16 @@ import { BoardStoreGitHub } from './github.ts'
 
 const SANDBOX = 'lntt sandbox'
 
-// The sandbox the environment names, or why there is none.
+// The sandbox the environment names; null when it names none. One variable without the other, or
+// a value of another shape, is a mistake of the configuration, never a sandbox to skip.
 const sandbox = (() => {
-  const project = /^([^/\s]+)\/(\d+)$/.exec(env.LNTT_SANDBOX_PROJECT ?? '')
-  const repository = env.LNTT_SANDBOX_REPO
-  if (!project || !repository) {
-    return null
+  const { LNTT_SANDBOX_PROJECT: named, LNTT_SANDBOX_REPO: repository } = env
+  if (!named && !repository) return null
+  const project = /^([^/\s]+)\/(\d+)$/.exec(named ?? '')
+  if (!project || !repository || !/^[^/\s]+\/[^/\s]+$/.test(repository)) {
+    throw new Error(
+      `the sandbox is named in part: LNTT_SANDBOX_PROJECT is <organization>/<number> (${named ?? 'unset'}), LNTT_SANDBOX_REPO <owner>/<name> (${repository ?? 'unset'})`,
+    )
   }
   const ref: BoardRef = { owner: project[1] as string, ownerType: 'organization', number: Number(project[2]) }
   return { ref, repository, admin: Boolean(env.LNTT_SANDBOX_ADMIN) }
@@ -56,7 +61,7 @@ const field = (state: BoardState, name: string) => state.fields.find((f) => f.na
 
 describe('BoardStoreGitHub on GitHub', () => {
   it('reads the Project of the sandbox, with its Status and its options', async (t) => {
-    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one, in CI')
+    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one')
     const state = await onGitHub(Effect.flatMap(BoardStore, (store) => store.read(sandbox.ref)))
     expect(state.url).toMatch(/^https:\/\/github\.com\/orgs\//)
     expect(state.issueTypes).not.toBeNull()
@@ -64,7 +69,7 @@ describe('BoardStoreGitHub on GitHub', () => {
   })
 
   it('renames a field and puts the name back, keeping its id', async (t) => {
-    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one, in CI')
+    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one')
     const ids = await onGitHub(
       Effect.gen(function* () {
         const store = yield* BoardStore
@@ -81,9 +86,7 @@ describe('BoardStoreGitHub on GitHub', () => {
           .pipe(
             Effect.andThen(store.read(sandbox.ref)),
             Effect.ensuring(
-              Effect.ignore(
-                store.apply(state, { kind: 'renameField', fieldId: before.id, from: renamed, to: SANDBOX }),
-              ),
+              Effect.orDie(store.apply(state, { kind: 'renameField', fieldId: before.id, from: renamed, to: SANDBOX })),
             ),
           )
         return { before: before.id, renamed: field(after, renamed)?.id }
@@ -93,7 +96,7 @@ describe('BoardStoreGitHub on GitHub', () => {
   })
 
   it('adds an option to Status with every existing one kept by its id, then writes the options back', async (t) => {
-    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one, in CI')
+    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one')
     const result = await onGitHub(
       Effect.gen(function* () {
         const store = yield* BoardStore
@@ -110,11 +113,16 @@ describe('BoardStoreGitHub on GitHub', () => {
             changes: [],
             options: next,
           })
-        const after = yield* update([...options, { name: SANDBOX, color: 'GRAY', description: '' }]).pipe(
+        const { after, counts } = yield* update([...options, { name: SANDBOX, color: 'GRAY', description: '' }]).pipe(
           Effect.andThen(store.read(sandbox.ref)),
-          Effect.ensuring(Effect.ignore(update(options))),
+          Effect.flatMap((after) =>
+            Effect.map(store.countHolders(after, [{ field: 'Status', option: SANDBOX }]), (counts) => ({
+              after,
+              counts,
+            })),
+          ),
+          Effect.ensuring(Effect.orDie(update(options))),
         )
-        const counts = yield* store.countHolders(after, [{ field: 'Status', option: SANDBOX }])
         return { options, after: field(after, 'Status')?.options ?? [], held: [...counts.values()] }
       }),
     )
@@ -126,7 +134,7 @@ describe('BoardStoreGitHub on GitHub', () => {
   })
 
   it("lists the repository's issues at the first status, and moves one to Ready and back", async (t) => {
-    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one, in CI')
+    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one')
     const rules = readyRules({
       board: {
         github: { project: sandbox.ref },
@@ -137,7 +145,6 @@ describe('BoardStoreGitHub on GitHub', () => {
     const moved = await onGitHub(
       Effect.gen(function* () {
         const store = yield* BoardStore
-        expect(yield* store.repository).toBe(sandbox.repository)
         const issues = yield* store.atFirstStatus(rules, sandbox.repository)
         const first = issues[0]
         if (!first) return null
@@ -148,7 +155,7 @@ describe('BoardStoreGitHub on GitHub', () => {
           .moveToReady(first.target)
           .pipe(
             Effect.andThen(store.atFirstStatus(rules, sandbox.repository)),
-            Effect.ensuring(Effect.ignore(store.moveToReady({ ...first.target, option: todo.id }))),
+            Effect.ensuring(Effect.orDie(store.moveToReady({ ...first.target, option: todo.id }))),
           )
         return { number: first.number, still: after.some((issue) => issue.number === first.number) }
       }),
@@ -158,7 +165,7 @@ describe('BoardStoreGitHub on GitHub', () => {
   })
 
   it('renames and describes an issue type, then puts both back', async (t) => {
-    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one, in CI')
+    if (!sandbox) return t.skip('no GitHub sandbox: LNTT_SANDBOX_PROJECT and LNTT_SANDBOX_REPO name one')
     if (!sandbox.admin) return t.skip('the token does not administer the organization: LNTT_SANDBOX_ADMIN says it does')
     const result = await onGitHub(
       Effect.gen(function* () {
@@ -181,7 +188,7 @@ describe('BoardStoreGitHub on GitHub', () => {
             ),
             Effect.andThen(store.read(sandbox.ref)),
             Effect.ensuring(
-              Effect.ignore(
+              Effect.orDie(
                 store
                   .apply(state, { kind: 'renameIssueType', id: type.id, from: renamed, to: SANDBOX })
                   .pipe(

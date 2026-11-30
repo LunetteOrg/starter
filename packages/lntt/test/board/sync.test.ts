@@ -222,6 +222,20 @@ describe('lntt board sync', () => {
     assert.deepEqual(io(), ['read'])
   })
 
+  test('lntt board alone is a usage error, its help on stderr; --help and --version print on stdout', () => {
+    const alone = lntt([])
+    assert.equal(alone.status, 2)
+    assert.equal(alone.stdout, '')
+    assert.match(alone.stderr, /SUBCOMMANDS\n {2}sync/)
+    const help = lntt(['--help'])
+    assert.equal(help.status, 0, help.stderr)
+    assert.match(help.stdout, /^USAGE\n {2}lntt board <subcommand>/m)
+    assert.equal(help.stderr, '')
+    const version = lntt(['--version'])
+    assert.equal(version.status, 0, version.stderr)
+    assert.match(version.stdout, /^lntt v\d+\.\d+\.\d+/)
+  })
+
   test('usage: an unknown subcommand or option is exit 2, the help and the error on stderr only', () => {
     for (const [args, error] of [
       [['pull'], /Unknown subcommand "pull" for "lntt board"/],

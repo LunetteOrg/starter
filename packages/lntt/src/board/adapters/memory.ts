@@ -6,7 +6,7 @@
 
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { type BoardState, type LiveOption, removalKey, type Step } from '../domain/plan.ts'
+import { type BoardState, type BoardStep, type LiveOption, removalKey } from '../domain/plan.ts'
 import type { ProjectIssue, ReadyTarget } from '../domain/ready.ts'
 import { BoardFailed, BoardStore } from '../ports/board-store.ts'
 
@@ -22,15 +22,15 @@ export interface BoardMemoryStart {
   // A board that cannot be read: what every read answers.
   unreadable?: string
   // A failure the board answers to the step of this kind or the move of this issue.
-  refuse?: (asked: Step | ReadyTarget) => string | undefined
+  refuse?: (asked: BoardStep | ReadyTarget) => string | undefined
   // A write the board accepts and does not apply: what a read right after a write can show.
-  lag?: (asked: Step | ReadyTarget) => boolean
+  lag?: (asked: BoardStep | ReadyTarget) => boolean
 }
 
 // The board as it is now, and every call made to it, in order.
 export interface BoardMemory extends BoardMemoryStart {
   readonly asked: string[]
-  readonly applied: Step[]
+  readonly applied: BoardStep[]
   readonly moved: ReadyTarget[]
 }
 
@@ -45,7 +45,7 @@ export function BoardStoreMemory(start: BoardMemoryStart) {
   }
   let next = 0
   const id = (prefix: string) => `${prefix}_mem${++next}`
-  const failure = (asked: Step | ReadyTarget) => {
+  const failure = (asked: BoardStep | ReadyTarget) => {
     const message = board.refuse?.(asked)
     return message === undefined ? undefined : new BoardFailed({ message })
   }
@@ -53,7 +53,7 @@ export function BoardStoreMemory(start: BoardMemoryStart) {
   const unreadable = () =>
     board.unreadable === undefined ? undefined : Effect.fail(new BoardFailed({ message: board.unreadable }))
 
-  const write = (step: Step) => {
+  const write = (step: BoardStep) => {
     const s = board.state
     const withIds = (options: (LiveOption | Omit<LiveOption, 'id'>)[]): LiveOption[] =>
       options.map((o) => ('id' in o ? { ...o } : { ...o, id: id('o') }))

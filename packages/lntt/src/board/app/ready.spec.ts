@@ -122,7 +122,7 @@ describe('assessReady', () => {
     }),
   )
 
-  it.effect('the ready status of the configuration names the option it moves to', () =>
+  it.effect('the ready status of the configuration is the one the report names', () =>
     Effect.gen(function* () {
       const p = project({ atFirstStatus: [issue(20)] })
       p.config.data.board.fields.status = {
