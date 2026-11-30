@@ -1,13 +1,31 @@
-// What `lntt board sync` reads from GitHub and writes to it, each an Effect over GitHub's GraphQL
-// API through the Gh service (docs/adr/effect-in-lntt.md#services): the Project and the
+// What lntt reads from GitHub's board and writes to it, over GitHub's GraphQL API through the Gh
+// service (docs/adr/effect-in-lntt.md#services): for `lntt board sync`, the Project and the
 // organization's issue types as a BoardState, the counts a removal would touch, and one step of
-// the plan. The plan itself is plain logic (src/board.ts).
+// the plan; for `lntt board ready` and the candidate's merge, the queries of the Ready check and
+// how their answers read. The plan and the Ready check are plain logic (./domain/).
+//
+// The candidate's merge (src/ci/candidate-steps.ts) runs the queries of one issue below over its
+// own two tokens: its area has not taken the shape of docs/adr/lntt-architecture.md yet, and #368
+// replaces these imports with the board's port.
 
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import { Gh } from '../gh/gh.ts'
-import { type BoardState, BoardUnread, PAUSE_MS, type Step } from './domain/plan.ts'
-import { NotOnBoard } from './domain/ready.ts'
+import { sameName } from './domain/names.ts'
+import { type BoardState, BoardUnread, type Step } from './domain/plan.ts'
+import {
+  assess,
+  type IssueOnBoard,
+  NotOnBoard,
+  type ProjectIssue,
+  type ReadyFacts,
+  type ReadyRules,
+  type Waiting,
+} from './domain/ready.ts'
+
+// Between two writes: GitHub's secondary rate limit drops writes sent faster, and does
+// not show in rate_limit.
+export const PAUSE_MS = 1200
 
 // The board is not what the configuration names, or not read whole (what the plain logic throws
 // as a BoardUnread or a NotOnBoard): an expected failure, said by its message.
@@ -261,3 +279,252 @@ export const applyStep = Effect.fnUntraced(function* (state: BoardState, step: S
     }
   }
 })
+
+// --- The Ready check ----------------------------------------------------------------
+
+const ANY_VALUE = `{ __typename }`
+
+// The two aliased fields of an item: f0 the priority, f1 the size, when they are on it.
+const itemFields = (rules: ReadyRules) =>
+  [rules.priority, rules.size]
+    .map((rule, i) =>
+      rule && !rule.onIssue ? `f${i}: fieldValueByName(name:${JSON.stringify(rule.name)}) ${ANY_VALUE}` : '',
+    )
+    .join(' ')
+
+const STATUS_VALUE = (rules: ReadyRules) =>
+  `status: fieldValueByName(name:${JSON.stringify(rules.status.name)}){ ... on ProjectV2ItemFieldSingleSelectValue{ name } }`
+
+const STATUS_FIELD = (rules: ReadyRules) =>
+  `field(name:${JSON.stringify(rules.status.name)}){ ... on ProjectV2SingleSelectField{ id options{ id name } } }`
+
+const ISSUE_FIELD_NAME = '{ ... on IssueFieldCommon{ name } }'
+
+const issueFields = (rules: ReadyRules) => `number title state repository{ nameWithOwner } issueType{ name }
+  parent{ number } subIssuesSummary{ total completed }
+  blockedBy(first:50){ pageInfo{ hasNextPage } nodes{ number state repository{ nameWithOwner } } }
+  ${
+    rules.priority?.onIssue || rules.size?.onIssue
+      ? `issueFieldValues(first:100){ pageInfo{ hasNextPage } nodes{
+    ... on IssueFieldDateValue{ field ${ISSUE_FIELD_NAME} }
+    ... on IssueFieldMultiSelectValue{ field ${ISSUE_FIELD_NAME} }
+    ... on IssueFieldNumberValue{ field ${ISSUE_FIELD_NAME} }
+    ... on IssueFieldSingleSelectValue{ field ${ISSUE_FIELD_NAME} }
+    ... on IssueFieldTextValue{ field ${ISSUE_FIELD_NAME} } } }`
+      : ''
+  }`
+
+interface LiveIssue {
+  number: number
+  title: string
+  state: string
+  repository: { nameWithOwner: string }
+  issueType: { name: string } | null
+  parent: { number: number } | null
+  subIssuesSummary?: { total: number; completed: number } | null
+  blockedBy?: {
+    pageInfo: { hasNextPage: boolean }
+    nodes: Array<{ number: number; state: string; repository: { nameWithOwner: string } } | null>
+  } | null
+  issueFieldValues?: {
+    pageInfo?: { hasNextPage: boolean }
+    nodes: Array<{ field?: { name?: string } | null } | null>
+  } | null
+}
+
+interface LiveValues {
+  id: string
+  isArchived?: boolean
+  status?: { name?: string } | null
+  f0?: unknown
+  f1?: unknown
+}
+
+interface StatusField {
+  id?: string
+  options?: Array<{ id: string; name: string }>
+}
+
+function factsOf(rules: ReadyRules, issue: LiveIssue, item: LiveValues | null): ReadyFacts {
+  const summary = issue.subIssuesSummary
+  const onIssue = (issue.issueFieldValues?.nodes ?? []).flatMap((value) =>
+    value?.field?.name ? [value.field.name] : [],
+  )
+  const fields = [rules.priority, rules.size].flatMap((rule, i) => {
+    if (!rule) return []
+    const set = rule.onIssue ? onIssue.includes(rule.name) : Boolean(item?.[i === 0 ? 'f0' : 'f1'])
+    return set ? [rule.name] : []
+  })
+  return {
+    number: issue.number,
+    title: issue.title,
+    type: issue.issueType?.name ?? null,
+    parent: issue.parent?.number ?? null,
+    openSubIssues: summary ? summary.total - summary.completed : 0,
+    blockers: (issue.blockedBy?.nodes ?? []).map((node) =>
+      node ? { number: node.number, repo: node.repository.nameWithOwner, open: isOpen(node.state) } : null,
+    ),
+    moreBlockers: issue.blockedBy?.pageInfo.hasNextPage ?? false,
+    moreFields: issue.issueFieldValues?.pageInfo?.hasNextPage ?? false,
+    fields,
+  }
+}
+
+const isOpen = (state: string) => state.toUpperCase() === 'OPEN'
+
+// The option id of the ready status, or an error naming the options the Project has.
+function readyOption(rules: ReadyRules, field: StatusField | null | undefined): { field: string; option: string } {
+  const { name, ready } = rules.status
+  if (!field?.id) throw new NotOnBoard(`the Project has no single select field ${name}`)
+  const option = field.options?.find((o) => sameName(o.name, ready))
+  if (!option) {
+    throw new NotOnBoard(
+      `"${ready}" is not an option of ${name} (${(field.options ?? []).map((o) => o.name).join(', ')})`,
+    )
+  }
+  return { field: field.id, option: option.id }
+}
+
+// The query that reads a page of the configured Project's items, with the status field.
+export function firstStatusQuery(rules: ReadyRules): string {
+  const root = rules.project.ownerType === 'user' ? 'user' : 'organization'
+  return `query($owner:String!,$number:Int!,$after:String){ ${root}(login:$owner){ projectV2(number:$number){
+    id ${STATUS_FIELD(rules)}
+    items(first:100, after:$after){ pageInfo{ hasNextPage endCursor } nodes{ id isArchived ${STATUS_VALUE(rules)} ${itemFields(rules)}
+      content{ __typename ... on Issue{ ${issueFields(rules)} } } } } } } }`
+}
+
+// The open issues of `repo` at the first status in one page GitHub answered, and the cursor of
+// the next page, null at the last: the Project may be shared by an organization's
+// repositories, and this configuration speaks for its own.
+export function firstStatusPage(
+  rules: ReadyRules,
+  answer: Record<string, unknown>,
+  repo: string,
+): { found: ProjectIssue[]; after: string | null } {
+  const root = rules.project.ownerType === 'user' ? 'user' : 'organization'
+  const project = (
+    answer[root] as
+      | {
+          projectV2: {
+            id: string
+            field?: StatusField | null
+            items: {
+              pageInfo: { hasNextPage: boolean; endCursor: string | null }
+              nodes: Array<LiveValues & { content?: (LiveIssue & { __typename: string }) | null }>
+            }
+          } | null
+        }
+      | null
+      | undefined
+  )?.projectV2
+  // A Project that does not exist, or one the token cannot see, reads as null.
+  if (!project) throw new NotOnBoard(`no Project ${rules.project.number} of ${rules.project.owner}`)
+  const where = readyOption(rules, project.field)
+  const found: ProjectIssue[] = []
+  for (const node of project.items.nodes) {
+    const issue = node.content
+    if (node.isArchived || issue?.__typename !== 'Issue' || !isOpen(issue.state)) continue
+    if (!sameName(issue.repository.nameWithOwner, repo)) continue
+    if (!sameName(node.status?.name ?? '', rules.status.initial)) continue
+    const facts = factsOf(rules, issue, node)
+    found.push({
+      ...facts,
+      verdict: assess(rules, facts, repo),
+      target: { project: project.id, item: node.id, ...where },
+    })
+  }
+  return { found, after: project.items.pageInfo.hasNextPage ? project.items.pageInfo.endCursor : null }
+}
+
+// The write that moves an item to the ready status.
+export const MOVE_TO_READY = `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
+      }) { projectV2Item { id } }
+    }`
+
+// Who waits on `number`: the query, read with the repository's token, and its answer's reading.
+export function waitingQuery(repo: string, number: number): { query: string; variables: Record<string, unknown> } {
+  const [owner, name] = repo.split('/')
+  return {
+    query: `query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){ issue(number:$number){
+      state blocking(first:100){ pageInfo{ hasNextPage } nodes{ number state repository{ nameWithOwner } } } } } }`,
+    variables: { owner, name, number },
+  }
+}
+
+export function waitingOf(answer: Record<string, unknown>, repo: string): Waiting {
+  const data = answer.repository as {
+    issue: {
+      state: string
+      blocking: {
+        pageInfo: { hasNextPage: boolean }
+        nodes: Array<{ number: number; state: string; repository: { nameWithOwner: string } } | null>
+      }
+    }
+  }
+  const { issue } = data
+  return {
+    closed: !isOpen(issue.state),
+    blocked: issue.blocking.nodes.flatMap((node) =>
+      node && isOpen(node.state) && sameName(node.repository.nameWithOwner, repo) ? [node.number] : [],
+    ),
+    more: issue.blocking.pageInfo.hasNextPage,
+  }
+}
+
+// One issue's facts, read with the repository's token (issueQuery), and its item on the configured
+// Project, read with the Projects token (itemsQuery); issueOnBoardOf reads the two answers.
+export function issueQuery(rules: ReadyRules, repo: string, number: number) {
+  const [owner, name] = repo.split('/')
+  return {
+    query: `query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){ issue(number:$number){ ${issueFields(rules)} } } }`,
+    variables: { owner, name, number } as Record<string, unknown>,
+  }
+}
+
+export function itemsQuery(rules: ReadyRules, repo: string, number: number) {
+  const [owner, name] = repo.split('/')
+  return {
+    query: `query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){ issue(number:$number){
+        projectItems(first:50){ nodes{ id isArchived ${STATUS_VALUE(rules)} ${itemFields(rules)}
+          project{ id number owner{ ... on Organization{ login } ... on User{ login } } ${STATUS_FIELD(rules)} } } } } } }`,
+    variables: { owner, name, number } as Record<string, unknown>,
+  }
+}
+
+export function issueOnBoardOf(
+  issueAnswer: Record<string, unknown>,
+  itemsAnswer: Record<string, unknown>,
+  rules: ReadyRules,
+  repo: string,
+): IssueOnBoard {
+  const issue = (issueAnswer.repository as { issue: LiveIssue }).issue
+  const items = (
+    itemsAnswer.repository as {
+      issue: {
+        projectItems: {
+          nodes: Array<
+            LiveValues & {
+              project: { id: string; number: number; owner?: { login?: string } | null; field?: StatusField | null }
+            }
+          >
+        }
+      }
+    }
+  ).issue.projectItems.nodes
+  const item = items.find(
+    (node) =>
+      !node.isArchived &&
+      node.project.number === rules.project.number &&
+      sameName(node.project.owner?.login ?? '', rules.project.owner),
+  )
+  const facts = factsOf(rules, issue, item ?? null)
+  return {
+    facts,
+    verdict: assess(rules, facts, repo),
+    status: item?.status?.name ?? null,
+    target: item ? { project: item.project.id, item: item.id, ...readyOption(rules, item.project.field) } : null,
+  }
+}

@@ -1,18 +1,11 @@
 // What `lntt board ready` reads from GitHub and writes to it, each an Effect over the Gh service:
 // the issues at the board's first status, page by page, and the move of one to the ready status.
-// The queries and how an answer reads are plain logic (src/board-ready.ts).
+// The queries and how an answer reads are plain logic (./domain/ready.ts), read by ./github.ts.
 
 import * as Effect from 'effect/Effect'
 import { Gh } from '../gh/gh.ts'
-import {
-  firstStatusPage,
-  firstStatusQuery,
-  MOVE_TO_READY,
-  type ProjectIssue,
-  type ReadyRules,
-  type ReadyTarget,
-} from './domain/ready.ts'
-import { planned } from './github.ts'
+import type { ProjectIssue, ReadyRules, ReadyTarget } from './domain/ready.ts'
+import { firstStatusPage, firstStatusQuery, MOVE_TO_READY, planned } from './github.ts'
 
 // Every open issue of `repo` at the first status of the configured Project. A Project without
 // the status the configuration names is a BoardFailed.

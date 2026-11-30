@@ -1,5 +1,5 @@
 // `lntt board sync`: brings a GitHub Project and its organization's issue types to the
-// state the `board` section declares (usage: bin/lntt.ts). Through the API it adds a
+// state the `board` section declares (lntt board sync). Through the API it adds a
 // missing field with its options, a missing option, a missing issue type; it sets the
 // colors of `board.fields.<key>.colors` and the descriptions of
 // `board.issueTypes.descriptions`; it renames a field, an option or a type that differs
@@ -12,9 +12,11 @@
 // item or issue that has it) is left to a person, with the reason, the count it
 // touches, the settings page and the steps.
 //
-// The plan is computed from what GitHub shows and the configuration (planBoard, plain
-// logic here), then applied one write at a time; the reads and the writes are Effects
-// over the Gh service (src/board/github.ts), the command src/board/command.ts.
+// The plan is computed from the board as read and the configuration (planBoard, plain
+// logic here), then applied one write at a time by the use case (../app/sync.ts) through
+// the board's port; the GitHub adapter (../adapters/github.ts) reads and writes GitHub.
+
+import { sameName } from './names.ts'
 
 // The Project is not what the configuration names, or not read whole: said as it is.
 export class BoardUnread extends Error {}
@@ -124,7 +126,6 @@ const DATA_TYPES: Record<string, string> = {
   iteration: 'ITERATION',
 }
 
-export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? ' has' : 's have'} it`
 
 export function planBoard(board: BoardConfig, state: BoardState, count: Count): { steps: Step[]; manual: Manual[] } {
@@ -135,7 +136,8 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
   for (const [key, field] of Object.entries(board.fields ?? {})) {
     if (field.kind === 'issue') continue // an organization's issue field, not the Project's
     const colors = field.colors ?? {}
-    const live = state.fields.find((f) => f.name === field.name) ?? state.fields.find((f) => same(f.name, field.name))
+    const live =
+      state.fields.find((f) => f.name === field.name) ?? state.fields.find((f) => sameName(f.name, field.name))
     if (!live) {
       if (field.type === 'iteration') {
         manual.push({
@@ -186,7 +188,7 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
     const changes: string[] = []
     const next: (LiveOption | NewOption)[] = []
     for (const name of field.options ?? []) {
-      const found = options.find((o) => o.name === name) ?? options.find((o) => same(o.name, name))
+      const found = options.find((o) => o.name === name) ?? options.find((o) => sameName(o.name, name))
       if (!found) {
         changes.push(`add "${name}"`)
         next.push({ name, color: colors[name] ?? 'GRAY', description: '' })
@@ -237,7 +239,7 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
       const matched = new Set<string>()
       const after: Step[] = []
       for (const name of wanted) {
-        const found = live.find((t) => t.name === name) ?? live.find((t) => same(t.name, name))
+        const found = live.find((t) => t.name === name) ?? live.find((t) => sameName(t.name, name))
         const description = types.descriptions?.[name]
         if (!found) {
           steps.push({ kind: 'createIssueType', name, ...(description ? { description } : {}) })
@@ -288,7 +290,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
   // Each live view answers one configured view, an exact name before a case match.
   const claim = (name: string) => {
     const free = state.views.filter((v) => !used.has(v.id))
-    const live = free.find((v) => v.name === name) ?? free.find((v) => same(v.name, name))
+    const live = free.find((v) => v.name === name) ?? free.find((v) => sameName(v.name, name))
     if (live) used.add(live.id)
     return live
   }
@@ -394,7 +396,3 @@ export function describeStep(step: Step): string {
       return `update view ${step.name}: ${step.changes.join(', ')}`
   }
 }
-
-// Between two writes: GitHub's secondary rate limit drops writes sent faster, and does
-// not show in rate_limit.
-export const PAUSE_MS = 1200

@@ -105,7 +105,7 @@ const STATE = {
 }
 
 // The main paths of lntt board ready, through the CLI as a process with a gh on PATH; the rest of
-// its behaviour is in src/board/command.spec.ts, the Ready check itself in src/board-ready.spec.ts.
+// its behaviour is in src/board/command.spec.ts, the Ready check itself in src/board/domain/ready.spec.ts.
 describe('lntt board ready', () => {
   let tmp: string
   let repo: string

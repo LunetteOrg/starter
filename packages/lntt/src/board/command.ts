@@ -16,12 +16,13 @@ import { exit } from '../exit.ts'
 import { Gh, type GhError, GhLive } from '../gh/gh.ts'
 import { runCommand } from '../run-command.ts'
 import { SpawnerLive } from '../spawner.ts'
-import { type BoardConfig, describeStep, type Manual, PAUSE_MS, planBoard } from './domain/plan.ts'
+import { type BoardConfig, describeStep, type Manual, planBoard } from './domain/plan.ts'
 import { holdsLine, type ProjectIssue, type ReadyRules, readyRules } from './domain/ready.ts'
 import {
   applyStep,
   BoardFailed,
   countRemovals,
+  PAUSE_MS,
   type ProjectRef,
   planned,
   type Removal,

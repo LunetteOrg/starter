@@ -3,7 +3,7 @@
 // exits 1 when the board differs, for a hook or a scheduled job.
 //
 // `lntt board ready [--apply]`: the issues at the first status, Ready-eligible or with
-// what is missing (src/board-ready.ts). A dry run unless --apply, which moves the
+// what is missing (src/board/domain/ready.ts). A dry run unless --apply, which moves the
 // eligible ones and reads the board back.
 //
 // This module parses the arguments, exit 2 before Effect loads; the command runs on Effect

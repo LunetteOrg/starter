@@ -2,7 +2,8 @@ import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import { Gh } from '../gh/gh.ts'
 import type { BoardState } from './domain/plan.ts'
-import { applyStep } from './github.ts'
+import { readyRules } from './domain/ready.ts'
+import { applyStep, issueOnBoardOf, issueQuery, waitingOf, waitingQuery } from './github.ts'
 
 // GitHub's GraphQL API that records each request and answers the field query.
 function recorder(answer?: (query: string, variables: Record<string, unknown>) => Record<string, unknown>) {
@@ -100,5 +101,114 @@ describe('applyStep: the writes of a view', () => {
       assert.strictEqual(error.message, 'a Project owned by a user has no issue types')
       assert.strictEqual(calls.length, 0)
     }).pipe(Effect.provide(layer))
+  })
+})
+
+// The board of the Ready check's reads.
+const BOARD = {
+  github: { project: { owner: 'DemoOrg', number: 1, title: 'Demo' } },
+  issueTypes: { parents: ['Feature'], children: ['Task', 'Bug'], standalone: ['Bug'] },
+  subIssues: true,
+  blockedBy: true,
+  fields: {
+    status: { name: 'Status', type: 'singleSelect', options: ['Todo', 'Ready', 'Done'] },
+    priority: { name: 'Priority', type: 'singleSelect', options: ['P0'] },
+    size: { name: 'Size', type: 'singleSelect', options: ['S'] },
+  },
+}
+
+const rules = () => {
+  const r = readyRules({ board: BOARD })
+  assert.ok(r)
+  return r
+}
+
+describe('the reads of one issue', () => {
+  const waiting = (number: number, state: string, repo = 'o/r') => ({
+    number,
+    state,
+    repository: { nameWithOwner: repo },
+  })
+
+  it('only the open issues of this repository wait on a closed one', () => {
+    const graphql = () => ({
+      repository: {
+        issue: {
+          state: 'CLOSED',
+          blocking: {
+            pageInfo: { hasNextPage: false },
+            nodes: [waiting(1, 'OPEN'), waiting(2, 'CLOSED'), waiting(3, 'OPEN', 'o/other'), null],
+          },
+        },
+      },
+    })
+    assert.match(waitingQuery('o/r', 9).query, /blocking\(first:100\)/)
+    assert.deepStrictEqual(waitingOf(graphql(), 'o/r'), { closed: true, blocked: [1], more: false })
+  })
+
+  const onBoard = (items: unknown[]) => {
+    const issue = {
+      number: 7,
+      title: 'a task',
+      state: 'OPEN',
+      repository: { nameWithOwner: 'o/r' },
+      issueType: { name: 'Task' },
+      parent: { number: 1 },
+    }
+    const graphql = () => ({ repository: { issue } })
+    const board = () => ({ repository: { issue: { projectItems: { nodes: items } } } })
+    return issueOnBoardOf(graphql(), board(), rules(), 'o/r')
+  }
+  const boardItem = (id: string, owner: string, over: Record<string, unknown> = {}) => ({
+    id,
+    isArchived: false,
+    status: { name: 'Todo' },
+    project: {
+      id: `P_${id}`,
+      number: 1,
+      owner: { login: owner },
+      field: { id: 'F', options: [{ id: 'o_ready', name: 'Ready' }] },
+    },
+    ...over,
+  })
+
+  it("the item is the one on the configured Project: another owner's project with the same number is not it", () => {
+    const found = onBoard([boardItem('other', 'SomeoneElse'), boardItem('ours', 'DemoOrg')])
+    assert.strictEqual(found.target?.item, 'ours')
+    assert.strictEqual(onBoard([boardItem('other', 'SomeoneElse')]).target, null)
+  })
+
+  it('an issue field past the read comes back as such, from the query that asks for it', () => {
+    const onIssue = readyRules({
+      board: { ...BOARD, fields: { ...BOARD.fields, priority: { ...BOARD.fields.priority, kind: 'issue' } } },
+    })
+    assert.ok(onIssue)
+    const queries: string[] = []
+    const graphql = (query: string) => {
+      queries.push(query)
+      return {
+        repository: {
+          issue: {
+            number: 7,
+            title: 'a task',
+            state: 'OPEN',
+            repository: { nameWithOwner: 'o/r' },
+            issueType: { name: 'Task' },
+            parent: { number: 1 },
+            issueFieldValues: { pageInfo: { hasNextPage: true }, nodes: [] },
+          },
+        },
+      }
+    }
+    const board = () => ({ repository: { issue: { projectItems: { nodes: [boardItem('ours', 'DemoOrg')] } } } })
+    const found = issueOnBoardOf(graphql(issueQuery(onIssue, 'o/r', 7).query), board(), onIssue, 'o/r')
+    assert.strictEqual(found.facts.moreFields, true)
+    assert.match(queries[0] ?? '', /issueFieldValues\(first:100\)\{ pageInfo\{ hasNextPage \}/)
+  })
+
+  it('an archived item is not on the board', () => {
+    const found = onBoard([boardItem('old', 'DemoOrg', { isArchived: true })])
+    assert.strictEqual(found.status, null)
+    assert.strictEqual(found.target, null)
   })
 })
