@@ -11,11 +11,18 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { openCandidateOf } from '../base/names.ts'
-import { sameName } from '../board/domain/names.ts'
-import { holdsLine, NotOnBoard } from '../board/domain/ready.ts'
 // The board's GitHub reads: ci has not taken the shape of docs/adr/lntt-architecture.md yet, and
 // #368 replaces them with the board's port.
-import { issueOnBoardOf, issueQuery, itemsQuery, MOVE_TO_READY, waitingOf, waitingQuery } from '../board/github.ts'
+import {
+  issueOnBoardOf,
+  issueQuery,
+  itemsQuery,
+  MOVE_TO_READY,
+  waitingOf,
+  waitingQuery,
+} from '../board/adapters/github.ts'
+import { sameName } from '../board/domain/names.ts'
+import { holdsLine, NotOnBoard } from '../board/domain/ready.ts'
 import { Gh, type GhOperations } from '../gh/gh.ts'
 import { Git, type GitResult } from '../git/git.ts'
 import { retroComment } from '../pull-request.ts'

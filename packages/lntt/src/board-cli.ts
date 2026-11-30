@@ -9,7 +9,7 @@
 // This module parses the arguments, exit 2 before Effect loads; the command runs on Effect
 // (src/board/command.ts).
 
-import { env, stderr } from 'node:process'
+import { stderr } from 'node:process'
 import { parseArgs } from 'node:util'
 import type { BoardCommand } from './board/command.ts'
 import { Exit, exit } from './exit.ts'
@@ -31,8 +31,7 @@ function parse(args: string[]): BoardCommand {
         options: { apply: { type: 'boolean' } },
         allowPositionals: false,
       })
-      const repository = env.GITHUB_REPOSITORY
-      return { kind: 'ready', apply: values.apply === true, ...(repository ? { repository } : {}) }
+      return { kind: 'ready', apply: values.apply === true }
     }
     const { values, positionals } = parseArgs({
       args,

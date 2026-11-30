@@ -92,7 +92,22 @@ export interface Manual {
 
 // How many items of the Project hold an option, or how many issues of the organization
 // have a type: what a removal would touch.
-export type Count = (what: { field: string; option: string } | { type: string }) => number
+export type Count = (what: Removal) => number
+
+// What a removal would take away: an option of a field from the Project's items, or an issue
+// type from the organization's issues.
+export type Removal = { field: string; option: string } | { type: string }
+
+// A removal as a key of a Map of counts.
+export const removalKey = (what: Removal) =>
+  'type' in what ? `type\u0000${what.type}` : `option\u0000${what.field}\u0000${what.option}`
+
+// Which board: its owner (an organization or a user) and its number.
+export interface BoardRef {
+  owner: string
+  ownerType?: string
+  number: number
+}
 
 interface FieldConfig {
   name: string

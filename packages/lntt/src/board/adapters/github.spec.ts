@@ -1,14 +1,30 @@
 import { assert, describe, it } from '@effect/vitest'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
-import { Gh } from '../gh/gh.ts'
-import type { BoardState } from './domain/plan.ts'
-import { readyRules } from './domain/ready.ts'
-import { applyStep, issueOnBoardOf, issueQuery, waitingOf, waitingQuery } from './github.ts'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as TestClock from 'effect/testing/TestClock'
+import { Gh } from '../../gh/gh.ts'
+import type { BoardState, Step } from '../domain/plan.ts'
+import { readyRules } from '../domain/ready.ts'
+import { BoardStore } from '../ports/board-store.ts'
+import { BoardStoreGitHub, issueOnBoardOf, issueQuery, PAUSE_MS, waitingOf, waitingQuery } from './github.ts'
+
+// One step written through the port, as the store sends it.
+const write = (state: BoardState, step: Step) => Effect.flatMap(BoardStore, (store) => store.apply(state, step))
+
+// One step written, with the clock moved past any pause before a write.
+const applyStep = (state: BoardState, step: Step) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(write(state, step))
+    yield* TestClock.adjust('1 minute')
+    return yield* Fiber.join(fiber)
+  })
 
 // GitHub's GraphQL API that records each request and answers the field query.
 function recorder(answer?: (query: string, variables: Record<string, unknown>) => Record<string, unknown>) {
   const calls: { query: string; variables: Record<string, unknown> }[] = []
-  const layer = Gh.memory({
+  const gh = Gh.memory({
     graphql: (query, variables) =>
       Effect.sync(() => {
         calls.push({ query, variables })
@@ -19,7 +35,7 @@ function recorder(answer?: (query: string, variables: Record<string, unknown>) =
         throw new Error(`unexpected query: ${query}`)
       }),
   })
-  return { calls, layer }
+  return { calls, layer: BoardStoreGitHub().pipe(Layer.provide(gh)) }
 }
 
 const live: BoardState = {
@@ -100,6 +116,57 @@ describe('applyStep: the writes of a view', () => {
       const error = yield* Effect.flip(applyStep({ ...live, ownerId: null }, { kind: 'createIssueType', name: 'Bug' }))
       assert.strictEqual(error.message, 'a Project owned by a user has no issue types')
       assert.strictEqual(calls.length, 0)
+    }).pipe(Effect.provide(layer))
+  })
+})
+
+// GitHub's GraphQL API that answers every write and records the time each was sent.
+function timed() {
+  const sent: { kind: string; at: number }[] = []
+  const gh = Gh.memory({
+    graphql: (query) =>
+      Effect.gen(function* () {
+        const kind = /(createProjectV2View|updateProjectV2View|updateProjectV2Field)/.exec(query)?.[1] ?? 'read'
+        sent.push({ kind, at: yield* Clock.currentTimeMillis })
+        return { createProjectV2View: { projectV2View: { id: 'V_new' } } }
+      }),
+  })
+  return { sent, layer: BoardStoreGitHub().pipe(Layer.provide(gh)) }
+}
+
+describe("the pause GitHub's secondary rate limit asks between two writes", () => {
+  it.effect('a write waits PAUSE_MS after the one before; the first does not wait', () => {
+    const { sent, layer } = timed()
+    return Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        Effect.gen(function* () {
+          yield* write(live, { kind: 'createView', name: 'A', layout: 'TABLE_LAYOUT', filter: 'is:open' })
+          yield* write(live, { kind: 'renameField', fieldId: 'F_status', from: 'status', to: 'Status' })
+        }),
+      )
+      yield* TestClock.adjust('1 hour')
+      yield* Fiber.join(fiber)
+      assert.deepStrictEqual(
+        sent.map((s) => [s.kind, s.at]),
+        [
+          ['createProjectV2View', 0],
+          ['updateProjectV2View', PAUSE_MS],
+          ['updateProjectV2Field', 2 * PAUSE_MS],
+        ],
+      )
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect('a write long after the last one is sent at once', () => {
+    const { sent, layer } = timed()
+    return Effect.gen(function* () {
+      yield* write(live, { kind: 'renameField', fieldId: 'F_status', from: 'status', to: 'Status' })
+      yield* TestClock.adjust('10 seconds')
+      yield* write(live, { kind: 'renameField', fieldId: 'F_status', from: 'Status', to: 'status' })
+      assert.deepStrictEqual(
+        sent.map((s) => s.at),
+        [0, 10_000],
+      )
     }).pipe(Effect.provide(layer))
   })
 })

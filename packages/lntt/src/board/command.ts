@@ -5,6 +5,7 @@
 // (ProjectConfig), the clock (the pause between two writes, which a spec moves with TestClock), the
 // terminal (Console). src/board/command.spec.ts runs it on in-memory layers.
 
+import { env } from 'node:process'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
@@ -13,28 +14,24 @@ import * as Layer from 'effect/Layer'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { getValue } from '../config/project.ts'
 import { exit } from '../exit.ts'
-import { Gh, type GhError, GhLive } from '../gh/gh.ts'
+import { GhLive } from '../gh/gh.ts'
 import { runCommand } from '../run-command.ts'
 import { SpawnerLive } from '../spawner.ts'
-import { type BoardConfig, describeStep, type Manual, planBoard } from './domain/plan.ts'
-import { holdsLine, type ProjectIssue, type ReadyRules, readyRules } from './domain/ready.ts'
+import { BoardStoreGitHub } from './adapters/github.ts'
 import {
-  applyStep,
-  BoardFailed,
-  countRemovals,
-  PAUSE_MS,
-  type ProjectRef,
-  planned,
+  type BoardConfig,
+  type BoardRef,
+  describeStep,
+  type Manual,
+  planBoard,
   type Removal,
-  readBoard,
   removalKey,
-} from './github.ts'
-import { moveToReady, readFirstStatus } from './ready.ts'
+} from './domain/plan.ts'
+import { holdsLine, type ProjectIssue, type ReadyRules, readyRules } from './domain/ready.ts'
+import { BoardFailed, BoardStore, planned } from './ports/board-store.ts'
 
-// A command as board-cli.ts parsed it. `repository`: GITHUB_REPOSITORY, when it names one.
-export type BoardCommand =
-  | { kind: 'sync'; mode: 'dry run' | 'apply' | 'check' }
-  | { kind: 'ready'; apply: boolean; repository?: string }
+// A command as board-cli.ts parsed it.
+export type BoardCommand = { kind: 'sync'; mode: 'dry run' | 'apply' | 'check' } | { kind: 'ready'; apply: boolean }
 
 // What `pick` reads of the project's configuration (the defaults with no file); one that does not
 // validate, or a key `pick` finds missing, is a BoardFailed.
@@ -43,10 +40,6 @@ const configured = <A>(pick: (data: Record<string, unknown>) => A) =>
     Effect.flatMap((data) => Effect.try({ try: () => pick(data), catch: (cause) => cause })),
     Effect.mapError((cause) => new BoardFailed({ message: cause instanceof Error ? cause.message : String(cause) })),
   )
-
-// What a failure of GitHub says: gh's own message.
-const said = (error: GhError | BoardFailed) =>
-  error._tag === 'GhError' ? error.output || error.message : error.message
 
 const lines = (text: string) => Effect.forEach(text.replace(/\n$/, '').split('\n'), (line) => Console.log(line))
 
@@ -57,12 +50,14 @@ const printManual = (manual: Manual[]) => {
   return lines(`by hand, in GitHub's UI:\n${manual.map(entry).join('')}`)
 }
 
-// The plan from the board GitHub shows: planned once to learn which removals it has, whose counts
+// The plan from the board as read: planned once to learn which removals it has, whose counts
 // are read only then, and again with them. It holds because planBoard lists the same removals
-// whatever the counts: a count only enters the text of a manual entry. Any failure ends the run with gh's message.
-const planOf = (board: BoardConfig, project: ProjectRef) =>
+// whatever the counts: a count only enters the text of a manual entry. Any failure ends the run
+// with the store's message.
+const planOf = (board: BoardConfig, ref: BoardRef) =>
   Effect.gen(function* () {
-    const state = yield* readBoard(project)
+    const store = yield* BoardStore
+    const state = yield* store.read(ref)
     const removals: Removal[] = []
     yield* planned(() =>
       planBoard(board, state, (what) => {
@@ -70,23 +65,15 @@ const planOf = (board: BoardConfig, project: ProjectRef) =>
         return 0
       }),
     )
-    const counts = removals.length > 0 ? yield* countRemovals(state, removals) : new Map<string, number>()
+    const counts = removals.length > 0 ? yield* store.countHolders(state, removals) : new Map<string, number>()
     const plan = yield* planned(() => planBoard(board, state, (what) => counts.get(removalKey(what)) ?? 0))
     return { state, ...plan }
-  }).pipe(
-    Effect.mapError((error) => {
-      const message = said(error)
-      const hint = /resolve to an Organization/.test(message)
-        ? '\n(board.github.project.ownerType defaults to organization: a Project of a user says "user")'
-        : ''
-      return new BoardFailed({ message: `reading the board: ${message}${hint}` })
-    }),
-  )
+  }).pipe(Effect.mapError((error) => new BoardFailed({ message: `reading the board: ${error.message}` })))
 
 const sync = Effect.fnUntraced(function* (mode: 'dry run' | 'apply' | 'check') {
   const { board, project } = yield* configured((data) => ({
     board: getValue(data, 'board') as BoardConfig,
-    project: getValue(data, 'board.github.project') as ProjectRef & { title?: string },
+    project: getValue(data, 'board.github.project') as BoardRef & { title?: string },
   }))
   const { state, steps, manual } = yield* planOf(board, project)
   const title = project.title ? ` (${project.title})` : ''
@@ -104,18 +91,20 @@ const sync = Effect.fnUntraced(function* (mode: 'dry run' | 'apply' | 'check') {
     return 0
   }
 
+  const store = yield* BoardStore
   for (const [i, step] of steps.entries()) {
-    if (i > 0) yield* Effect.sleep(PAUSE_MS)
-    yield* applyStep(state, step).pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          printManual(manual),
-          Effect.fail(
-            new BoardFailed({ message: `${describeStep(step)}: ${said(error)}\napplied ${i} changes before it` }),
+    yield* store
+      .apply(state, step)
+      .pipe(
+        Effect.catch((error) =>
+          Effect.andThen(
+            printManual(manual),
+            Effect.fail(
+              new BoardFailed({ message: `${describeStep(step)}: ${error.message}\napplied ${i} changes before it` }),
+            ),
           ),
         ),
-      ),
-    )
+      )
   }
   if (steps.length) yield* Console.log(`applied ${steps.length} changes`)
   // Read back: every change must show, or the run says what still differs.
@@ -154,20 +143,13 @@ const ready = Effect.fnUntraced(function* (parsed: Extract<BoardCommand, { kind:
       message: 'nothing to check: it reads a GitHub board with board.github.project and board.fields.status',
     })
   }
-  const gh = yield* Gh
-  const repo =
-    parsed.repository ??
-    (yield* gh.repository.pipe(
-      Effect.mapError(
-        (error) =>
-          new BoardFailed({
-            message: `reading the repository: ${error.output || 'gh repo view failed'}\n(gh repo set-default, or GITHUB_REPOSITORY, names it)`,
-          }),
-      ),
-    ))
-  const read = readFirstStatus(rules, repo).pipe(
-    Effect.mapError((error) => new BoardFailed({ message: `reading the board: ${said(error)}` })),
+  const store = yield* BoardStore
+  const repo = yield* store.repository.pipe(
+    Effect.mapError((error) => new BoardFailed({ message: `reading the repository: ${error.message}` })),
   )
+  const read = store
+    .atFirstStatus(rules, repo)
+    .pipe(Effect.mapError((error) => new BoardFailed({ message: `reading the board: ${error.message}` })))
   const { project, status } = rules
   const title = project.title ? ` (${project.title})` : ''
   const issues = yield* read
@@ -181,12 +163,13 @@ const ready = Effect.fnUntraced(function* (parsed: Extract<BoardCommand, { kind:
     return 0
   }
   for (const [i, issue] of eligible.entries()) {
-    if (i > 0) yield* Effect.sleep(PAUSE_MS)
-    yield* moveToReady(issue.target).pipe(
-      Effect.mapError(
-        (error) => new BoardFailed({ message: `#${issue.number}: ${said(error)}\nmoved ${i} before it` }),
-      ),
-    )
+    yield* store
+      .moveToReady(issue.target)
+      .pipe(
+        Effect.mapError(
+          (error) => new BoardFailed({ message: `#${issue.number}: ${error.message}\nmoved ${i} before it` }),
+        ),
+      )
   }
   if (eligible.length > 0) {
     yield* Console.log(`moved ${eligible.length} issue${eligible.length === 1 ? '' : 's'} to ${status.ready}`)
@@ -213,10 +196,12 @@ export const command = (parsed: BoardCommand) =>
     ),
   )
 
-// The services on the machine.
-const Live = Layer.mergeAll(GhLive, ProjectConfigLive).pipe(
-  Layer.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
-)
+// The services on the machine. GITHUB_REPOSITORY, when the session names one, is the repository
+// the Ready check speaks for.
+const Live = Layer.mergeAll(
+  BoardStoreGitHub(env.GITHUB_REPOSITORY ? { repository: env.GITHUB_REPOSITORY } : {}).pipe(Layer.provide(GhLive)),
+  ProjectConfigLive,
+).pipe(Layer.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)))
 
 // Runs a command as the process's main program (src/run-command.ts): its exit code.
 export function runBoard(parsed: BoardCommand): Promise<never> {

@@ -7,6 +7,7 @@ import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
 import { Gh, GhError } from '../gh/gh.ts'
+import { BoardStoreGitHub } from './adapters/github.ts'
 import { type BoardCommand, command } from './command.ts'
 
 // GitHub's GraphQL API in memory, for lntt board: the Project and the organization's issue types
@@ -227,7 +228,15 @@ function github(live: Json = structuredClone(LIVE)) {
       const out = (yield* TestConsole.logLines).join('\n')
       const err = (yield* TestConsole.errorLines).join('\n')
       return { code, out: `${out}\n`, err }
-    }).pipe(Effect.provide(Layer.mergeAll(Gh.memory({ graphql }), configOf(state), Layer.fresh(TestConsole.layer))))
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          BoardStoreGitHub().pipe(Layer.provide(Gh.memory({ graphql }))),
+          configOf(state),
+          Layer.fresh(TestConsole.layer),
+        ),
+      ),
+    )
   // The reads and writes, without the counts of what a removal would touch.
   const io = () => calls.filter((c) => c !== 'items' && c !== 'search')
   const clear = () => {
@@ -752,8 +761,7 @@ function readyBoard() {
   const lntt = (apply = false, quirks: ReadyQuirks = {}) =>
     Effect.gen(function* () {
       state.quirks = quirks
-      const repository = quirks.repository ? { repository: quirks.repository } : {}
-      const fiber = yield* Effect.forkChild(command({ kind: 'ready', apply, ...repository }))
+      const fiber = yield* Effect.forkChild(command({ kind: 'ready', apply }))
       yield* TestClock.adjust('1 hour')
       const code = yield* Fiber.join(fiber)
       const out = (yield* TestConsole.logLines).join('\n')
@@ -761,7 +769,13 @@ function readyBoard() {
       return { code, out: `${out}\n`, err }
     }).pipe(
       Effect.provide(
-        Layer.mergeAll(Gh.memory({ graphql, repository }), configOf(state), Layer.fresh(TestConsole.layer)),
+        Layer.mergeAll(
+          BoardStoreGitHub(quirks.repository ? { repository: quirks.repository } : {}).pipe(
+            Layer.provide(Gh.memory({ graphql, repository })),
+          ),
+          configOf(state),
+          Layer.fresh(TestConsole.layer),
+        ),
       ),
     )
   const status = (id: string) => state.items.find((i) => i.id === id)?.status?.name

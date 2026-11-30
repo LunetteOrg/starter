@@ -1,18 +1,20 @@
-// What lntt reads from GitHub's board and writes to it, over GitHub's GraphQL API through the Gh
-// service (docs/adr/effect-in-lntt.md#services): for `lntt board sync`, the Project and the
-// organization's issue types as a BoardState, the counts a removal would touch, and one step of
-// the plan; for `lntt board ready` and the candidate's merge, the queries of the Ready check and
-// how their answers read. The plan and the Ready check are plain logic (./domain/).
+// BoardStoreGitHub: the board's port (../ports/board-store.ts) on a GitHub Project and its
+// organization's issue types, over GitHub's GraphQL API through the Gh service
+// (docs/adr/effect-in-lntt.md#services). It is the only place that knows the board is on GitHub:
+// the queries and the mutations, how GitHub's answers read as the board's state and the Ready
+// check's facts, GitHub's limits (one page of fields, types and views; a pause between writes).
 //
 // The candidate's merge (src/ci/candidate-steps.ts) runs the queries of one issue below over its
 // own two tokens: its area has not taken the shape of docs/adr/lntt-architecture.md yet, and #368
 // replaces these imports with the board's port.
 
-import * as Data from 'effect/Data'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
-import { Gh } from '../gh/gh.ts'
-import { sameName } from './domain/names.ts'
-import { type BoardState, BoardUnread, type Step } from './domain/plan.ts'
+import * as Layer from 'effect/Layer'
+import * as Ref from 'effect/Ref'
+import { Gh, type GhError } from '../../gh/gh.ts'
+import { sameName } from '../domain/names.ts'
+import { type BoardRef, type BoardState, BoardUnread, type Removal, removalKey, type Step } from '../domain/plan.ts'
 import {
   assess,
   type IssueOnBoard,
@@ -20,30 +22,18 @@ import {
   type ProjectIssue,
   type ReadyFacts,
   type ReadyRules,
+  type ReadyTarget,
   type Waiting,
-} from './domain/ready.ts'
+} from '../domain/ready.ts'
+import { BoardFailed, BoardStore, planned } from '../ports/board-store.ts'
 
 // Between two writes: GitHub's secondary rate limit drops writes sent faster, and does
 // not show in rate_limit.
 export const PAUSE_MS = 1200
 
-// The board is not what the configuration names, or not read whole (what the plain logic throws
-// as a BoardUnread or a NotOnBoard): an expected failure, said by its message.
-export class BoardFailed extends Data.TaggedError('BoardFailed')<{ message: string }> {}
-
-// What `f` gives; what it throws as a BoardUnread or a NotOnBoard is a BoardFailed, anything else
-// a defect of lntt.
-export const planned = <A>(f: () => A): Effect.Effect<A, BoardFailed> =>
-  Effect.suspend(() => {
-    try {
-      return Effect.succeed(f())
-    } catch (error) {
-      if (error instanceof BoardUnread || error instanceof NotOnBoard) {
-        return Effect.fail(new BoardFailed({ message: error.message }))
-      }
-      return Effect.die(error)
-    }
-  })
+// What a failure of gh says: gh's own message, as a BoardFailed.
+const said = (error: GhError | BoardFailed) =>
+  error._tag === 'GhError' ? new BoardFailed({ message: error.output || error.message }) : error
 
 const FIELDS = `fields(first:100){ pageInfo{ hasNextPage } nodes{
   ... on ProjectV2FieldCommon{ id databaseId name dataType }
@@ -68,14 +58,8 @@ type LiveView = {
 }
 const names = (list?: Names) => (list?.nodes ?? []).flatMap((n) => (n.name ? [n.name] : []))
 
-export interface ProjectRef {
-  owner: string
-  ownerType?: string
-  number: number
-}
-
 // The query that reads the Project, its fields and views, and the organization's issue types.
-export function boardQuery(project: ProjectRef): string {
+export function boardQuery(project: BoardRef): string {
   return project.ownerType === 'user'
     ? `query($owner:String!,$number:Int!){ user(login:$owner){ id projectV2(number:$number){ id url ${FIELDS} ${VIEWS} } } }`
     : `query($owner:String!,$number:Int!){ organization(login:$owner){ id projectV2(number:$number){ id url ${FIELDS} ${VIEWS} }
@@ -83,7 +67,7 @@ export function boardQuery(project: ProjectRef): string {
 }
 
 // The board GitHub answered; a missing Project, or one past what one read holds, is a BoardUnread.
-export function boardStateOf(data: Record<string, unknown>, project: ProjectRef): BoardState {
+export function boardStateOf(data: Record<string, unknown>, project: BoardRef): BoardState {
   const user = project.ownerType === 'user'
   const owner = data[user ? 'user' : 'organization'] as
     | {
@@ -127,158 +111,206 @@ export function boardStateOf(data: Record<string, unknown>, project: ProjectRef)
   }
 }
 
-// The Project and the issue types as they are on GitHub.
-export const readBoard = Effect.fnUntraced(function* (project: ProjectRef) {
-  const data = yield* (yield* Gh).graphql(boardQuery(project), { owner: project.owner, number: project.number })
-  return yield* planned(() => boardStateOf(data, project))
-})
-
-// What a removal would touch: how many items of the Project hold an option, or how many issues
-// of the organization have a type.
-export type Removal = { field: string; option: string } | { type: string }
-
-// The counts of the removals a plan has, read only for those: the items of the Project once per
-// field (a full read, ~1 point per item), the issues of a type by a search.
-export const countRemovals = Effect.fnUntraced(function* (state: BoardState, removals: Removal[]) {
-  const gh = yield* Gh
-  const values = new Map<string, Map<string, number>>()
-  const counts = new Map<string, number>()
-  for (const what of removals) {
-    if ('type' in what) {
-      const data = (yield* gh.graphql('query($q:String!){ search(query:$q, type:ISSUE, first:1){ issueCount } }', {
-        q: `org:${state.owner} type:"${what.type}"`,
-      })) as { search: { issueCount: number } }
-      counts.set(removalKey(what), data.search.issueCount)
-      continue
-    }
-    let held = values.get(what.field)
-    if (!held) {
-      held = new Map()
-      let after: string | null = null
-      do {
-        const data = (yield* gh.graphql(
-          `query($p:ID!,$field:String!,$after:String){ node(id:$p){ ... on ProjectV2{ items(first:100, after:$after){
-            pageInfo{ hasNextPage endCursor }
-            nodes{ v: fieldValueByName(name:$field){ ... on ProjectV2ItemFieldSingleSelectValue{ name } } } } } } }`,
-          { p: state.projectId, field: what.field, after },
-        )) as {
-          node: {
-            items: {
-              pageInfo: { hasNextPage: boolean; endCursor: string | null }
-              nodes: { v: { name?: string } | null }[]
-            }
-          }
-        }
-        for (const item of data.node.items.nodes) {
-          if (item.v?.name) held.set(item.v.name, (held.get(item.v.name) ?? 0) + 1)
-        }
-        after = data.node.items.pageInfo.hasNextPage ? data.node.items.pageInfo.endCursor : null
-      } while (after)
-      values.set(what.field, held)
-    }
-    counts.set(removalKey(what), held.get(what.option) ?? 0)
-  }
-  return counts
-})
-
-export const removalKey = (what: Removal) =>
-  'type' in what ? `type\u0000${what.type}` : `option\u0000${what.field}\u0000${what.option}`
-
 const UPDATE_FIELD =
   'mutation($input:UpdateProjectV2FieldInput!){ updateProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon{ id } } } }'
 const UPDATE_VIEW =
   'mutation($input:UpdateProjectV2ViewInput!){ updateProjectV2View(input:$input){ projectV2View{ id } } }'
 const UPDATE_TYPE = 'mutation($input:UpdateIssueTypeInput!){ updateIssueType(input:$input){ issueType{ id } } }'
 
-// The ids of fields by name: from the state read before the run, or asked of the Project for a
-// field this run created.
-const fieldIds = Effect.fnUntraced(function* (state: BoardState, wanted: string[]) {
-  const gh = yield* Gh
-  return yield* Effect.forEach(wanted, (name) =>
+// The board's port on GitHub. `repository`: the repository the Ready check speaks for when the
+// session names one (GITHUB_REPOSITORY, read by ../live.ts); without it, the one gh works on.
+export const BoardStoreGitHub = (options: { readonly repository?: string } = {}) =>
+  Layer.effect(BoardStore)(
     Effect.gen(function* () {
-      const known = state.fields.find((f) => f.name === name)?.id
-      if (known) return known
-      const data = (yield* gh.graphql(
-        'query($p:ID!,$name:String!){ node(id:$p){ ... on ProjectV2{ field(name:$name){ ... on ProjectV2FieldCommon{ id } } } } }',
-        { p: state.projectId, name },
-      )) as { node: { field: { id: string } | null } | null }
-      if (!data.node?.field) return yield* new BoardFailed({ message: `no field ${name} on the Project` })
-      return data.node.field.id
+      const gh = yield* Gh
+      // When the last write was sent: the next one waits until PAUSE_MS have passed since.
+      const lastWrite = yield* Ref.make<number | null>(null)
+      const write = (query: string, variables: Record<string, unknown>) =>
+        Effect.gen(function* () {
+          const last = yield* Ref.get(lastWrite)
+          const now = yield* Clock.currentTimeMillis
+          if (last !== null && now - last < PAUSE_MS) yield* Effect.sleep(PAUSE_MS - (now - last))
+          const answer = yield* gh.graphql(query, variables)
+          yield* Ref.set(lastWrite, yield* Clock.currentTimeMillis)
+          return answer
+        })
+
+      const read = Effect.fnUntraced(function* (board: BoardRef) {
+        const data = yield* gh.graphql(boardQuery(board), { owner: board.owner, number: board.number }).pipe(
+          Effect.mapError((error) => {
+            const message = error.output || error.message
+            const hint = /resolve to an Organization/.test(message)
+              ? '\n(board.github.project.ownerType defaults to organization: a Project of a user says "user")'
+              : ''
+            return new BoardFailed({ message: `${message}${hint}` })
+          }),
+        )
+        return yield* planned(() => boardStateOf(data, board))
+      })
+
+      const countHolders = Effect.fnUntraced(function* (state: BoardState, removals: ReadonlyArray<Removal>) {
+        const values = new Map<string, Map<string, number>>()
+        const counts = new Map<string, number>()
+        for (const what of removals) {
+          if ('type' in what) {
+            const data = (yield* gh.graphql(
+              'query($q:String!){ search(query:$q, type:ISSUE, first:1){ issueCount } }',
+              {
+                q: `org:${state.owner} type:"${what.type}"`,
+              },
+            )) as { search: { issueCount: number } }
+            counts.set(removalKey(what), data.search.issueCount)
+            continue
+          }
+          let held = values.get(what.field)
+          if (!held) {
+            held = new Map()
+            let after: string | null = null
+            do {
+              const data = (yield* gh.graphql(
+                `query($p:ID!,$field:String!,$after:String){ node(id:$p){ ... on ProjectV2{ items(first:100, after:$after){
+            pageInfo{ hasNextPage endCursor }
+            nodes{ v: fieldValueByName(name:$field){ ... on ProjectV2ItemFieldSingleSelectValue{ name } } } } } } }`,
+                { p: state.projectId, field: what.field, after },
+              )) as {
+                node: {
+                  items: {
+                    pageInfo: { hasNextPage: boolean; endCursor: string | null }
+                    nodes: { v: { name?: string } | null }[]
+                  }
+                }
+              }
+              for (const item of data.node.items.nodes) {
+                if (item.v?.name) held.set(item.v.name, (held.get(item.v.name) ?? 0) + 1)
+              }
+              after = data.node.items.pageInfo.hasNextPage ? data.node.items.pageInfo.endCursor : null
+            } while (after)
+            values.set(what.field, held)
+          }
+          counts.set(removalKey(what), held.get(what.option) ?? 0)
+        }
+        return counts
+      })
+
+      const fieldIds = Effect.fnUntraced(function* (state: BoardState, wanted: string[]) {
+        return yield* Effect.forEach(wanted, (name) =>
+          Effect.gen(function* () {
+            const known = state.fields.find((f) => f.name === name)?.id
+            if (known) return known
+            const data = (yield* gh.graphql(
+              'query($p:ID!,$name:String!){ node(id:$p){ ... on ProjectV2{ field(name:$name){ ... on ProjectV2FieldCommon{ id } } } } }',
+              { p: state.projectId, name },
+            )) as { node: { field: { id: string } | null } | null }
+            if (!data.node?.field) return yield* new BoardFailed({ message: `no field ${name} on the Project` })
+            return data.node.field.id
+          }),
+        )
+      })
+
+      // One step of the plan, written. A view created with a filter takes a second write.
+      const apply = Effect.fnUntraced(function* (state: BoardState, step: Step) {
+        switch (step.kind) {
+          case 'createField':
+            yield* write(
+              'mutation($input:CreateProjectV2FieldInput!){ createProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon{ id } } } }',
+              {
+                input: {
+                  projectId: state.projectId,
+                  dataType: step.dataType,
+                  name: step.name,
+                  ...(step.options ? { singleSelectOptions: step.options } : {}),
+                },
+              },
+            )
+            return
+          case 'renameField':
+            yield* write(UPDATE_FIELD, { input: { fieldId: step.fieldId, name: step.to } })
+            return
+          case 'updateOptions':
+            yield* write(UPDATE_FIELD, { input: { fieldId: step.fieldId, singleSelectOptions: step.options } })
+            return
+          case 'createIssueType':
+            if (!state.ownerId) {
+              return yield* new BoardFailed({ message: 'a Project owned by a user has no issue types' })
+            }
+            yield* write('mutation($input:CreateIssueTypeInput!){ createIssueType(input:$input){ issueType{ id } } }', {
+              input: {
+                ownerId: state.ownerId,
+                name: step.name,
+                isEnabled: true,
+                color: 'GRAY',
+                ...(step.description ? { description: step.description } : {}),
+              },
+            })
+            return
+          case 'renameIssueType':
+            yield* write(UPDATE_TYPE, { input: { issueTypeId: step.id, name: step.to } })
+            return
+          case 'describeIssueType':
+            yield* write(UPDATE_TYPE, { input: { issueTypeId: step.id, description: step.description } })
+            return
+          case 'createView': {
+            // The create takes the name, the layout and the visible fields; the filter is set by an
+            // update of the new view.
+            const configuration = step.fields
+              ? { configuration: { visibleFieldIds: yield* fieldIds(state, step.fields) } }
+              : {}
+            const data = (yield* write(
+              'mutation($input:CreateProjectV2ViewInput!){ createProjectV2View(input:$input){ projectV2View{ id } } }',
+              { input: { projectId: state.projectId, name: step.name, layout: step.layout, ...configuration } },
+            )) as { createProjectV2View: { projectV2View: { id: string } } }
+            // A new view has no filter: a blank one needs no write.
+            if (step.filter?.trim()) {
+              yield* write(UPDATE_VIEW, {
+                input: { viewId: data.createProjectV2View.projectV2View.id, filter: step.filter },
+              })
+            }
+            return
+          }
+          case 'updateView': {
+            const { fields, ...rest } = step.input
+            const configuration = fields ? { configuration: { visibleFieldIds: yield* fieldIds(state, fields) } } : {}
+            yield* write(UPDATE_VIEW, { input: { viewId: step.id, ...rest, ...configuration } })
+            return
+          }
+        }
+      })
+
+      // Every open issue of `repo` at the first status of the configured Project, page by page.
+      const atFirstStatus = Effect.fnUntraced(function* (rules: ReadyRules, repo: string) {
+        const query = firstStatusQuery(rules)
+        const found: ProjectIssue[] = []
+        let after: string | null = null
+        do {
+          const answer = yield* gh.graphql(query, { owner: rules.project.owner, number: rules.project.number, after })
+          const page: ReturnType<typeof firstStatusPage> = yield* planned(() => firstStatusPage(rules, answer, repo))
+          found.push(...page.found)
+          after = page.after
+        } while (after !== null)
+        return found
+      })
+
+      return BoardStore.of({
+        read,
+        countHolders: (state, removals) => countHolders(state, removals).pipe(Effect.mapError(said)),
+        apply: (state, step) => apply(state, step).pipe(Effect.mapError(said)),
+        repository:
+          options.repository !== undefined
+            ? Effect.succeed(options.repository)
+            : gh.repository.pipe(
+                Effect.mapError(
+                  (error) =>
+                    new BoardFailed({
+                      message: `${error.output || 'gh repo view failed'}\n(gh repo set-default, or GITHUB_REPOSITORY, names it)`,
+                    }),
+                ),
+              ),
+        atFirstStatus: (rules, repo) => atFirstStatus(rules, repo).pipe(Effect.mapError(said)),
+        moveToReady: (target: ReadyTarget) =>
+          Effect.asVoid(write(MOVE_TO_READY, { ...target })).pipe(Effect.mapError(said)),
+      })
     }),
   )
-})
-
-// One step of the plan, written. A view created with a filter takes a second write, after the
-// pause GitHub's secondary rate limit asks between writes.
-export const applyStep = Effect.fnUntraced(function* (state: BoardState, step: Step) {
-  const gh = yield* Gh
-  switch (step.kind) {
-    case 'createField':
-      yield* gh.graphql(
-        'mutation($input:CreateProjectV2FieldInput!){ createProjectV2Field(input:$input){ projectV2Field{ ... on ProjectV2FieldCommon{ id } } } }',
-        {
-          input: {
-            projectId: state.projectId,
-            dataType: step.dataType,
-            name: step.name,
-            ...(step.options ? { singleSelectOptions: step.options } : {}),
-          },
-        },
-      )
-      return
-    case 'renameField':
-      yield* gh.graphql(UPDATE_FIELD, { input: { fieldId: step.fieldId, name: step.to } })
-      return
-    case 'updateOptions':
-      yield* gh.graphql(UPDATE_FIELD, { input: { fieldId: step.fieldId, singleSelectOptions: step.options } })
-      return
-    case 'createIssueType':
-      if (!state.ownerId) {
-        return yield* new BoardFailed({ message: 'a Project owned by a user has no issue types' })
-      }
-      yield* gh.graphql('mutation($input:CreateIssueTypeInput!){ createIssueType(input:$input){ issueType{ id } } }', {
-        input: {
-          ownerId: state.ownerId,
-          name: step.name,
-          isEnabled: true,
-          color: 'GRAY',
-          ...(step.description ? { description: step.description } : {}),
-        },
-      })
-      return
-    case 'renameIssueType':
-      yield* gh.graphql(UPDATE_TYPE, { input: { issueTypeId: step.id, name: step.to } })
-      return
-    case 'describeIssueType':
-      yield* gh.graphql(UPDATE_TYPE, { input: { issueTypeId: step.id, description: step.description } })
-      return
-    case 'createView': {
-      // The create takes the name, the layout and the visible fields; the filter is set by an
-      // update of the new view.
-      const configuration = step.fields
-        ? { configuration: { visibleFieldIds: yield* fieldIds(state, step.fields) } }
-        : {}
-      const data = (yield* gh.graphql(
-        'mutation($input:CreateProjectV2ViewInput!){ createProjectV2View(input:$input){ projectV2View{ id } } }',
-        { input: { projectId: state.projectId, name: step.name, layout: step.layout, ...configuration } },
-      )) as { createProjectV2View: { projectV2View: { id: string } } }
-      // A new view has no filter: a blank one needs no write.
-      if (step.filter?.trim()) {
-        yield* Effect.sleep(PAUSE_MS)
-        yield* gh.graphql(UPDATE_VIEW, {
-          input: { viewId: data.createProjectV2View.projectV2View.id, filter: step.filter },
-        })
-      }
-      return
-    }
-    case 'updateView': {
-      const { fields, ...rest } = step.input
-      const configuration = fields ? { configuration: { visibleFieldIds: yield* fieldIds(state, fields) } } : {}
-      yield* gh.graphql(UPDATE_VIEW, { input: { viewId: step.id, ...rest, ...configuration } })
-      return
-    }
-  }
-})
 
 // --- The Ready check ----------------------------------------------------------------
 
