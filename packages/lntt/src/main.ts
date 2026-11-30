@@ -1,0 +1,93 @@
+// lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
+// every area's command composed under `lntt`, and the exit codes of the lntt command
+// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here the commands whose area has taken
+// that record's shape; the others still go through its dispatch.
+//
+// Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
+// together) exits 2, after effect/cli has printed the help and the errors; an expected failure of
+// an area exits 1 with its message on stderr; a defect exits 1 with its stack, and an interrupt
+// 130 (run-command.ts).
+
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
+import * as NodePath from '@effect/platform-node-shared/NodePath'
+import * as NodeStdio from '@effect/platform-node-shared/NodeStdio'
+import * as NodeTerminal from '@effect/platform-node-shared/NodeTerminal'
+import * as Console from 'effect/Console'
+import * as CliError from 'effect/cli/CliError'
+import * as CliOutput from 'effect/cli/CliOutput'
+import * as Command from 'effect/cli/Command'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import { board } from './board/cli/board.ts'
+import { exit } from './exit.ts'
+import { runCommand } from './run-command.ts'
+import { SpawnerLive } from './spawner.ts'
+
+export const lntt = Command.make('lntt').pipe(
+  Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
+  Command.withSubcommands([board]),
+)
+
+// lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,
+// dist/src/ once published.
+function version(): string {
+  for (let dir = dirname(fileURLToPath(import.meta.url)); dir !== dirname(dir); dir = dirname(dir)) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string; version?: string }
+      if (pkg.name === '@lntt/lntt') return pkg.version ?? 'unknown'
+    } catch {}
+  }
+  return 'unknown'
+}
+
+// Help asked for, and the version, on stdout; what goes with a usage error on stderr, the help
+// effect/cli prints for a command given without its subcommand included: stdout carries only a
+// command's result (docs/adr/lntt-command.md#decision).
+const Presenter = CliOutput.layerPresenter({
+  present: (event) =>
+    event._tag === 'InvalidInvocation' || (event._tag === 'Help' && event.reason === 'Implicit')
+      ? Effect.gen(function* () {
+          const formatter = yield* CliOutput.Formatter
+          yield* Console.error(formatter.formatHelpDoc(event.helpDoc))
+          if (event._tag === 'InvalidInvocation') yield* Console.error(formatter.formatErrors(event.errors))
+        })
+      : CliOutput.defaultPresenter.present(event),
+})
+
+// What effect/cli needs to run a command: the terminal, stdio, the file system, processes; and
+// where it prints.
+const CliLive = Layer.mergeAll(
+  NodeTerminal.layer,
+  NodeStdio.layer,
+  NodeFileSystem.layer,
+  NodePath.layer,
+  SpawnerLive,
+  Presenter,
+)
+
+// The exit code of a command's failure: 2 for a usage error, which effect/cli has already printed;
+// 1 for an expected failure of an area, its message on stderr. The code leaves as exit.ts's Exit,
+// which run-command.ts's teardown turns into the process's exit code.
+export const withExitCodes = <A, R>(command: Effect.Effect<A, CliError.CliError | { readonly message: string }, R>) =>
+  command.pipe(
+    Effect.catch((error) =>
+      CliError.isCliError(error)
+        ? Effect.sync(() => exit(2))
+        : Effect.andThen(
+            Console.error(error.message),
+            Effect.sync(() => exit(1)),
+          ),
+    ),
+  )
+
+// The command line `args` (without `lntt`) run as `lntt`, with its exit code.
+export const runMain = (args: ReadonlyArray<string>) =>
+  withExitCodes(Command.runWith(lntt, { version: version() })(args)).pipe(Effect.provide(CliLive))
+
+// Runs `args` as the process's main program: it never returns.
+export function main(args: ReadonlyArray<string>): Promise<never> {
+  return runCommand(runMain(args))
+}

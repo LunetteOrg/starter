@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 const BOARD = {
   github: { project: { owner: 'DemoOrg', number: 1, title: 'Demo' } },
@@ -105,7 +105,7 @@ const STATE = {
 }
 
 // The main paths of lntt board ready, through the CLI as a process with a gh on PATH; the rest of
-// its behaviour is in src/board/command.spec.ts, the Ready check itself in src/board/domain/ready.spec.ts.
+// its behaviour is in src/board/app/ready.spec.ts, the Ready check itself in src/board/domain/ready.spec.ts.
 describe('lntt board ready', () => {
   let tmp: string
   let repo: string
