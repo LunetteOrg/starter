@@ -119,7 +119,7 @@ moves it.
   ```ts
   class BoardStore extends Context.Service<BoardStore, {
     readonly read: (board: BoardRef) => Effect.Effect<BoardState, BoardFailed>
-    readonly apply: (state: BoardState, step: Step) => Effect.Effect<void, BoardFailed>
+    readonly apply: (state: BoardState, step: BoardStep) => Effect.Effect<void, BoardFailed>
   }>()('@lntt/lntt/board/BoardStore') {}
   ```
 
@@ -165,7 +165,8 @@ moves it.
 - **A command's declaration loads its use case when it runs.** The handler imports `app/` and
   the area's `live.ts` with `import()`, so `main.ts` loads every declaration and only the
   code of the command that runs, as [lntt-command](./lntt-command.md#decision) asks of a
-  group.
+  group. The layers come through a `Context.Reference` of the area's `cli/` whose default loads
+  `live.ts` (`BoardLayer`), so a spec of the `Command` gives the `memory` adapters instead.
 - **`main.ts` gives the exit codes** of [the `lntt` command](./lntt-command.md#decision): a
   `CliError` is a usage error and exits 2, its help and errors on stderr so that stdout carries
   only a result; an area's expected failure, which its handler labels with the command
@@ -185,7 +186,7 @@ A short name stays inside the `domain/` file that defines it.
 | Kind and level | Name and place | Runs against |
 |---|---|---|
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
-| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on a sandbox repository, in CI only, skipped and said so elsewhere |
+| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on a sandbox Project and repository where the environment names one (`LNTT_SANDBOX_*`), skipped and said so elsewhere |
 | end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
 
 `adapters` is a level of `tests.levels` beside the existing `unit` and `cli`, with the files of
@@ -210,7 +211,8 @@ its own glob, so `lntt check tests` finds each test at exactly one level
 - More, smaller files and services; a port per need instead of one `Gh`.
 - The help's format and some option syntax change with `effect/cli`; end-to-end tests that read
   usage messages change with them.
-- The GitHub adapter's integration tests run only where a token is: locally they are skipped.
+- The GitHub adapter's integration tests run only where a sandbox and its token are: elsewhere
+  they are skipped.
 
 ### When to deviate (revisit triggers)
 
