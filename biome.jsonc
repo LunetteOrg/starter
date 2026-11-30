@@ -44,6 +44,145 @@
       "includes": ["packages/lntt/test/**"],
       "linter": { "domains": { "test": "none" } }
     },
+    // The areas that have taken the shape of docs/adr/lntt-architecture.md: no import cycle, and
+    // each folder imports only what the record's table allows. A spec imports what it tests and
+    // its harness, so the folder rules leave the specs out.
+    {
+      "includes": ["packages/lntt/src/board/**", "packages/lntt/src/main.ts"],
+      "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } }
+    },
+    {
+      // domain/: plain types and functions, other domain/ files only.
+      "includes": ["packages/lntt/src/board/domain/**", "!**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**", "node:*", "effect", "effect/**", "@effect/**"],
+                    "message": "domain/ imports other domain/ files only: no Effect, no node: (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // ports/: domain/, the shared src/ports/, Effect.
+      "includes": ["packages/lntt/src/board/ports/**", "!**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**", "!../domain/**", "!../../ports/**", "node:*", "@effect/**"],
+                    "message": "ports/ imports domain/, the shared src/ports/ and Effect (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // app/: domain/, ports/, the shared src/ports/, Effect. ProjectConfig and getValue come from
+      // config/ until #364 gives that area its ports/ and domain/: removed by #364.
+      "includes": ["packages/lntt/src/board/app/**", "!**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../domain/**",
+                      "!../ports/**",
+                      "!../../ports/**",
+                      "!../../config/load.ts",
+                      "!../../config/project.ts",
+                      "node:*",
+                      "@effect/**"
+                    ],
+                    "message": "app/ imports domain/, ports/, the shared src/ports/ and Effect, never an adapter (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. Gh comes from gh/
+      // until #364 moves it to platform/: removed by #364.
+      "includes": ["packages/lntt/src/board/adapters/**", "!**/*.spec.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../domain/**",
+                      "!../ports/**",
+                      "!../../ports/**",
+                      "!../../platform/**",
+                      "!../../gh/gh.ts"
+                    ],
+                    "message": "adapters/ import domain/, ports/, the shared src/ports/, platform/ and Effect (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // cli/: domain/, ports/, Effect's CLI; app/ and live.ts only with import(), when a command
+      // runs. ProjectConfig's type comes from config/ until #364: removed by #364.
+      "includes": ["packages/lntt/src/board/cli/**", "!**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../**",
+                      "!../domain/**",
+                      "!../ports/**",
+                      "!../../ports/**",
+                      "!../../config/load.ts",
+                      "node:*",
+                      "@effect/**"
+                    ],
+                    "message": "cli/ imports domain/, ports/ and Effect's CLI; app/ and live.ts with import() (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["packages/typescript-config/*.json"],
       "json": { "parser": { "allowComments": true } }

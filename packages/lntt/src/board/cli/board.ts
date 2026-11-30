@@ -25,6 +25,7 @@ export const BoardLayer = Context.Reference<Layer.Layer<BoardStore | ProjectConf
   '@lntt/lntt/board/cli/BoardLayer',
   {
     defaultValue: () =>
+      // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
       Layer.unwrap(Effect.promise(() => import('../live.ts')).pipe(Effect.map((live) => live.BoardLive))),
   },
 )
@@ -58,6 +59,7 @@ const sync = Command.make(
   ({ apply, check }) =>
     runUseCase(
       'sync',
+      // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
       () => import('../app/sync.ts'),
       ({ syncBoard }) => syncBoard(apply ? 'apply' : check ? 'check' : 'dry run'),
     ),
@@ -75,6 +77,7 @@ const sync = Command.make(
 const ready = Command.make('ready', { apply }, ({ apply }) =>
   runUseCase(
     'ready',
+    // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
     () => import('../app/ready.ts'),
     ({ assessReady }) => assessReady(apply),
   ),
