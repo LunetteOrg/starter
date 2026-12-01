@@ -4,8 +4,8 @@
 // and loads this module when the command runs.
 //
 // The logic reaches the machine only through services: GitHub (Gh), git in the project's root
-// (Git in the WorkingDir, the origin remote), the project's configuration (ProjectConfig, and findConfig for its
-// root), the file system (the draft, a saved dump, the project's package.json), the terminal
+// (Git in the WorkingDir, the origin remote), the project's configuration (ProjectConfig, its
+// file for the root), the file system (the draft, a saved dump, the project's package.json), the terminal
 // (Console), and lntt dump's collection and redaction of the environment (src/dump/collect.ts, over
 // the files and the processes). src/issue/command.spec.ts runs it on in-memory layers.
 
@@ -16,7 +16,8 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import { repositoryOf } from '../base/names.ts'
-import { findConfig, ProjectConfig, ProjectConfigLive } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { collectDump, type Machine, redactionIn } from '../dump/collect.ts'
 import { type Dump, redact, withAgent } from '../dump.ts'
 import { exit } from '../exit.ts'
@@ -100,12 +101,13 @@ const currentRepository = (env: Env, root: string) =>
 const project = (cwd: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
-    const root = yield* findConfig(cwd).pipe(
+    const config = yield* ProjectConfig
+    const root = yield* config.locate.pipe(
+      Effect.provideService(WorkingDir, cwd),
       Effect.map((located) => path.dirname(path.dirname(located.path))),
       Effect.catchTag('NoConfig', () => Effect.succeed(cwd)),
     )
-    const config = yield* (yield* ProjectConfig).data
-    return { root, config }
+    return { root, config: yield* config.data.pipe(Effect.provideService(WorkingDir, cwd)) }
   }).pipe(Effect.mapError((error) => new IssueFailed({ message: error.message })))
 
 const readText = (path: string) =>

@@ -19,7 +19,8 @@ import { localRef, projectBase } from '../base/base.ts'
 import { branchName, branchRules, checkBranch, nameFromIssue } from '../branch.ts'
 import { isHotfix } from '../ci/candidate.ts'
 import { candidateConfigOf } from '../ci/config.ts'
-import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
 import {
   forgetStarted,

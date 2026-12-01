@@ -10,11 +10,13 @@ import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { findConfig } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { type Dump, renderDump } from '../dump.ts'
 import { exit, printed } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
 import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { type Query, runQuery } from '../query.ts'
 import { runCommand } from '../run-command.ts'
 import { collectDump, type Machine, runFailing } from './collect.ts'
@@ -44,7 +46,8 @@ const fail = (line: string) => Effect.as(Console.error(line), { code: 1 } as End
 const rootOf = (cwd: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
-    return yield* findConfig(cwd).pipe(
+    return yield* (yield* ProjectConfig).locate.pipe(
+      Effect.provideService(WorkingDir, cwd),
       Effect.map((located) => path.dirname(path.dirname(located.path))),
       Effect.catchTag('NoConfig', () => Effect.succeed(cwd)),
     )
@@ -86,7 +89,7 @@ export const queryOf = (parsed: DumpCommand, dump: Dump): Query => ({
   command: 'lntt dump',
 })
 
-const Live = Layer.mergeAll(SpawnerLive, FsLive)
+const Live = Layer.mergeAll(SpawnerLive, FsLive, ProjectConfigLive)
 
 // Runs a command as the process's main program (src/run-command.ts). With a query, the query runs
 // once the runner has let go of the signals; a configuration that does not validate then says so

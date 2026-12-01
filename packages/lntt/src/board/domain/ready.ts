@@ -10,9 +10,8 @@
 // ask for. Plain logic: what GitHub answers becomes these facts in the GitHub adapter
 // (../adapters/github.ts).
 
+import { DEFAULT_READY } from '../../config/domain/defaults.ts'
 import { sameName } from './names.ts'
-
-export const DEFAULT_READY = 'Ready'
 
 interface FieldRule {
   name: string

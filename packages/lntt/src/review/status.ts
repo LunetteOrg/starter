@@ -17,7 +17,7 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import { projectBase } from '../base/base.ts'
 import { candidateRules } from '../base/names.ts'
-import { ProjectConfig } from '../config/load.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { printed } from '../exit.ts'
 import { GhLive } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
@@ -28,7 +28,7 @@ import { branchesIn, ledgerPathIn, parseRefs, pruneReason, statePathIn } from '.
 import { runCommand } from '../run-command.ts'
 import type { Holder } from '../worktree/holder.ts'
 import { heldBy, PidsLive } from '../worktree/lock.ts'
-import { PlaceLive, placeOf } from './place.ts'
+import { placeLive, placeOf } from './place.ts'
 import { closedIn, legacyRounds, noRoundLine, stateView, summary, withDefaults } from './view.ts'
 
 // A command as src/review-cli.ts parsed it.
@@ -366,13 +366,14 @@ export const command = (parsed: StatusCommand, home: string) =>
     }),
   )
 
-// The services on the machine: git, gh and the place's in the current directory, the lock's pids.
-const Live = Layer.mergeAll(PlaceLive, GhLive.pipe(Layer.provide(SpawnerLive)), PidsLive)
+// The services on the machine: git, gh and the place's in the current directory, the operator's
+// profiles under `home`, the lock's pids.
+const live = (home: string) => Layer.mergeAll(placeLive(home), GhLive.pipe(Layer.provide(SpawnerLive)), PidsLive)
 
 // Runs a command as the process's main program (src/run-command.ts); a query runs once the runner
 // has let go of the signals, as `after`.
 export function runStatus(parsed: StatusCommand, home: string): Promise<never> {
-  return runCommand(command(parsed, home).pipe(Effect.provide(Live)), {
+  return runCommand(command(parsed, home).pipe(Effect.provide(live(home))), {
     after: async (ending: Ending) => ('code' in ending ? ending.code : printed(await runQuery(ending.query))),
   })
 }

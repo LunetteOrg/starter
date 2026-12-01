@@ -4,7 +4,6 @@
 import { homedir, tmpdir } from 'node:os'
 import { cwd, env, platform, stderr, stdout } from 'node:process'
 import { parseArgs } from 'node:util'
-import type { ConfigCommand } from './config/command.ts'
 import { exit } from './exit.ts'
 import type { LocalCommand } from './local/command.ts'
 import type { SyncCommand } from './sync/command.ts'
@@ -28,14 +27,8 @@ function usage(message?: string): never {
 
 // `lntt <command> [...]`, every command but `ci` (./ci/cli.ts).
 export async function main(args: string[]): Promise<void> {
-  const [command, key, raw] = args
+  const [command, key] = args
   try {
-    const config = configCommand(command, key, raw)
-    if (config !== null) {
-      // On Effect (src/config/command.ts), loaded only for these commands.
-      const { runConfig } = await import('./config/command.ts')
-      return runConfig(config, cwd(), homedir())
-    }
     const sync = syncCommand(command, key, args.length)
     if (sync !== null) {
       // On Effect (src/sync/command.ts), loaded only for these commands.
@@ -52,40 +45,6 @@ export async function main(args: string[]): Promise<void> {
   } catch (e) {
     if (e instanceof TypeError && 'code' in e && String(e.code).startsWith('ERR_PARSE_ARGS')) usage(e.message)
     throw e
-  }
-}
-
-// A configuration command from its arguments, null for any other: usage, exit 2, before Effect
-// loads.
-function configCommand(
-  command: string | undefined,
-  key: string | undefined,
-  raw: string | undefined,
-): ConfigCommand | null {
-  switch (command) {
-    case 'path':
-      return { kind: 'path' }
-    case 'validate':
-      return { kind: 'validate' }
-    case 'get':
-      if (!key) usage()
-      return { kind: 'get', key }
-    case 'set': {
-      if (!key || raw === undefined) usage()
-      try {
-        return { kind: 'set', key, value: JSON.parse(raw) }
-      } catch {
-        stderr.write(`lntt: ${raw} is not JSON (a string needs quotes: '"it"')\n`)
-        return exit(2)
-      }
-    }
-    case 'operator':
-      if (key === undefined) return { kind: 'operator', show: 'profile' }
-      if (key === 'sources') return { kind: 'operator', show: 'sources' }
-      if (key === 'get' && raw) return { kind: 'operator', show: { key: raw } }
-      return usage()
-    default:
-      return null
   }
 }
 

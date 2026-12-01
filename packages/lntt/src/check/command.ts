@@ -19,11 +19,13 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import { candidateConfigOf } from '../ci/config.ts'
-import { loadConfig } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, printed } from '../exit.ts'
 import { Gh, type GhError, GhLive } from '../platform/gh.ts'
 import { Git, GitLive } from '../platform/git.ts'
 import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { retroComment } from '../pull-request.ts'
 import { type Query, runQuery } from '../query.ts'
 import { isCandidate } from '../retro.ts'
@@ -149,7 +151,7 @@ const cite = Effect.fnUntraced(function* (root: string, anchors: string[]) {
 // root of the project is where that configuration is, as `lntt sync` writes it.
 export const results = Effect.fnUntraced(function* (parsed: CheckCommand) {
   const path = yield* Path.Path
-  const loaded = yield* loadConfig(parsed.cwd)
+  const loaded = yield* (yield* ProjectConfig).file.pipe(Effect.provideService(WorkingDir, parsed.cwd))
   const root = path.dirname(path.dirname(loaded.path))
   if (parsed.kind === 'cite') return yield* cite(root, parsed.anchors)
   const options: CheckOptions = {
@@ -217,7 +219,7 @@ export const command = (parsed: CheckCommand) =>
   )
 
 // The services on the machine.
-const Live = Layer.mergeAll(GitLive, GhLive, TestRunnerLive).pipe(
+const Live = Layer.mergeAll(GitLive, GhLive, TestRunnerLive, ProjectConfigLive).pipe(
   Layer.provideMerge(Layer.mergeAll(SpawnerLive, WorktreeLockLive, Path.layer)),
 )
 

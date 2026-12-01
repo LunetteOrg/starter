@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { ConfigError } from './files.ts'
+import { ConfigError } from './config/domain/files.ts'
 import { appOf, liveWorktrees, resolvedApp, slotIn, slotsOf } from './local.ts'
 
 const WEB = {

@@ -21,8 +21,7 @@ have live and in-memory layers. What the code does not have is one place for eac
   worktree workflow is git's worktree, by construction.
 - **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
   six parsers.
-- **The same task done several ways:** the configuration read through `ProjectConfig` in some
-  commands and with `loadConfig` in others; test layers named `memory`, `at`, `fromSpawn`, `none`,
+- **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
 - **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
   import cycles kept alive by dynamic `import()`.
@@ -84,7 +83,7 @@ src/
 
 | Folder | May import |
 |---|---|
-| `domain/` | other `domain/` files |
+| `domain/` | other `domain/` files, the package's JSON schemas, plain libraries (a parser, a validator): no Effect, no `node:` |
 | the shared `src/ports/` | Effect: nothing of `lntt` |
 | `ports/` | `domain/`, the shared `src/ports/`, Effect |
 | `app/` | `domain/`, `ports/`, the shared `src/ports/`, Effect |
@@ -107,9 +106,9 @@ record, so a static one still fails.
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (the configuration) is
-imported from where it is, as a named exception to the table in `biome.jsonc` with the issue that
-moves it.
+the code it fixes. A piece shared across areas that has not moved yet (`review.ts`) is
+imported from where it is, as a named exception to the table in `biome.jsonc` with the issue
+that moves it.
 
 ### Ports in the domain's terms
 
@@ -135,7 +134,7 @@ moves it.
   domain function finds wrong it throws as a plain error, and the port's file turns it into the
   port's failure.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
-  which the other areas import from `config/ports/`; `loadConfig` is its adapter's. A process
+  which the other areas import from `config/ports/`; only its adapters read the files. A process
   is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case
   never starts one.
 - **The place is a reference, not an argument.** The directory a port works in is

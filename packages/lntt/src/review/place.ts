@@ -1,7 +1,7 @@
 // Where lntt review keeps what a branch carries between rounds (src/review-store.ts names the
 // files in it), on Effect (docs/adr/effect-in-lntt.md): the place resolved through Path and
 // Digest, the old files of a worktree moved in through FileSystem, the repository read through
-// Git, the configuration through ProjectConfig and the operator profile from src/config/load.ts.
+// Git, the configuration through ProjectConfig and the operator profile through OperatorProfile.
 //
 // The place is, in order: the operator profile's `review.stateDir`, the project's
 // `delivery.review.stateDir`, the clone's common git directory (`lntt-review/` in it). A
@@ -16,8 +16,10 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
-import { loadOperator, ProjectConfig, ProjectConfigLive } from '../config/load.ts'
-import { mainCheckout, slugOf } from '../config/operator.ts'
+import { mainCheckout, slugOf } from '../config/domain/operator.ts'
+import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
+import { OperatorProfile } from '../config/ports/operator-profile.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { FsLive } from '../platform/fs.ts'
 import { Git, GitLive } from '../platform/git.ts'
 import { SpawnerLive } from '../platform/process.ts'
@@ -159,7 +161,7 @@ export const placeOf = Effect.fnUntraced(function* (home: string) {
   const gitDir = yield* git.gitDir
   const data = yield* (yield* ProjectConfig).data
   const project = (data.delivery as { review?: { stateDir?: unknown } } | undefined)?.review?.stateDir
-  const { profile } = yield* loadOperator(home)
+  const { profile } = yield* (yield* OperatorProfile).read
   const placed = yield* resolvePlace({
     common,
     main: mainCheckout(common) ?? common,
@@ -172,9 +174,11 @@ export const placeOf = Effect.fnUntraced(function* (home: string) {
   return placed
 })
 
-// What placeOf needs, on the machine.
-export const PlaceLive = Layer.mergeAll(
-  ProjectConfigLive,
-  GitLive.pipe(Layer.provide(SpawnerLive)),
-  Digest.layerWebCrypto,
-).pipe(Layer.provideMerge(FsLive))
+// What placeOf needs, on the machine, the operator's profiles under `home`.
+export const placeLive = (home: string) =>
+  Layer.mergeAll(
+    ProjectConfigLive,
+    operatorProfileLive(home),
+    GitLive.pipe(Layer.provide(SpawnerLive)),
+    Digest.layerWebCrypto,
+  ).pipe(Layer.provideMerge(FsLive))

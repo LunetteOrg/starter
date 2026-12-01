@@ -5,6 +5,7 @@
 
 import { automatedEntries } from '../automated.ts'
 import { readyRules } from '../board/domain/ready.ts'
+import { CANDIDATE_STATUS } from '../config/domain/defaults.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import type { CandidateConfig } from './candidate.ts'
 import type { LockScope } from './lock-rules.ts'
@@ -46,9 +47,6 @@ export function ciConfigOf(config: Record<string, unknown>): CiConfig {
     timeoutMinutes: local.timeoutMinutes ?? 30,
   }
 }
-
-// The board statuses a candidate sets when delivery.candidate.status leaves them out.
-export const CANDIDATE_STATUS = Object.freeze({ inRelease: 'In release', done: 'Done' })
 
 // delivery.candidate of the configuration's data with its defaults, or null when the project has no
 // candidate.

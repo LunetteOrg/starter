@@ -9,7 +9,7 @@ import { ChildProcessSpawner } from 'effect/process'
 import * as Stdio from 'effect/Stdio'
 import * as Terminal from 'effect/Terminal'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../../config/load.ts'
+import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
 import { BoardStoreMemory } from '../adapters/memory.ts'
 import type { BoardState } from '../domain/plan.ts'
 import type { ProjectIssue } from '../domain/ready.ts'
@@ -76,10 +76,7 @@ const lntt = (...args: string[]) => lnttWith(CONFIG, ...args)
 // The same, on a configuration of its own.
 const lnttWith = (config: Record<string, unknown>, ...args: string[]) => {
   const memory = BoardStoreMemory({ state: STATE, repository: 'o/r', atFirstStatus: [ELIGIBLE] })
-  const layer = Layer.mergeAll(
-    memory.layer,
-    Layer.succeed(ProjectConfig)(ProjectConfig.of({ data: Effect.succeed(config) })),
-  )
+  const layer = Layer.mergeAll(memory.layer, ProjectConfigMemory({ data: config }).layer)
   return Effect.gen(function* () {
     const exit = yield* Effect.flip(Command.runWith(board, { version: 'test' })(args)).pipe(Effect.option)
     return {

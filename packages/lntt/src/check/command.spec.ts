@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
 import { Gh, GhError } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
 import { RETRO_START } from '../pull-request.ts'
@@ -51,7 +52,15 @@ function world(
     Pids.of({ self: SELF, visible: (pid) => Effect.succeed(pid === LIVE || pid === SELF) }),
   )
   const runner = Layer.succeed(TestRunner)(TestRunner.of({ run: () => Effect.die('no test runs here') }))
-  const layer = Layer.mergeAll(fs.layer, Path.layer, git, Gh.memory(options.gh ?? {}), pids, runner)
+  const files = Layer.mergeAll(fs.layer, Path.layer)
+  const layer = Layer.mergeAll(
+    files,
+    ProjectConfigFiles.pipe(Layer.provide(files)),
+    git,
+    Gh.memory(options.gh ?? {}),
+    pids,
+    runner,
+  )
   // One run of `lntt check`: its exit code (null with a query), its results, stdout and stderr.
   const lntt = (parsed: Record<string, unknown> & { kind: CheckCommand['kind'] }) =>
     Effect.gen(function* () {

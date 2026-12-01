@@ -3,12 +3,32 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { Git, type GitOperations } from '../platform/git.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { findConfig, loadConfig, loadOperator, ProjectConfig, projectConfigIn, setConfig } from './load.ts'
-import { getValue } from './project.ts'
+import { Git, type GitOperations } from '../../platform/git.ts'
+import { WorkingDir } from '../../ports/working-dir.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import { getValue } from '../domain/project.ts'
+import { OperatorProfile } from '../ports/operator-profile.ts'
+import { ProjectConfig } from '../ports/project-config.ts'
+import { ProjectConfigFiles } from './files.ts'
+import { OperatorProfileFiles } from './operator-files.ts'
+
+// The adapters on a file system in memory: ProjectConfigFiles found from the WorkingDir,
+// OperatorProfileFiles under HOME, git answering from a record.
 
 const ROOT = '/project'
+const HOME = '/home/me'
+
+// The port's operations from `cwd`, as a command running there asks them.
+const locate = (cwd: string) =>
+  Effect.flatMap(ProjectConfig, (config) => config.locate).pipe(Effect.provideService(WorkingDir, cwd))
+const readFile = (cwd: string) =>
+  Effect.flatMap(ProjectConfig, (config) => config.file).pipe(Effect.provideService(WorkingDir, cwd))
+const setConfig = (cwd: string, key: string, value: unknown) =>
+  Effect.flatMap(ProjectConfig, (config) => config.set(key, value)).pipe(Effect.provideService(WorkingDir, cwd))
+const readOperator = (home: string) => {
+  assert.strictEqual(home, HOME, 'the adapter is built with HOME')
+  return Effect.flatMap(OperatorProfile, (profile) => profile.read)
+}
 
 const JSONC = `{
   // The decision logs of this repo.
@@ -32,7 +52,8 @@ recording:
 // A file system in memory with `files` in it, git answering `git`, and Path.
 function setup(files: Record<string, string> = {}, git: Partial<GitOperations> = {}) {
   const fs = memoryFileSystem({ dirs: [ROOT] })
-  const layer = Layer.mergeAll(fs.layer, Path.layer, Git.memory(git))
+  const services = Layer.mergeAll(fs.layer, Path.layer, Git.memory(git))
+  const layer = Layer.mergeAll(ProjectConfigFiles, OperatorProfileFiles(HOME)).pipe(Layer.provideMerge(services))
   const put = (path: string, text: string) => fs.put(path, text)
   return {
     fs,
@@ -53,7 +74,7 @@ describe('finding the file', () => {
     const { layer, ready } = setup({ [`${ROOT}/.agents/config.jsonc`]: JSONC })
     return Effect.gen(function* () {
       yield* ready
-      assert.deepStrictEqual(yield* findConfig(`${ROOT}/packages/deep/src`), {
+      assert.deepStrictEqual(yield* locate(`${ROOT}/packages/deep/src`), {
         path: `${ROOT}/.agents/config.jsonc`,
         format: 'jsonc',
       })
@@ -64,7 +85,7 @@ describe('finding the file', () => {
     const { layer, ready } = setup({ [`${ROOT}/.agents/config.yml`]: YAML })
     return Effect.gen(function* () {
       yield* ready
-      assert.deepStrictEqual(yield* findConfig(ROOT), { path: `${ROOT}/.agents/config.yml`, format: 'yaml' })
+      assert.deepStrictEqual(yield* locate(ROOT), { path: `${ROOT}/.agents/config.yml`, format: 'yaml' })
     }).pipe(Effect.provide(layer))
   })
 
@@ -72,7 +93,7 @@ describe('finding the file', () => {
     const { layer, ready } = setup({ [`${ROOT}/.agents/config.jsonc`]: JSONC, [`${ROOT}/.agents/config.yml`]: YAML })
     return Effect.gen(function* () {
       yield* ready
-      const exit = yield* Effect.exit(findConfig(ROOT))
+      const exit = yield* Effect.exit(locate(ROOT))
       assert.match(failure(exit), /ConfigInvalid/)
       assert.match(failure(exit), /config\.jsonc and .*config\.yml exist; keep one/)
     }).pipe(Effect.provide(layer))
@@ -81,10 +102,47 @@ describe('finding the file', () => {
   it.effect('says so when there is none: a NoConfig, the one failure a command may answer with defaults', () => {
     const { layer } = setup()
     return Effect.gen(function* () {
-      const exit = yield* Effect.exit(findConfig(ROOT))
+      const exit = yield* Effect.exit(locate(ROOT))
       assert.match(failure(exit), /NoConfig/)
       assert.match(failure(exit), /no \.agents\/config\.jsonc or \.agents\/config\.yml in \/project or above/)
     }).pipe(Effect.provide(layer))
+  })
+})
+
+describe('the WorkingDir', () => {
+  it.effect('is read on each call, not where the layer was built', () => {
+    const fs = memoryFileSystem({ dirs: ['/a', '/b'] })
+    const layer = ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer)))
+    return Effect.gen(function* () {
+      yield* fs.put('/a/.agents/config.jsonc', JSONC)
+      yield* fs.put('/b/.agents/config.yml', YAML)
+      const config = yield* ProjectConfig
+      assert.strictEqual((yield* config.locate).path, '/a/.agents/config.jsonc', 'the WorkingDir around the call')
+      const elsewhere = yield* config.locate.pipe(Effect.provideService(WorkingDir, '/b'))
+      assert.strictEqual(elsewhere.path, '/b/.agents/config.yml', 'another WorkingDir for one call')
+    }).pipe(Effect.provide(layer), Effect.provideService(WorkingDir, '/a'))
+  })
+})
+
+describe("the operator's WorkingDir", () => {
+  it.effect("the project's profile is the one of the repository each call is in", () => {
+    const fs = memoryFileSystem({ dirs: ['/a/.agents/local', '/b/.agents/local', HOME] })
+    // git answers the common directory of the WorkingDir it is asked in.
+    const git = Git.memory({
+      commonDir: Effect.gen(function* () {
+        return `${yield* WorkingDir}/.git`
+      }),
+      originUrl: Effect.succeed(''),
+    })
+    const layer = OperatorProfileFiles(HOME).pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git)))
+    return Effect.gen(function* () {
+      yield* fs.put('/a/.agents/local/operator.yml', 'handle: a\n')
+      yield* fs.put('/b/.agents/local/operator.yml', 'handle: b\n')
+      const operator = yield* OperatorProfile
+      assert.strictEqual((yield* operator.read).profile.handle, 'a', 'the WorkingDir around the call')
+      const elsewhere = yield* operator.read.pipe(Effect.provideService(WorkingDir, '/b'))
+      assert.strictEqual(elsewhere.profile.handle, 'b', 'another WorkingDir for one call')
+    }).pipe(Effect.provide(layer), Effect.provideService(WorkingDir, '/a'))
   })
 })
 
@@ -93,8 +151,8 @@ describe('a directory that cannot be searched', () => {
     const fs = memoryFileSystem({ dirs: [ROOT], unreadable: [`${ROOT}/locked`] })
     return Effect.gen(function* () {
       yield* fs.put(`${ROOT}/.agents/config.jsonc`, JSONC)
-      assert.strictEqual((yield* findConfig(`${ROOT}/locked/deep`)).path, `${ROOT}/.agents/config.jsonc`)
-    }).pipe(Effect.provide(Layer.mergeAll(fs.layer, Path.layer)))
+      assert.strictEqual((yield* locate(`${ROOT}/locked/deep`)).path, `${ROOT}/.agents/config.jsonc`)
+    }).pipe(Effect.provide(ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer)))))
   })
 })
 
@@ -103,10 +161,10 @@ describe('reading and validating', () => {
     const { fs, layer, put } = setup()
     return Effect.gen(function* () {
       yield* put(`${ROOT}/.agents/config.jsonc`, JSONC)
-      const fromJsonc = (yield* loadConfig(ROOT)).data
+      const fromJsonc = (yield* readFile(ROOT)).data
       fs.files.delete(`${ROOT}/.agents/config.jsonc`)
       yield* put(`${ROOT}/.agents/config.yml`, YAML)
-      assert.deepStrictEqual((yield* loadConfig(ROOT)).data, fromJsonc)
+      assert.deepStrictEqual((yield* readFile(ROOT)).data, fromJsonc)
       assert.strictEqual(getValue(fromJsonc, 'recording.logs.adr.path'), 'docs/adr')
     }).pipe(Effect.provide(layer))
   })
@@ -115,7 +173,7 @@ describe('reading and validating', () => {
     const { layer, put } = setup()
     return Effect.gen(function* () {
       yield* put(`${ROOT}/.agents/config.jsonc`, `{ "$schema": "../schema.json", "recording": { "logs": {} } }`)
-      assert.deepStrictEqual((yield* loadConfig(ROOT)).data.recording, { logs: {} })
+      assert.deepStrictEqual((yield* readFile(ROOT)).data.recording, { logs: {} })
     }).pipe(Effect.provide(layer))
   })
 
@@ -138,7 +196,7 @@ describe('reading and validating', () => {
       const { layer, put } = setup()
       return Effect.gen(function* () {
         yield* put(`${ROOT}/.agents/${file}`, text)
-        const message = failure(yield* Effect.exit(loadConfig(ROOT)))
+        const message = failure(yield* Effect.exit(readFile(ROOT)))
         assert.match(message, /ConfigInvalid/)
         assert.match(message, names)
       }).pipe(Effect.provide(layer))
@@ -158,7 +216,7 @@ describe('writing keeps the comments', () => {
         yield* put(path, text)
         yield* setConfig(ROOT, 'recording.logs.process', { path: 'docs/process' })
         for (const comment of comments) assert.match(fs.text(path) ?? '', comment)
-        assert.strictEqual(getValue((yield* loadConfig(ROOT)).data, 'recording.logs.process.path'), 'docs/process')
+        assert.strictEqual(getValue((yield* readFile(ROOT)).data, 'recording.logs.process.path'), 'docs/process')
       }).pipe(Effect.provide(layer))
     })
   }
@@ -174,26 +232,37 @@ describe('writing keeps the comments', () => {
   })
 })
 
-describe("the project's configuration as a service", () => {
-  it.effect('is the defaults with no file, read once per command; a file that does not validate fails', () => {
-    const { layer, put } = setup()
-    const service = (dir: string) => ProjectConfig.pipe(Effect.provide(projectConfigIn(dir).pipe(Layer.provide(layer))))
-    return Effect.gen(function* () {
-      const config = yield* service(`${ROOT}/sub`)
-      assert.deepStrictEqual(yield* config.data, {})
-      yield* put(`${ROOT}/.agents/config.jsonc`, JSONC)
-      assert.deepStrictEqual(yield* config.data, {}, 'read once per command')
-      const next = yield* service(`${ROOT}/sub`)
-      assert.strictEqual(getValue(yield* next.data, 'recording.language'), 'en', 'found from below, as the loader does')
-      yield* put(`${ROOT}/.agents/config.jsonc`, '{ "recordin": {} }')
-      assert.match(failure(yield* Effect.exit((yield* service(ROOT)).data)), /ConfigInvalid/)
-    }).pipe(Effect.provide(layer))
-  })
+describe("the project's configuration as a port", () => {
+  it.effect(
+    'is the defaults with no file, read once per command and directory; a file that does not validate fails',
+    () => {
+      const { fs, put } = setup()
+      // One command: the adapter built once, as a command's live layer is.
+      const command = () =>
+        Effect.map(ProjectConfig, (config) => ({
+          data: (dir: string) => config.data.pipe(Effect.provideService(WorkingDir, dir)),
+        })).pipe(Effect.provide(ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer)))))
+      return Effect.gen(function* () {
+        const first = yield* command()
+        assert.deepStrictEqual(yield* first.data(`${ROOT}/sub`), {})
+        yield* put(`${ROOT}/.agents/config.jsonc`, JSONC)
+        assert.deepStrictEqual(yield* first.data(`${ROOT}/sub`), {}, 'read once per command')
+        assert.strictEqual(
+          getValue(yield* first.data(ROOT), 'recording.language'),
+          'en',
+          'another directory is read on its own',
+        )
+        const next = yield* command()
+        assert.strictEqual(getValue(yield* next.data(`${ROOT}/sub`), 'recording.language'), 'en', 'found from below')
+        yield* put(`${ROOT}/.agents/config.jsonc`, '{ "recordin": {} }')
+        assert.match(failure(yield* Effect.exit((yield* command()).data(ROOT))), /ConfigInvalid/)
+      })
+    },
+  )
 })
 
 // The operator profile, from a linked worktree of a clone whose main checkout is /main.
 const MAIN = '/main'
-const HOME = '/home/me'
 const inClone = {
   commonDir: Effect.succeed(`${MAIN}/.git`),
   originUrl: Effect.succeed('git@github.com:LunetteOrg/demo.git'),
@@ -205,7 +274,7 @@ describe('finding the operator profile', () => {
     const { layer, ready } = setup({ [path]: '{ "handle": "ada" // me\n}' }, inClone)
     return Effect.gen(function* () {
       yield* ready
-      const { profile, sources } = yield* loadOperator(HOME)
+      const { profile, sources } = yield* readOperator(HOME)
       assert.strictEqual(profile.handle, 'ada')
       assert.deepStrictEqual(sources, [path])
     }).pipe(Effect.provide(layer))
@@ -223,7 +292,7 @@ describe('finding the operator profile', () => {
     )
     return Effect.gen(function* () {
       yield* ready
-      const { profile, sources } = yield* loadOperator(HOME)
+      const { profile, sources } = yield* readOperator(HOME)
       assert.deepStrictEqual(profile, {
         language: 'en',
         role: 'product',
@@ -238,7 +307,7 @@ describe('finding the operator profile', () => {
     const { layer, ready } = setup({ [path]: 'handle: ada\n' }, inClone)
     return Effect.gen(function* () {
       yield* ready
-      const { profile, sources } = yield* loadOperator(HOME)
+      const { profile, sources } = yield* readOperator(HOME)
       assert.strictEqual(profile.handle, 'ada')
       assert.deepStrictEqual(sources, [path])
     }).pipe(Effect.provide(layer))
@@ -247,7 +316,7 @@ describe('finding the operator profile', () => {
   it.effect('with no profile at all, the speaker is a developer', () => {
     const { layer } = setup({}, inClone)
     return Effect.gen(function* () {
-      assert.deepStrictEqual(yield* loadOperator(HOME), { profile: { role: 'developer' }, sources: [] })
+      assert.deepStrictEqual(yield* readOperator(HOME), { profile: { role: 'developer' }, sources: [] })
     }).pipe(Effect.provide(layer))
   })
 
@@ -256,7 +325,7 @@ describe('finding the operator profile', () => {
     const { layer, ready } = setup({ [`${HOME}/.agents/operator.yml`]: 'handle: ada\n' })
     return Effect.gen(function* () {
       yield* ready
-      assert.strictEqual((yield* loadOperator(HOME)).profile.handle, 'ada')
+      assert.strictEqual((yield* readOperator(HOME)).profile.handle, 'ada')
     }).pipe(Effect.provide(layer))
   })
 
@@ -265,10 +334,10 @@ describe('finding the operator profile', () => {
     return Effect.gen(function* () {
       yield* put(`${MAIN}/.agents/local/operator.jsonc`, '{}')
       yield* put(`${MAIN}/.agents/local/operator.yml`, '{}')
-      assert.match(failure(yield* Effect.exit(loadOperator(HOME))), /keep one/)
+      assert.match(failure(yield* Effect.exit(readOperator(HOME))), /keep one/)
       fs.files.delete(`${MAIN}/.agents/local/operator.yml`)
       yield* put(`${MAIN}/.agents/local/operator.jsonc`, '{ "confidence": { "git": { "level": 9 } } }')
-      const message = failure(yield* Effect.exit(loadOperator(HOME)))
+      const message = failure(yield* Effect.exit(readOperator(HOME)))
       assert.match(message, /ConfigInvalid/)
       assert.match(message, /operator\.jsonc/)
       assert.match(message, /\/confidence\/git\/level/)
@@ -287,7 +356,7 @@ describe('review.stateDir', () => {
     )
     return Effect.gen(function* () {
       yield* ready
-      assert.deepStrictEqual((yield* loadOperator(HOME)).profile.review, { stateDir: '~/b' })
+      assert.deepStrictEqual((yield* readOperator(HOME)).profile.review, { stateDir: '~/b' })
     }).pipe(Effect.provide(layer))
   })
 
@@ -300,7 +369,7 @@ describe('review.stateDir', () => {
         '{ "review": { "dir": "x" } }',
       ]) {
         yield* put(`${MAIN}/.agents/local/operator.jsonc`, bad)
-        assert.match(failure(yield* Effect.exit(loadOperator(HOME))), /ConfigInvalid/, bad)
+        assert.match(failure(yield* Effect.exit(readOperator(HOME))), /ConfigInvalid/, bad)
       }
     }).pipe(Effect.provide(layer))
   })

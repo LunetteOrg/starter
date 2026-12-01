@@ -9,6 +9,8 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
+import type { ProjectConfig } from '../config/ports/project-config.ts'
 import { PackageDir } from '../sync/project.ts'
 import { filesAt } from '../testing/fixtures.ts'
 import { memorySpawner } from '../testing/spawner.ts'
@@ -41,10 +43,21 @@ function world(files: Record<string, string> = PROJECT, answer = (_: string, __:
     return answer(command, args)
   })
   const run = <A, E>(
-    effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner>,
+    effect: Effect.Effect<
+      A,
+      E,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | ProjectConfig
+    >,
   ) =>
     effect.pipe(
-      Effect.provide(Layer.mergeAll(fs.layer, Path.layer, spawner.layer)),
+      Effect.provide(
+        Layer.mergeAll(
+          fs.layer,
+          Path.layer,
+          spawner.layer,
+          ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer))),
+        ),
+      ),
       Effect.provideService(PackageDir, '/lntt/dist'),
     )
   return { fs, spawner, run }

@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { PACKAGE, PACKAGE_FILES, SKILLS, stubOf } from '../testing/package.ts'
 import { command, type SyncCommand } from './command.ts'
@@ -23,7 +24,14 @@ const lntt = (parsed: SyncCommand, files: Record<string, string> | null = { '.ag
     const err = (yield* TestConsole.errorLines).join('\n')
     return { code, out, err, text: (path: string) => memory.text(`${ROOT}/${path}`) }
   }).pipe(
-    Effect.provide(Layer.mergeAll(memory.layer, Path.layer, Layer.fresh(TestConsole.layer))),
+    Effect.provide(
+      Layer.mergeAll(
+        memory.layer,
+        Path.layer,
+        ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(memory.layer, Path.layer))),
+        Layer.fresh(TestConsole.layer),
+      ),
+    ),
     Effect.provideService(PackageDir, PACKAGE),
   )
 }

@@ -1,10 +1,8 @@
 // What a use case of the board reads of the project's configuration, through ProjectConfig, the
-// config area's port, and getValue, the config area's reading of a dotted key. Both are imported
-// from config/ until #364 gives the config area its ports/ and domain/ folders; the Biome rule of
-// board/app/ names that exception.
+// config area's port (config/ports/).
 
 import * as Effect from 'effect/Effect'
-import { ProjectConfig } from '../../config/load.ts'
+import { ProjectConfig } from '../../config/ports/project-config.ts'
 import { BoardFailed } from '../ports/board-store.ts'
 
 // What `pick` reads of the project's configuration (the defaults with no file); one that does not

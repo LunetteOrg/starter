@@ -196,10 +196,7 @@ This section describes the areas whose code has not yet taken the shape of
   answer in `askAll`; an ask, a brief or a cited line that throws rejects `runRound` with what it
   threw. A command that does not call it loads no Effect for it.
 - **What reaches nothing is plain functions** in modules that import no Effect, with plain specs,
-  and the Effect form beside them reads and writes what they compute: the project's configuration
-  and the operator profile (`packages/lntt/src/config/project.ts`,
-  `packages/lntt/src/config/operator.ts`, read by `packages/lntt/src/config/load.ts`, with
-  `ProjectConfig`, the configuration as a service), what `lntt sync` writes
+  and the Effect form beside them reads and writes what they compute: what `lntt sync` writes
   (`packages/lntt/src/agents.ts`, `packages/lntt/src/skills.ts`, read and written by
   `packages/lntt/src/sync/project.ts`), the rules of the locks (`packages/lntt/src/worktree/holder.ts`,
   `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
@@ -317,7 +314,7 @@ are not exported.
 - **Some modules on Promises beside those on Effect.** Two styles would live side by side for
   good, and a bridge between them would stay: the resources, errors and services this record
   gives a module on Effect would stop at every call into one that is not.
-- **A synchronous library form beside the Effect one** (`findConfig`, `acquireLock`,
+- **A synchronous library form beside the Effect one** (finding the configuration, `acquireLock`,
   `startOrca`, `githubJobs`, kept as thin shells over `node:`). A second implementation of each
   reading of the machine, kept in step with the first by hand; a script that needs the machine
   awaits a `Promise` form instead, as a commitlint configuration awaits `commitlintConfig()`.

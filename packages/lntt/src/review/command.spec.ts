@@ -13,7 +13,7 @@ import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { Checks } from '../check/command.ts'
-import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Mailbox, MailboxFailed } from '../messages/mailbox.ts'
 import { Gh } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
@@ -278,15 +278,14 @@ function world() {
     }),
   )
   // The configuration as the loader gives it, or its failure for a file that does not validate.
-  const config = Layer.succeed(ProjectConfig)(
-    ProjectConfig.of({
-      data: Effect.suspend(() =>
-        project.invalid === null
-          ? Effect.succeed(project.config)
-          : Effect.fail(new ConfigInvalid({ message: project.invalid })),
-      ),
-    }),
-  )
+  const config = ProjectConfigMemory({
+    get data() {
+      return project.config
+    },
+    get invalid() {
+      return project.invalid
+    },
+  }).layer
   const pids = Layer.succeed(Pids)(Pids.of({ self: SELF, visible: () => Effect.succeed(false) }))
   // One run of `lntt review`: its exit code, stdout and stderr.
   const lntt = (parsed: ReviewCommand) =>

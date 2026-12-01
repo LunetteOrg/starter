@@ -22,7 +22,8 @@ import {
   nameFromIssue,
   pushedBranches,
 } from '../branch.ts'
-import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
 import { Gh, GhLive } from '../platform/gh.ts'

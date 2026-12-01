@@ -37,9 +37,9 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** This describes the groups whose code has
   not yet taken the shape of [lntt-architecture](./lntt-architecture.md), where the entry point
-  is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board`. For the
-  others, `bin/lntt.ts` dispatches to
-  `src/cli.ts` (configuration, operator, `AGENTS.md`, local apps, viewer, browser),
+  is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board` and the
+  configuration's commands (`path`, `validate`, `get`, `set`, `operator`). For the others,
+  `bin/lntt.ts` dispatches to `src/cli.ts` (`AGENTS.md`, local apps, viewer, browser),
   `src/check-cli.ts`, `src/branch-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
   `src/refs-cli.ts`, `src/hook-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
   `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
@@ -202,8 +202,8 @@ rests on these criteria:
    `delivery.candidate` and `delivery.pullRequest.retrospective` (`candidateConfigOf` in
    `packages/lntt/src/ci/config.ts`, `retrospectiveRules` in
    `packages/lntt/src/pull-request.ts`). Every read validates the
-   whole file with Ajv (`readConfig` in `packages/lntt/src/config/project.ts`) against a schema
-   that rejects unknown fields (`additionalProperties: false` in
+   whole file with Ajv (`readConfig` in `packages/lntt/src/config/domain/project.ts`) against a
+   schema that rejects unknown fields (`additionalProperties: false` in
    `packages/lntt/schema/config.schema.json`), so the contract is the whole file.
 4. **The skills call both groups.** `review` calls `lntt review`, `lntt check cite` and
    `ci:local`; `decisions` calls `lntt check decisions` and is a lens of `lntt review`;
@@ -256,12 +256,12 @@ So:
   - It only grows: a new field or section is optional, never `required`, and its
     absence means the behaviour from before it existed. An enum only gains values.
     A newer `lntt` therefore reads an older file;
-    `packages/lntt/test/released-configs.test.ts` validates a configuration of each
+    `packages/lntt/test/config/released-configs.test.ts` validates a configuration of each
     released version against the current schema, and checks that it sets every field
     the schema of its tag knew. A key removed on purpose (below) is listed in `REMOVED`
     of that test, which drops it before validating the fixture. What the schema cannot
     say, and what every reader would fail on if the schema required it, `lntt validate` checks
-    (`packages/lntt/src/references.ts`): those checks may grow, since they fail the
+    (`packages/lntt/src/config/domain/references.ts`): those checks may grow, since they fail the
     gate and never a read; the release notes name each new one
     ([delivery](../process/delivery.md#releasing)).
   - A default changes only when the field's meaning changes with it, and the change is
@@ -274,11 +274,11 @@ So:
     does: an unknown field is a typo until proven otherwise. A project writes a new
     field after bumping `@lntt/lntt` to a version that knows it, and `lntt validate`
     at that version is the check.
-  - A missing file means the defaults (`NoConfigError` in
-    `packages/lntt/src/files.ts`); a file that does not validate stops the command
-    with the error, as `lntt review` does (`projectConfigIn` in
-    `packages/lntt/src/config/load.ts`). An invalid file gets an error, not the
-    defaults, in every command that reads the configuration, `lntt worktree start`
+  - A missing file means the defaults (`NoConfig` in
+    `packages/lntt/src/config/ports/project-config.ts`, the `data` of the `ProjectConfig` port);
+    a file that does not validate stops the command with the error, as `lntt review` does
+    (`ProjectConfigFiles` in `packages/lntt/src/config/adapters/files.ts`). An invalid file gets
+    an error, not the defaults, in every command that reads the configuration, `lntt worktree start`
     (`projectConfig`) and the commitlint configuration (`commits`) included.
   - A removal or a rename is a breaking change, told apart by whether the user of the
     old name has something to move to.

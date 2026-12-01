@@ -24,9 +24,9 @@ export {
 } from './browser.ts'
 export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './claude-settings.ts'
 export { commitlintConfig } from './commitlint.ts'
-export type { Operator } from './config/operator.ts'
-export { getConfigValue, getValue, type Loaded, projectPhase } from './config/project.ts'
-export { ConfigError, type Format, type Located, NoConfigError } from './files.ts'
+export { ConfigError, type Format, type Located, NoConfigError } from './config/domain/files.ts'
+export type { Operator } from './config/domain/operator.ts'
+export { getConfigValue, getValue, type Loaded, projectPhase } from './config/domain/project.ts'
 export {
   type Answer,
   type AskOptions,

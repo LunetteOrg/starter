@@ -4,7 +4,7 @@ import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { command, type MessagesCommand } from './command.ts'
@@ -22,7 +22,7 @@ function world() {
   const layer = Layer.mergeAll(
     fs.layer,
     Mailbox.at(DIR),
-    ProjectConfig.memory({}),
+    ProjectConfigMemory({ data: {} }).layer,
     Git.memory({
       worktrees: () =>
         Effect.sync(() => {
@@ -408,13 +408,7 @@ describe('lntt inbox follows the children that report to it', () => {
       yield* w.marker('other')
       const r = yield* w
         .inbox('orchestrator', { wait: true })
-        .pipe(
-          Effect.provide(
-            Layer.succeed(ProjectConfig)(
-              ProjectConfig.of({ data: Effect.fail(new ConfigInvalid({ message: 'bad' })) }),
-            ),
-          ),
-        )
+        .pipe(Effect.provide(ProjectConfigMemory({ data: {}, invalid: 'bad' }).layer))
       assert.deepStrictEqual([r.code, r.err], [1, 'lntt inbox: bad'])
     }).pipe(Effect.provide(w.layer))
   })

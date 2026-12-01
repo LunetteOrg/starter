@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ConfigInvalid, ProjectConfig } from '../../config/load.ts'
+import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
 import { type BoardMemoryStart, BoardStoreMemory } from '../adapters/memory.ts'
 import type { BoardState } from '../domain/plan.ts'
 import { assess, type ProjectIssue, type ReadyFacts, readyRules } from '../domain/ready.ts'
@@ -72,15 +72,14 @@ const ISSUES = () => [
 function project(start: Partial<BoardMemoryStart> = {}) {
   const config = { data: { board: BOARD() } as Json, refused: null as string | null }
   const { board, layer } = BoardStoreMemory({ state: STATE, atFirstStatus: ISSUES(), repository: 'o/r', ...start })
-  const configLayer = Layer.succeed(ProjectConfig)(
-    ProjectConfig.of({
-      data: Effect.suspend(() =>
-        config.refused === null
-          ? Effect.succeed(config.data)
-          : Effect.fail(new ConfigInvalid({ message: config.refused })),
-      ),
-    }),
-  )
+  const configLayer = ProjectConfigMemory({
+    get data() {
+      return config.data
+    },
+    get invalid() {
+      return config.refused
+    },
+  }).layer
   // One run: the failure it ends with (null on success) and stdout.
   const ready = (apply = false) =>
     Effect.gen(function* () {

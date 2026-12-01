@@ -5,6 +5,7 @@
 // fix, answer the reviewer, or stop and ask.
 
 import { matchesGlob } from './check/glob.ts'
+import type { Phase } from './config/domain/project.ts'
 import type { HeadlessAgent as Agent, Answer, Question } from './headless.ts'
 
 export type Severity = 'blocker' | 'warning' | 'note'
@@ -68,8 +69,8 @@ interface RawReview {
   warningRounds?: number
 }
 
-// Where the project stands (project.phase, read with projectPhase).
-export type Phase = 'development' | 'production'
+// Where the project stands, the config area's (src/config/domain/project.ts).
+export type { Phase }
 
 // delivery.review over the defaults, lens by lens. A lens with no agents is off.
 export function reviewConfig(data: Record<string, unknown>): ReviewConfig {
