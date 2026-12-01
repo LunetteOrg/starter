@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 // The adapter tests of lntt: one *.test.ts beside its adapter in src/, against the real service
-// (docs/adr/lntt-architecture.md#tests says when GitHub's run). The level `adapters` of
+// (when GitHub's tests run is in docs/adr/lntt-architecture.md#tests). The level `adapters` of
 // tests.levels, and the `adapters` job of ci.yml, run them with this file.
 export default defineConfig({
   test: {

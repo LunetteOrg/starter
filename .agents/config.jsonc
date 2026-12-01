@@ -46,8 +46,8 @@
         "run": "pnpm exec vitest run {files}"
       },
       {
-        // An adapter against the real service, beside it in src/ (docs/adr/lntt-architecture.md#tests
-        // says when GitHub's run).
+        // An adapter against the real service, beside it in src/: when GitHub's tests run is in
+        // docs/adr/lntt-architecture.md#tests.
         "name": "adapters",
         "files": ["packages/lntt/src/**/*.test.ts"],
         "environment": "vitest, node; the real service: git, files and processes in a temp dir, GitHub on a sandbox",
@@ -92,7 +92,7 @@
         "release.yml": "publishes the @lntt packages to npm with the OIDC token of a published GitHub Release",
         "candidate.yml": "moves pull requests and edits the candidate with the GitHub App's token",
         "candidate-guard.yml": "reads the pull request's labels and author from the event, which a local run does not have",
-        "ci.yml/adapters": "writes to the GitHub sandbox with LNTT_SANDBOX_TOKEN, a secret only a push to the default branch reads"
+        "ci.yml/adapters": "writes to the GitHub sandbox with LNTT_SANDBOX_TOKEN, a secret of the environment lntt-sandbox, which only the default branch reads"
       }
     }
   },
