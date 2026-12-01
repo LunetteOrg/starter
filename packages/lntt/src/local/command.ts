@@ -7,18 +7,18 @@
 // (FileSystem, Path, Git), the PATH and the viewers (the spawner) and the terminal (Console).
 // src/local/command.spec.ts runs it on their in-memory layers.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { browserApp, browserPlan, chooseDriver, type Driver, formatPlan } from '../browser.ts'
 import { loadConfig, loadOperator } from '../config/load.ts'
 import { exit, printed } from '../exit.ts'
-import { Git, gitAt } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Git, GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { type Query, runQuery } from '../query.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { agentAction, chooseViewer, openingOf, type Viewer, viewerCommands } from '../viewer.ts'
 import { LocalFailed, localApp, onPathOf, open } from './machine.ts'
 
@@ -128,17 +128,13 @@ export const queryOf = (parsed: Extract<LocalCommand, { kind: 'browser' }>, inpu
   command: 'lntt browser',
 })
 
-// The services on the machine, git in `cwd`.
-const live = (cwd: string) =>
-  gitAt(cwd).pipe(
-    Layer.provideMerge(SpawnerLive),
-    Layer.provideMerge(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
-  )
+// The services on the machine.
+const Live = GitLive.pipe(Layer.provideMerge(SpawnerLive), Layer.provideMerge(FsLive))
 
 // Runs a command as the process's main program (src/run-command.ts); with a query, the query runs
 // once the runner has let go of the signals.
 export function runLocal(parsed: LocalCommand): Promise<never> {
-  const main = command(parsed).pipe(Effect.provide(live(parsed.cwd)))
+  const main = command(parsed).pipe(Effect.provide(Live), Effect.provideService(WorkingDir, parsed.cwd))
   if (parsed.kind !== 'browser' || parsed.query === undefined) {
     return runCommand(main.pipe(Effect.map(({ code }) => exit(code ?? 0))))
   }

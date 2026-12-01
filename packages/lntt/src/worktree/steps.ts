@@ -7,9 +7,9 @@ import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
+import type { ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
-import { captured } from '../captured.ts'
+import { run as runProcess, start } from '../platform/process.ts'
 import { refusal, type Step, type Steps, setupOf } from './hosts.ts'
 
 // A tool that refused or could not start, a setup that failed, what an adapter threw.
@@ -23,8 +23,7 @@ const failure = (error: unknown) =>
 // stdout, trimmed, is the result. When the call succeeds, what the tool said on stderr reaches the
 // person after it; when it fails, the error carries the reason, once.
 const run = Effect.fnUntraced(function* (command: string, args: string[], cwd: string | undefined) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const { out, err, code } = yield* captured(spawner, command, args, cwd).pipe(
+  const { out, err, code } = yield* runProcess(command, args, cwd === undefined ? {} : { cwd }).pipe(
     Effect.mapError((error) => new ToolFailed({ message: `${command} could not start: ${error.message}` })),
   )
   if (code !== 0) return yield* new ToolFailed({ message: refusal(command, args, out, err, code) })
@@ -36,7 +35,7 @@ const run = Effect.fnUntraced(function* (command: string, args: string[], cwd: s
 const shell = (script: string, cwd: string) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const setup = yield* ChildProcess.make('bash', ['-e', '-c', script], { cwd, stdin: 'ignore', stderr: 'inherit' })
+      const setup = yield* start('bash', ['-e', '-c', script], { cwd, stdin: 'ignore', stderr: 'inherit' })
       const [, code] = yield* Effect.all(
         [
           Stream.runForEach(Stream.splitLines(Stream.decodeText(setup.stdout)), (line) => Console.error(line)),

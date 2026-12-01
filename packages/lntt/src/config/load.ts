@@ -15,7 +15,7 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import { ancestors, candidates, type Located, pick } from '../files.ts'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import { mainCheckout, OPERATOR_NAME, type Profile, profileOf, readProfile, slugOf } from './operator.ts'
 import { CONFIG_DIR, CONFIG_NAME, editConfig, type Loaded, noConfig, readConfig } from './project.ts'
 

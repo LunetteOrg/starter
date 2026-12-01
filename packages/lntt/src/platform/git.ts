@@ -1,14 +1,15 @@
-// Git as a service of lntt's own (docs/adr/effect-in-lntt.md#services): the operations lntt's
-// modules on Effect ask of the repository of the current directory, each a typed Effect. The live
-// layer runs git through Effect's ChildProcessSpawner, in the current directory or the one gitAt
-// names; Git.memory answers from a record, for a spec.
+// Git, shared across areas (docs/adr/lntt-architecture.md#an-area-and-its-folders): the operations
+// lntt's modules on Effect ask of the repository of the WorkingDir, each a typed Effect. The live
+// layer runs git through platform/process.ts, in the WorkingDir read on each call; Git.memory
+// answers from a record, for a spec. An area's adapters reach git here; its use cases reach it
+// through the area's own ports.
 
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ChildProcessSpawner } from 'effect/process'
-import { captured } from '../captured.ts'
+import { run as runProcess } from './process.ts'
 
 // git exited non-zero, or could not start: the command and what it said. `code` is the exit code
 // git gave; a git that could not start has none. `git merge-base` answers exit 1 with no output for
@@ -147,16 +148,17 @@ const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
 // The paths of a -z listing.
 const split = (out: string) => out.split('\0').filter(Boolean)
 
-// git on the machine, in `dir`, else in the current directory; with `env` added to its environment
-// (the candidate automation's authentication in Actions); in a dry run, a push is printed through
-// `dryRun` (`[dry-run] git push <args>`) instead of made.
-export const gitAt = (dir?: string, options: { env?: Record<string, string>; dryRun?: (line: string) => void } = {}) =>
+// git on the machine, in the WorkingDir; with `env` added to its environment (the candidate
+// automation's authentication in Actions); in a dry run, a push is printed through `dryRun`
+// (`[dry-run] git push <args>`) instead of made.
+export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line: string) => void } = {}) =>
   Layer.effect(Git)(
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       // Its stdout without the trailing newline, and its exit code.
       const exec = (args: string[]) =>
-        captured(spawner, 'git', args, dir, undefined, options.env).pipe(
+        runProcess('git', args, options.env === undefined ? {} : { env: options.env }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.mapError((error) => new GitError({ args, output: error.message })),
         )
       const run = (...args: string[]) =>
@@ -251,8 +253,8 @@ export const gitAt = (dir?: string, options: { env?: Record<string, string>; dry
     }),
   )
 
-// git on the machine, in the current directory.
-export const GitLive = gitAt()
+// git on the machine, in the WorkingDir.
+export const GitLive = gitWith()
 
 // --- The candidate following its base (src/ci/candidate.ts) -------------------------------------
 //

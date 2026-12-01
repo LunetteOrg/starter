@@ -6,14 +6,11 @@
 // (ChildProcessSpawner), the project's configuration (ProjectConfig: none is the defaults), the
 // terminal (Console). src/branch/command.spec.ts runs it on in-memory layers.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { ChildProcessSpawner } from 'effect/process'
 import { candidateAt } from '../base/base.ts'
 import {
   type BranchRules,
@@ -25,13 +22,13 @@ import {
   nameFromIssue,
   pushedBranches,
 } from '../branch.ts'
-import { captured } from '../captured.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { Gh, GhLive } from '../gh/gh.ts'
-import { Git, GitLive } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
+import { Git, GitLive } from '../platform/git.ts'
+import { run, SpawnerLive } from '../platform/process.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { readStdin } from '../stdin.ts'
 import type { Host } from '../viewer.ts'
 
@@ -92,8 +89,7 @@ const currentBranch = Effect.fnUntraced(function* (data: Record<string, unknown>
 // say, whatever the reason.
 const orcaIssue = Effect.fnUntraced(function* (host: Host) {
   if (host !== 'orca') return null
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const reply = yield* captured(spawner, 'orca', ['worktree', 'current', '--json']).pipe(
+  const reply = yield* run('orca', ['worktree', 'current', '--json']).pipe(
     Effect.map(({ out, code }) => {
       if (code !== 0) return null
       try {
@@ -206,7 +202,7 @@ export const command = (parsed: BranchCommand) =>
 
 // The services on the machine.
 const Live = Layer.mergeAll(GitLive, GhLive, ProjectConfigLive).pipe(
-  Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
+  Layer.provideMerge(Layer.mergeAll(SpawnerLive, FsLive)),
 )
 
 // Runs a command as the process's main program (src/run-command.ts): its exit code.

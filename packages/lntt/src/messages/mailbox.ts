@@ -15,7 +15,7 @@ import * as Layer from 'effect/Layer'
 import type { PlatformError } from 'effect/PlatformError'
 import * as Random from 'effect/Random'
 import { type BranchRules, fromToolName } from '../branch.ts'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import {
   type Address,
   addressed,

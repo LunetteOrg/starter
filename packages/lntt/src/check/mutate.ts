@@ -16,9 +16,10 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
+import { ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
+import { start } from '../platform/process.ts'
 import { CheckFailed, readText } from './areas.ts'
 import type { Result } from './results.ts'
 import { commandFor, type Level, levelsOf, testsConfig } from './test-files.ts'
@@ -71,18 +72,15 @@ export const runShell = (
   env: Record<string, string | undefined>,
 ) =>
   Effect.gen(function* () {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const run = Effect.scoped(
       Effect.gen(function* () {
-        const child = yield* spawner.spawn(
-          ChildProcess.make('sh', ['-c', command], {
-            cwd,
-            env: testEnv(env),
-            extendEnv: false,
-            stdin: 'ignore',
-            killSignal: 'SIGKILL',
-          }),
-        )
+        const child = yield* start('sh', ['-c', command], {
+          cwd,
+          env: testEnv(env),
+          extendEnv: false,
+          stdin: 'ignore',
+          killSignal: 'SIGKILL',
+        })
         const [output, code] = yield* Effect.all([Stream.mkString(Stream.decodeText(child.all)), child.exitCode], {
           concurrency: 'unbounded',
         })

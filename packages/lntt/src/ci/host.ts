@@ -6,8 +6,7 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import { ChildProcessSpawner } from 'effect/process'
-import { captured, onPath } from '../captured.ts'
+import { run, which } from '../platform/process.ts'
 import type { Ask, Asks } from './asks.ts'
 import { CIRCLECI_MISSING, processArgs, processedOf, processFailure } from './circleci.ts'
 import { changedAgainst } from './event.ts'
@@ -34,11 +33,10 @@ const expand = Effect.fnUntraced(function* (
   count: { n: number },
 ) {
   const fs = yield* FileSystem.FileSystem
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const n = ++count.n
   const source = `${input.dir}/source-${n}.yml`
   yield* fs.writeFileString(source, ask.text)
-  const { out, err, code } = yield* captured(spawner, 'circleci', processArgs(source, ask.parameters), input.root).pipe(
+  const { out, err, code } = yield* run('circleci', processArgs(source, ask.parameters), { cwd: input.root }).pipe(
     Effect.mapError((error) =>
       error.reason._tag === 'NotFound' ? new CiFailed({ message: CIRCLECI_MISSING }) : failed(error),
     ),
@@ -58,7 +56,7 @@ const answer = (ask: Ask, input: HostInput, count: { n: number }) =>
       case 'list':
         return yield* fs.readDirectory(ask.dir).pipe(Effect.orElseSucceed(() => null))
       case 'onPath':
-        return yield* onPath(ask.command)
+        return yield* which(ask.command)
       case 'node':
         return input.node
       case 'changed':

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import * as Effect from 'effect/Effect'
 import { runFailing } from '../src/dump/collect.ts'
-import { SpawnerLive } from '../src/spawner.ts'
+import { SpawnerLive } from '../src/platform/process.ts'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
 

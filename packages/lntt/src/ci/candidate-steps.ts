@@ -1,7 +1,7 @@
 // The candidate automation's steps on Effect (docs/process/delivery.md has the flow): what reads or
 // writes GitHub and git, over the Gh service (the repository's token), Board (the Projects token's
-// Gh, when the run has one) and Git (the local clone), each a typed operation (src/gh/gh.ts,
-// src/git/git.ts). A dry run is a layer of each that prints the writes and the push instead of
+// Gh, when the run has one) and Git (the local clone), each a typed operation (src/platform/gh.ts,
+// src/platform/git.ts). A dry run is a layer of each that prints the writes and the push instead of
 // making them. The decisions, the bodies and the parsers are plain, in src/ci/candidate.ts, which
 // loads no Effect for the commands that read them.
 
@@ -23,8 +23,8 @@ import {
 } from '../board/adapters/github.ts'
 import { sameName } from '../board/domain/names.ts'
 import { holdsLine, NotOnBoard } from '../board/domain/ready.ts'
-import { Gh, type GhOperations } from '../gh/gh.ts'
-import { Git, type GitResult } from '../git/git.ts'
+import { Gh, type GhOperations } from '../platform/gh.ts'
+import { Git, type GitResult } from '../platform/git.ts'
 import { retroComment } from '../pull-request.ts'
 import {
   announceComment,

@@ -57,6 +57,6 @@ export function memorySpawner(answer: (command: string, args: string[]) => Said)
   return { asked, layer: Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn)) }
 }
 
-// `sh -c 'command -v "$0"' <command>`, as onPath asks it (src/captured.ts): found when on `path`.
+// `sh -c 'command -v "$0"' <command>`, as `which` asks it (src/platform/process.ts): found when on `path`.
 export const pathAsk = (command: string, args: string[], path: string[]): Said | null =>
   command === 'sh' && args[1] === 'command -v "$0"' ? { code: path.includes(args[2] as string) ? 0 : 1 } : null

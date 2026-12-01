@@ -4,7 +4,7 @@ import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import { branchRules } from '../branch.ts'
-import { Git, GitError } from '../git/git.ts'
+import { Git, GitError } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import {
   answer,

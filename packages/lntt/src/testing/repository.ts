@@ -3,7 +3,7 @@
 // layer answers the Git operations those modules use as git would on such a clone.
 
 import * as Effect from 'effect/Effect'
-import { Git, GitError } from '../git/git.ts'
+import { Git, GitError } from '../platform/git.ts'
 
 export function repository() {
   const parents = new Map<string, string[]>()

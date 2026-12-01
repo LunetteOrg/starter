@@ -15,16 +15,12 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { ChildProcessSpawner } from 'effect/process'
 import { localRef, projectBase } from '../base/base.ts'
 import { branchName, branchRules, checkBranch, nameFromIssue } from '../branch.ts'
-import { captured } from '../captured.ts'
 import { isHotfix } from '../ci/candidate.ts'
 import { candidateConfigOf } from '../ci/config.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { Gh, GhLive } from '../gh/gh.ts'
-import { Git, GitLive } from '../git/git.ts'
 import {
   forgetStarted,
   mailboxIn,
@@ -35,8 +31,10 @@ import {
   waitForAnswer,
 } from '../messages/mailbox.ts'
 import type { Started as Marker } from '../messages/rules.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
+import { Git, GitLive } from '../platform/git.ts'
+import { run, SpawnerLive } from '../platform/process.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import {
   agentFor,
   approvals,
@@ -137,9 +135,7 @@ const mainCheckout = Effect.map(
 const orcaPath = (host: WorktreeHost) =>
   host !== 'orca'
     ? Effect.succeed(null)
-    : Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
-        captured(spawner, 'sh', ['-c', 'command -v orca']),
-      ).pipe(
+    : run('sh', ['-c', 'command -v orca']).pipe(
         Effect.map(({ out, code }) => (code === 0 && out.trim() ? out.trim() : null)),
         Effect.orElseSucceed(() => null),
       )

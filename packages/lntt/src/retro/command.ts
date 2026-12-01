@@ -5,8 +5,6 @@
 // The logic reaches the machine only through services: GitHub (Gh), the project's configuration
 // (ProjectConfig), the terminal (Console). src/retro/command.spec.ts runs it on in-memory layers.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
@@ -16,7 +14,9 @@ import { type CandidateConfig, retrospectiveComment } from '../ci/candidate.ts'
 import { candidateConfigOf } from '../ci/config.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { Gh, GhLive } from '../gh/gh.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import {
   appendRetro,
   findLabel,
@@ -27,7 +27,6 @@ import {
 } from '../pull-request.ts'
 import { ATTEMPTS, itemCount, sentenceOf } from '../retro.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 
 // A command as retro-cli.ts parsed it. `repository`: GITHUB_REPOSITORY, when it names one.
 export interface RetroCommand {
@@ -160,9 +159,7 @@ export const command = (parsed: RetroCommand) =>
   )
 
 // The services on the machine.
-const Live = Layer.mergeAll(GhLive, ProjectConfigLive).pipe(
-  Layer.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
-)
+const Live = Layer.mergeAll(GhLive, ProjectConfigLive).pipe(Layer.provide(Layer.mergeAll(SpawnerLive, FsLive)))
 
 // Runs the command as the process's main program (src/run-command.ts): its exit code.
 export function runRetro(parsed: RetroCommand): Promise<never> {

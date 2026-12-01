@@ -6,8 +6,8 @@ import { after, before, describe, test } from 'node:test'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { SpawnerLive } from '../src/platform/process.ts'
 import { HostEnv, orcaSubagents, subagentEvent } from '../src/review/orca.ts'
-import { SpawnerLive } from '../src/spawner.ts'
 import { type Start, startOrca } from '../src/worktree/hosts.ts'
 import {
   background,

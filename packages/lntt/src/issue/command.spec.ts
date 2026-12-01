@@ -5,13 +5,14 @@ import * as Layer from 'effect/Layer'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
 import type { Dump } from '../dump.ts'
-import { Gh, type IssueHit } from '../gh/gh.ts'
-import { Git, GitError } from '../git/git.ts'
+import { Gh, type IssueHit } from '../platform/gh.ts'
+import { Git, GitError } from '../platform/git.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { PackageDir } from '../sync/project.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { PACKAGE } from '../testing/package.ts'
 import { memorySpawner } from '../testing/spawner.ts'
-import { command, GitIn, type IssueCommand } from './command.ts'
+import { command, type IssueCommand } from './command.ts'
 
 // What the dump reads from the session.
 const MACHINE = { node: 'v24.1.0', os: 'Darwin 27.0.0 arm64', home: '/home/me' }
@@ -80,7 +81,17 @@ function world() {
         ),
       }),
     ),
-    // The origin is the in-memory git GitIn gives.
+    // The origin, from the in-memory git, in the WorkingDir it is asked in.
+    Git.memory({
+      originUrl: Effect.flatMap(WorkingDir, (dir) =>
+        Effect.suspend(() => {
+          gitDirs.push(dir)
+          return state.origin === null
+            ? Effect.fail(new GitError({ args: ['remote', 'get-url', 'origin'], output: 'cannot start' }))
+            : Effect.succeed(state.origin)
+        }),
+      ),
+    }),
     spawner.layer,
     Gh.memory({
       searchIssues: ({ repo, words }) =>
@@ -110,16 +121,6 @@ function world() {
       const err = (yield* TestConsole.errorLines).map((line) => `${line}\n`).join('')
       return { code, out, err }
     }).pipe(
-      Effect.provideService(GitIn, (dir) => {
-        gitDirs.push(dir)
-        return Git.memory({
-          originUrl: Effect.suspend(() =>
-            state.origin === null
-              ? Effect.fail(new GitError({ args: ['remote', 'get-url', 'origin'], output: 'cannot start' }))
-              : Effect.succeed(state.origin),
-          ),
-        })
-      }),
       Effect.provideService(PackageDir, `${PACKAGE}/dist`),
       Effect.provide(Layer.mergeAll(layer, Layer.fresh(TestConsole.layer))),
     )

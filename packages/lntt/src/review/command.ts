@@ -24,7 +24,6 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Scope from 'effect/Scope'
 import { BaseError, localRef, projectBase } from '../base/base.ts'
 import { type CandidateRules, candidateRules } from '../base/names.ts'
@@ -35,10 +34,11 @@ import { citeTarget, citeText, isArea } from '../check/results.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { projectPhase } from '../config/project.ts'
 import { exit, Exit as LnttExit } from '../exit.ts'
-import { GhLive } from '../gh/gh.ts'
-import { Git, type GitError, GitLive } from '../git/git.ts'
 import { type HeadlessAgent as Agent, type Progress, type Question, timerMs } from '../headless.ts'
 import { askAtLimit, mailboxIn, reportsTo } from '../messages/mailbox.ts'
+import { GhLive } from '../platform/gh.ts'
+import { Git, type GitError, GitLive } from '../platform/git.ts'
+import { start } from '../platform/process.ts'
 import {
   agentLabel,
   type Checked,
@@ -164,26 +164,19 @@ const asking = (config: ReviewConfig, stop: Deferred.Deferred<string>, progress:
 // installed) the round goes on without it; any other failure to start it is the round's.
 const keepAwake = Effect.gen(function* () {
   const { self } = yield* Pids
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const own = yield* Scope.make()
-  const awake = yield* spawner
-    .spawn(
-      ChildProcess.make('caffeinate', ['-i', '-w', String(self)], {
-        stdin: 'ignore',
-        stdout: 'ignore',
-        stderr: 'ignore',
-        detached: true,
-      }),
-    )
-    .pipe(
-      Scope.provide(own),
-      Effect.map((handle) => handle.unref),
-      Effect.catchTag('PlatformError', (error) =>
-        error.reason._tag === 'NotFound'
-          ? Effect.succeed(Effect.void)
-          : Effect.fail(new ReviewFailed({ cause: error })),
-      ),
-    )
+  const awake = yield* start('caffeinate', ['-i', '-w', String(self)], {
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+    detached: true,
+  }).pipe(
+    Scope.provide(own),
+    Effect.map((handle) => handle.unref),
+    Effect.catchTag('PlatformError', (error) =>
+      error.reason._tag === 'NotFound' ? Effect.succeed(Effect.void) : Effect.fail(new ReviewFailed({ cause: error })),
+    ),
+  )
   yield* awake.pipe(Effect.ignore)
 })
 

@@ -4,13 +4,11 @@
 // read through `readBrief` and `cite`, which the command gives over the file system. The
 // library's runRound (src/review.ts) runs it with its callbacks on Promises.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import * as Layer from 'effect/Layer'
 import type { Cited } from '../check/results.ts'
 import type { HeadlessAgent as Agent, Answer, Question } from '../headless.ts'
+import { FsLive } from '../platform/fs.ts'
 import {
   agentLabel,
   anchorOf,
@@ -288,5 +286,5 @@ export function runRoundWith(
       open,
     )
   })
-  return Effect.runPromise(round.pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))))
+  return Effect.runPromise(round.pipe(Effect.provide(FsLive)))
 }
