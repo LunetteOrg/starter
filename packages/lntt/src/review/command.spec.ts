@@ -14,9 +14,9 @@ import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { Checks } from '../check/command.ts'
 import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
-import { Gh } from '../gh/gh.ts'
-import { Git, GitError } from '../git/git.ts'
 import { Mailbox, MailboxFailed } from '../messages/mailbox.ts'
+import { Gh } from '../platform/gh.ts'
+import { Git, GitError } from '../platform/git.ts'
 import type { Closed, ReviewState } from '../review.ts'
 import { branchKey } from '../review-store.ts'
 import { PackageDir } from '../sync/project.ts'
@@ -194,7 +194,7 @@ function agents() {
       const resume = args.indexOf('--resume')
       let stdout = ''
       let code = 0
-      if (command.command === 'sh') code = state.missing.has(/command -v "(.+)"/.exec(args[1] ?? '')?.[1] ?? '') ? 1 : 0
+      if (command.command === 'sh') code = state.missing.has(args[2] ?? '') ? 1 : 0
       if (command.command === 'claude') {
         state.prompts.push(prompt)
         state.calls.push(`${kind} ${model}${resume >= 0 ? ` --resume ${args[resume + 1]}` : ''}`)

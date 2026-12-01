@@ -6,8 +6,8 @@ import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfig } from '../config/load.ts'
-import { Gh, GhError } from '../gh/gh.ts'
-import { Git } from '../git/git.ts'
+import { Gh, GhError } from '../platform/gh.ts'
+import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { type CandidateInput, candidate, candidateLayers, proved, reported } from './candidate-command.ts'
 import { Board } from './candidate-steps.ts'
@@ -328,11 +328,7 @@ describe('the board’s client', () => {
       const board = (yield* Board).gh
       if (board) yield* board.repository
       return { board: board !== null, envs: s.envs }
-    }).pipe(
-      Effect.provide(
-        candidateLayers({ env, cwd: '/clone', dryRun: false, log: () => {} }).pipe(Layer.provide(s.layer)),
-      ),
-    )
+    }).pipe(Effect.provide(candidateLayers({ env, dryRun: false, log: () => {} }).pipe(Layer.provide(s.layer))))
   }
 
   it.effect(
@@ -364,7 +360,6 @@ describe('the clone’s git', () => {
       Effect.provide(
         candidateLayers({
           env: { GITHUB_ACTIONS: 'true', GH_TOKEN: 'secret' },
-          cwd: '/clone',
           dryRun: false,
           log: () => {},
         }).pipe(Layer.provide(s.layer)),

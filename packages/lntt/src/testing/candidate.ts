@@ -12,8 +12,8 @@ import * as Layer from 'effect/Layer'
 import type { CandidateConfig } from '../ci/candidate.ts'
 import * as Steps from '../ci/candidate-steps.ts'
 import { Board, type Run as CandidateRun } from '../ci/candidate-steps.ts'
-import { GhError, Gh as GhService } from '../gh/gh.ts'
-import { followOperations, GitError, type GitResult, Git as GitService } from '../git/git.ts'
+import { GhError, Gh as GhService } from '../platform/gh.ts'
+import { followOperations, GitError, type GitResult, Git as GitService } from '../platform/git.ts'
 import { memoryFileSystem } from './file-system.ts'
 
 // gh as a test writes it: its stdout for a command line, a write recorded.

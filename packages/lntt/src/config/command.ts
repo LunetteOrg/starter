@@ -6,14 +6,14 @@
 // for the operator's project profile (Git) and the terminal (Console); the operator's home is
 // given, read at the edge. src/config/command.spec.ts runs it on their in-memory layers.
 
-import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { exit } from '../exit.ts'
-import { gitAt } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
 import { ConfigInvalid, findConfig, loadConfig, loadOperator, plain, setConfig } from './load.ts'
 import { getConfigValue, getValue } from './project.ts'
@@ -53,8 +53,7 @@ const operator = Effect.fnUntraced(function* (
 })
 
 // A command on the configuration found from `cwd`, the operator's home `home`: its exit code. The
-// operator's project profile is the repository the Git service runs in, which runConfig places at
-// `cwd`.
+// operator's project profile is the repository of the WorkingDir, which runConfig sets to `cwd`.
 export const command = (parsed: ConfigCommand, cwd: string, home: string) =>
   Effect.gen(function* () {
     switch (parsed.kind) {
@@ -86,14 +85,12 @@ export const command = (parsed: ConfigCommand, cwd: string, home: string) =>
     }),
   )
 
-// The services on the machine, git in `cwd`.
-const live = (cwd: string) =>
-  gitAt(cwd).pipe(
-    Layer.provide(NodeChildProcessSpawner.layer),
-    Layer.provideMerge(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
-  )
+// The services on the machine.
+const Live = GitLive.pipe(Layer.provide(SpawnerLive), Layer.provideMerge(FsLive))
 
 // Runs a configuration command as the process's main program (src/run-command.ts).
 export function runConfig(parsed: ConfigCommand, cwd: string, home: string): Promise<never> {
-  return runCommand(command(parsed, cwd, home).pipe(Effect.map(exit), Effect.provide(live(cwd))))
+  return runCommand(
+    command(parsed, cwd, home).pipe(Effect.map(exit), Effect.provide(Live), Effect.provideService(WorkingDir, cwd)),
+  )
 }

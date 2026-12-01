@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { SpawnerLive } from '../src/spawner.ts'
+import { SpawnerLive } from '../src/platform/process.ts'
 import { type Start, type Step, type Steps, startGit } from '../src/worktree/hosts.ts'
 import { runSteps } from '../src/worktree/steps.ts'
 

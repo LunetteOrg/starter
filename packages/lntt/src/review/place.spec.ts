@@ -7,7 +7,7 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfig } from '../config/load.ts'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { migrateOld, move, type PlaceInput, placeOf, resolvePlace } from './place.ts'
 

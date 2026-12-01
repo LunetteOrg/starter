@@ -12,7 +12,7 @@ import { describe, test } from 'node:test'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import type { CandidateConfig } from '../../src/ci/candidate.ts'
 import { follow as followSteps } from '../../src/ci/candidate-steps.ts'
-import type { GitResult } from '../../src/git/git.ts'
+import type { GitResult } from '../../src/platform/git.ts'
 import { dryGh, type Gh, type Git, goOn, type Run, runOf } from '../../src/testing/candidate.ts'
 import { git, write } from './helpers.ts'
 

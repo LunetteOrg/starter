@@ -21,13 +21,12 @@
 // unarchived issue of LNTT_SANDBOX_REPO is at Todo on the Project.
 
 import { env } from 'node:process'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
-import { GhLive } from '../../gh/gh.ts'
-import { SpawnerLive } from '../../spawner.ts'
+import { FsLive } from '../../platform/fs.ts'
+import { GhLive } from '../../platform/gh.ts'
+import { SpawnerLive } from '../../platform/process.ts'
 import type { BoardRef, BoardState, LiveOption } from '../domain/plan.ts'
 import { readyRules } from '../domain/ready.ts'
 import { BoardStore } from '../ports/board-store.ts'
@@ -57,7 +56,7 @@ const onGitHub = <A>(program: Effect.Effect<A, unknown, BoardStore>) =>
       Effect.provide(
         BoardStoreGitHub({ repository: sandbox?.repository as string }).pipe(
           Layer.provide(GhLive),
-          Layer.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
+          Layer.provide(Layer.mergeAll(SpawnerLive, FsLive)),
         ),
       ),
     ),

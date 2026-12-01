@@ -17,16 +17,15 @@ have live and in-memory layers. What the code does not have is one place for eac
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
   with every command's operations and a generic `graphql(query, vars)`; the candidate automation
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
-  on GitLab would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
-  written inline in several modules, so the worktree workflow is git's worktree, by
-  construction.
+  on GitLab would change the program. The use cases call `Git`'s commands directly, so the
+  worktree workflow is git's worktree, by construction.
 - **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
   six parsers.
 - **The same task done several ways:** the configuration read through `ProjectConfig` in some
   commands and with `loadConfig` in others; test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review.ts`, 912 lines; `ci/candidate-steps.ts`, 846;
-  `gh/gh.ts`, 593) and three import cycles kept alive by dynamic `import()`.
+- **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
+  import cycles kept alive by dynamic `import()`.
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
@@ -34,7 +33,7 @@ another way of isolating work, the history kept elsewhere until it is published.
 
 The code takes this shape one area at a time. Until an area has moved, what
 [lntt-command](./lntt-command.md#decision) says of the entry point, the parsers and `--query`,
-what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`, `gitAt`, `ghAt`),
+what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`),
 the edge, the library and the test levels describe its code; each passage is rewritten in the
 change that moves the code it describes.
 
@@ -100,14 +99,15 @@ nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
-above, each turned on for an area when its code takes this shape. Biome reads an `import()` as an
+above, each turned on for an area when its code takes this shape, and for `platform/` and the
+shared `src/ports/`. Biome reads an `import()` as an
 import: the `import()` of `app/` and `live.ts` in `cli/` carries a `biome-ignore` that names this
 record, so a static one still fails.
 
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (the configuration, `gh`) is
+the code it fixes. A piece shared across areas that has not moved yet (the configuration) is
 imported from where it is, as a named exception to the table in `biome.jsonc` with the issue that
 moves it.
 
@@ -136,11 +136,12 @@ moves it.
   port's failure.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; `loadConfig` is its adapter's. A process
-  is started only in `platform/process` (`run`, `which`), used by adapters; a use case never
-  starts one.
+  is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case
+  never starts one.
 - **The place is a reference, not an argument.** The directory a port works in is
-  `WorkingDir`, a `Context.Reference` declared in the shared `src/ports/` whose default is the
-  process's directory; an adapter reads it on each call. A part of a program that works
+  `WorkingDir`, a `Context.Reference` declared in the shared `src/ports/` whose default is `.`, the
+  process's directory when a call reads it (Effect keeps a reference's default once computed, so
+  an absolute path would outlive a `process.chdir`); an adapter reads it on each call. A part of a program that works
   elsewhere gets another value, for that part alone, and stays free of adapters:
 
   ```ts

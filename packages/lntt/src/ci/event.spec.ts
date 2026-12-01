@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import { Git, GitError, type GitOperations } from '../git/git.ts'
+import { Git, GitError, type GitOperations } from '../platform/git.ts'
 import { changedAgainst, localEvent } from './event.ts'
 
 // A clone on feat/x, with origin/main fetched and src/a.ts changed against it.

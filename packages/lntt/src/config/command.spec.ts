@@ -4,7 +4,7 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
 import schema from '../../schema/config.schema.json' with { type: 'json' }
-import { Git, GitError } from '../git/git.ts'
+import { Git, GitError } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { type ConfigCommand, command } from './command.ts'
 

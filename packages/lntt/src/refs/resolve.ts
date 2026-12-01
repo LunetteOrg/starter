@@ -14,8 +14,8 @@ import { ChildProcessSpawner } from 'effect/process'
 import * as Random from 'effect/Random'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
-import { Gh, ghAt } from '../gh/gh.ts'
-import { Git, gitAt } from '../git/git.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
+import { Git, GitLive } from '../platform/git.ts'
 import {
   CACHE_FILE,
   type Cache,
@@ -181,6 +181,6 @@ export function spawnerOver(run: RefsRun) {
 // git and gh through a RefsRun, the cache on this machine's file system: what the library's
 // resolveRefs runs on.
 export const overRun = (run: RefsRun) =>
-  Layer.mergeAll(gitAt(), ghAt(), NodeFileSystem.layer).pipe(
+  Layer.mergeAll(GitLive, GhLive, NodeFileSystem.layer).pipe(
     Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(spawnerOver(run))),
   )

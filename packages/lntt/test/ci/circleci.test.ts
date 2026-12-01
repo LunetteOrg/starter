@@ -11,8 +11,9 @@ import { emptyConfig } from '../../src/ci/config.ts'
 import { localEvent } from '../../src/ci/event.ts'
 import { runAsks } from '../../src/ci/host.ts'
 import type { Job } from '../../src/ci/plan.ts'
-import { gitAt } from '../../src/git/git.ts'
-import { SpawnerLive } from '../../src/spawner.ts'
+import { GitLive } from '../../src/platform/git.ts'
+import { SpawnerLive } from '../../src/platform/process.ts'
+import { WorkingDir } from '../../src/ports/working-dir.ts'
 import { repo } from './helpers.ts'
 
 // The real circleci CLI, through the loaders lntt ci local runs (src/ci/host.ts) on the machine:
@@ -105,7 +106,8 @@ describe('the circleci CLI', () => {
     const list = await Effect.runPromise(
       load.pipe(
         Effect.scoped,
-        Effect.provide(Layer.mergeAll(gitAt(root).pipe(Layer.provide(SpawnerLive)), SpawnerLive, NodeFileSystem.layer)),
+        Effect.provide(Layer.mergeAll(GitLive.pipe(Layer.provide(SpawnerLive)), SpawnerLive, NodeFileSystem.layer)),
+        Effect.provideService(WorkingDir, root),
       ),
     )
     const job = byKey(list, 'circleci/test')

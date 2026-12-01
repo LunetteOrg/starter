@@ -13,9 +13,9 @@ import * as Path from 'effect/Path'
 import { branchRules, fromToolName } from '../branch.ts'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { GitLive } from '../git/git.ts'
+import { GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import {
   answer,
   checkedOutBranches,

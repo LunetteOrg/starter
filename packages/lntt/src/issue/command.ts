@@ -4,28 +4,22 @@
 // and loads this module when the command runs.
 //
 // The logic reaches the machine only through services: GitHub (Gh), git in the project's root
-// (GitIn, the origin remote), the project's configuration (ProjectConfig, and findConfig for its
+// (Git in the WorkingDir, the origin remote), the project's configuration (ProjectConfig, and findConfig for its
 // root), the file system (the draft, a saved dump, the project's package.json), the terminal
 // (Console), and lntt dump's collection and redaction of the environment (src/dump/collect.ts, over
 // the files and the processes). src/issue/command.spec.ts runs it on in-memory layers.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
-import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import type { ChildProcessSpawner } from 'effect/process'
 import { repositoryOf } from '../base/names.ts'
 import { findConfig, ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { collectDump, type Machine, redactionIn } from '../dump/collect.ts'
 import { type Dump, redact, withAgent } from '../dump.ts'
 import { exit } from '../exit.ts'
-import { Gh, GhLive } from '../gh/gh.ts'
-import { Git, gitAt } from '../git/git.ts'
 import {
   bodyTooLong,
   type Draft,
@@ -35,8 +29,12 @@ import {
   sameRepository,
   upstreamRepository,
 } from '../issue.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
+import { Git, GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 
 type Env = Record<string, string | undefined>
 
@@ -59,11 +57,6 @@ export type IssueCommand =
       // What the dump reads from the session, at the edge.
       machine: Machine
     }
-
-// git in a directory: on the machine gitAt over the spawner; a spec gives its in-memory Git.
-export const GitIn = Context.Reference<
-  (dir: string) => Layer.Layer<Git, never, ChildProcessSpawner.ChildProcessSpawner>
->('@lntt/lntt/issue/command/GitIn', { defaultValue: () => gitAt })
 
 // An expected failure of lntt issue, reported on one line, exit 1: a refusal with a reason the
 // person can act on, a file that cannot be read, a gh that fails.
@@ -96,9 +89,8 @@ const upstreamOrNone = (config: Record<string, unknown>, lenient: boolean) =>
 const currentRepository = (env: Env, root: string) =>
   env.GITHUB_REPOSITORY
     ? Effect.succeed<string | null>(env.GITHUB_REPOSITORY)
-    : Effect.flatMap(GitIn, (gitIn) =>
-        Effect.flatMap(Git, (git) => git.originUrl).pipe(Effect.provide(gitIn(root))),
-      ).pipe(
+    : Effect.flatMap(Git, (git) => git.originUrl).pipe(
+        Effect.provideService(WorkingDir, root),
         Effect.map((url) => repositoryOf(url || null)),
         Effect.orElseSucceed(() => null),
       )
@@ -235,8 +227,8 @@ export const command = (parsed: IssueCommand) =>
   )
 
 // The services on the machine.
-const Live = Layer.mergeAll(GhLive, ProjectConfigLive).pipe(
-  Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
+const Live = Layer.mergeAll(GhLive, GitLive, ProjectConfigLive).pipe(
+  Layer.provideMerge(Layer.mergeAll(SpawnerLive, FsLive)),
 )
 
 // Runs the command as the process's main program (src/run-command.ts): its exit code.

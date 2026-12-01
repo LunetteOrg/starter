@@ -13,7 +13,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import type * as PlatformError from 'effect/PlatformError'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import {
   failureReason,
   GROUP_WAIT_MS,

@@ -2,8 +2,8 @@ import { assert, describe, it } from '@effect/vitest'
 import * as ConfigProvider from 'effect/ConfigProvider'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { Gh, GhError, type GhOperations } from '../gh/gh.ts'
-import { Git, GitError } from '../git/git.ts'
+import { Gh, GhError, type GhOperations } from '../platform/gh.ts'
+import { Git, GitError } from '../platform/git.ts'
 import { clone } from '../testing/repository.ts'
 import {
   type BaseLookup,

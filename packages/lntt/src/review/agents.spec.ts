@@ -221,7 +221,7 @@ describe('the agents as processes', () => {
         'claude sonnet: claude is not on the PATH',
         'codex: codex has no read-only headless mode here; the agents are claude, opencode',
       ])
-      assert.deepStrictEqual(spawner.seen[0]?.args, ['-c', 'command -v "claude"'])
+      assert.deepStrictEqual(spawner.seen[0]?.args, ['-c', 'command -v "$0"', 'claude'])
       assert.strictEqual(spawner.seen.length, 1, 'no shell for an agent that cannot be made read-only')
     }).pipe((effect) => asked(effect, spawner))
   })
@@ -230,7 +230,7 @@ describe('the agents as processes', () => {
     const spawner = inMemorySpawner({ code: 0 })
     return Effect.gen(function* () {
       assert.deepStrictEqual(yield* (yield* Agents).problems([{ kind: 'opencode', model: 'x/y' }]), [])
-      assert.deepStrictEqual(spawner.seen[0]?.args, ['-c', 'command -v "opencode"'])
+      assert.deepStrictEqual(spawner.seen[0]?.args, ['-c', 'command -v "$0"', 'opencode'])
     }).pipe((effect) => asked(effect, spawner))
   })
 })

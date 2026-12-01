@@ -11,8 +11,6 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as NodeStdio from '@effect/platform-node-shared/NodeStdio'
 import * as NodeTerminal from '@effect/platform-node-shared/NodeTerminal'
 import * as Console from 'effect/Console'
@@ -23,8 +21,9 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { board } from './board/cli/board.ts'
 import { exit } from './exit.ts'
+import { FsLive } from './platform/fs.ts'
+import { SpawnerLive } from './platform/process.ts'
 import { runCommand } from './run-command.ts'
-import { SpawnerLive } from './spawner.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
@@ -59,14 +58,7 @@ const Presenter = CliOutput.layerPresenter({
 
 // What effect/cli needs to run a command: the terminal, stdio, the file system, processes; and
 // where it prints.
-const CliLive = Layer.mergeAll(
-  NodeTerminal.layer,
-  NodeStdio.layer,
-  NodeFileSystem.layer,
-  NodePath.layer,
-  SpawnerLive,
-  Presenter,
-)
+const CliLive = Layer.mergeAll(NodeTerminal.layer, NodeStdio.layer, FsLive, SpawnerLive, Presenter)
 
 // The exit code of a command's failure: 2 for a usage error, which effect/cli has already printed;
 // 1 for an expected failure of an area, its message on stderr. The code leaves as exit.ts's Exit,

@@ -20,8 +20,8 @@ import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
+import { start } from '../platform/process.ts'
 import type { Job, Local, Step } from './plan.ts'
 import {
   type JobResult,
@@ -78,14 +78,11 @@ const text = <E>(stream: Stream.Stream<Uint8Array, E>) => Stream.mkString(Stream
 const containers = (...filter: string[]) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const docker = yield* spawner.spawn(
-        ChildProcess.make('docker', ['ps', '-q', ...filter], {
-          stdin: 'ignore',
-          stderr: 'ignore',
-          killSignal: 'SIGKILL',
-        }),
-      )
+      const docker = yield* start('docker', ['ps', '-q', ...filter], {
+        stdin: 'ignore',
+        stderr: 'ignore',
+        killSignal: 'SIGKILL',
+      })
       const [out, code] = yield* Effect.all([text(docker.stdout), docker.exitCode], { concurrency: 'unbounded' })
       return code === 0 ? out.split('\n').filter((line) => line !== '').length : null
     }),
@@ -155,7 +152,6 @@ const exec = Effect.fnUntraced(function* (
   if (yield* stopped(options)) return INTERRUPTED
   const past = yield* pastDeadline(options, state)
   if (past) return past
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const deadline = options.deadline
   const untilDeadline = deadline ? deadline.at - (yield* Clock.currentTimeMillis) : Number.POSITIVE_INFINITY
   const byDeadline = untilDeadline < (options.timeoutMs ?? Number.POSITIVE_INFINITY)
@@ -163,18 +159,16 @@ const exec = Effect.fnUntraced(function* (
   const output = options.output ?? 'inherit'
   const run = Effect.scoped(
     Effect.gen(function* () {
-      const child = yield* spawner.spawn(
-        ChildProcess.make(argv[0] as string, argv.slice(1), {
-          ...(cwd === undefined ? {} : { cwd }),
-          env: { CI: 'true', ...env },
-          extendEnv: true,
-          stdin: 'ignore',
-          stdout: output,
-          stderr: output,
-          killSignal: 'SIGTERM',
-          forceKillAfter: Duration.millis(options.killAfterMs ?? KILL_AFTER_MS),
-        }),
-      )
+      const child = yield* start(argv[0] as string, argv.slice(1), {
+        ...(cwd === undefined ? {} : { cwd }),
+        env: { CI: 'true', ...env },
+        extendEnv: true,
+        stdin: 'ignore',
+        stdout: output,
+        stderr: output,
+        killSignal: 'SIGTERM',
+        forceKillAfter: Duration.millis(options.killAfterMs ?? KILL_AFTER_MS),
+      })
       if (options.onGroup) yield* options.onGroup(child.pid)
       const racers: Effect.Effect<Ending>[] = [
         // A command ended by a signal has no exit code: 128, as a shell reads it.
