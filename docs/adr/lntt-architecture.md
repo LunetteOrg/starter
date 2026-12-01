@@ -211,8 +211,11 @@ its own glob, so `lntt check tests` finds each test at exactly one level
 - More, smaller files and services; a port per need instead of one `Gh`.
 - The help's format and some option syntax change with `effect/cli`; end-to-end tests that read
   usage messages change with them.
-- The GitHub adapter's integration tests run only where the environment names a sandbox, with a
-  token gh can use: elsewhere they are skipped.
+- The GitHub adapter's integration tests run only where the environment names a sandbox: with
+  neither `LNTT_SANDBOX_PROJECT` nor `LNTT_SANDBOX_REPO` set they are skipped, saying so. A
+  sandbox named in part (one variable, or a value of another shape) fails the file, and a named
+  sandbox without a token gh can use fails the tests: a configuration that is there but wrong
+  never passes as a skip.
 
 ### When to deviate (revisit triggers)
 
