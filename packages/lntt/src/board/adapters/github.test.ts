@@ -12,8 +12,12 @@
 //
 // Every write is undone by a finalizer, whether the test passes or fails, and a write that cannot
 // be undone fails the test, so the sandbox is left as it was found or the run says it is not. Two
-// runs at once would undo each other's writes: whatever runs it runs one at a time. A field and an issue type named "lntt sandbox" are created on the first run, if
-// missing, and kept for the next.
+// runs at once would undo each other's writes: whatever runs it runs one at a time. A field and an
+// issue type named "lntt sandbox" are created on the first run, if missing, and kept for the next.
+//
+// On a sandbox, a test fails when gh does (no token it can use, a Project it cannot read); two skip,
+// saying so: the issue types' without LNTT_SANDBOX_ADMIN, and the move to Ready when no issue of
+// LNTT_SANDBOX_REPO is at Todo on the Project.
 
 import { env } from 'node:process'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
