@@ -4,7 +4,7 @@
 // it: no candidate).
 
 import { automatedEntries } from '../automated.ts'
-import { readyRules } from '../board-ready.ts'
+import { readyRules } from '../board/domain/ready.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import type { CandidateConfig } from './candidate.ts'
 import type { LockScope } from './lock-rules.ts'

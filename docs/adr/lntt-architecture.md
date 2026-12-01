@@ -11,13 +11,13 @@ tags: [lntt, effect, architecture, hexagonal, ports, adapters, cli, tests]
 `@lntt/lntt` runs on Effect ([effect-in-lntt](./effect-in-lntt.md)), and its services already
 have live and in-memory layers. What the code does not have is one place for each concern:
 
-- **One command is spread across unrelated files.** The board is `board-cli.ts` (arguments),
-  `board/command.ts` (the program), `board.ts` and `board-ready.ts` (rules) and `board/github.ts`
-  (GraphQL), with no name that tells which is which.
+- **One command is spread across unrelated files.** A review is `review-cli.ts` (arguments),
+  `review.ts` (the round), `review-store.ts` (its state) and the modules of `review/`, with no
+  name that tells which is which.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
-  with every command's operations and a generic `graphql(query, vars)`; the board's program sends
-  GraphQL strings through it, so a spec of `lntt board` answers GraphQL, and a board on GitLab
-  would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
+  with every command's operations and a generic `graphql(query, vars)`; the candidate automation
+  sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
+  on GitLab would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
   written inline in several modules, so the worktree workflow is git's worktree, by
   construction.
 - **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
@@ -100,7 +100,16 @@ nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
-above, each turned on for an area when its code takes this shape.
+above, each turned on for an area when its code takes this shape. Biome reads an `import()` as an
+import: the `import()` of `app/` and `live.ts` in `cli/` carries a `biome-ignore` that names this
+record, so a static one still fails.
+
+An area takes this shape in one change, with its tests and the passages of the other records
+that describe its code. Before that change, new code in the area (a new command, a new use case)
+takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
+the code it fixes. A piece shared across areas that has not moved yet (the configuration, `gh`) is
+imported from where it is, as a named exception to the table in `biome.jsonc` with the issue that
+moves it.
 
 ### Ports in the domain's terms
 
@@ -109,9 +118,9 @@ above, each turned on for an area when its code takes this shape.
 
   ```ts
   class BoardStore extends Context.Service<BoardStore, {
-    readonly read: Effect.Effect<BoardState, BoardFailed>
-    readonly apply: (step: Step) => Effect.Effect<void, BoardFailed>
-  }>()('BoardStore') {}
+    readonly read: (board: BoardRef) => Effect.Effect<BoardState, BoardFailed>
+    readonly apply: (state: BoardState, step: BoardStep) => Effect.Effect<void, BoardFailed>
+  }>()('@lntt/lntt/board/BoardStore') {}
   ```
 
   GraphQL lives in `board/adapters/github.ts` and nowhere else; a board on GitLab is another
@@ -121,6 +130,10 @@ above, each turned on for an area when its code takes this shape.
   worktree, a clone, a Jujutsu workspace, a branch in place) and `History` (how the work is
   recorded and published: commits and a push, Jujutsu changes and bookmarks, a store that is
   published at the end). A use case never names `git add`, a staging area or a worktree.
+- **A port's expected failure is declared in the port's file** (`BoardFailed` in
+  `board/ports/board-store.ts`), as a `Data.TaggedError`: `domain/` imports no Effect, so what a
+  domain function finds wrong it throws as a plain error, and the port's file turns it into the
+  port's failure.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; `loadConfig` is its adapter's. A process
   is started only in `platform/process` (`run`, `which`), used by adapters; a use case never
@@ -152,9 +165,12 @@ above, each turned on for an area when its code takes this shape.
 - **A command's declaration loads its use case when it runs.** The handler imports `app/` and
   the area's `live.ts` with `import()`, so `main.ts` loads every declaration and only the
   code of the command that runs, as [lntt-command](./lntt-command.md#decision) asks of a
-  group.
+  group. The layers come through a `Context.Reference` of the area's `cli/` whose default loads
+  `live.ts` (`BoardLayer`), so a spec of the `Command` gives the `memory` adapters instead.
 - **`main.ts` gives the exit codes** of [the `lntt` command](./lntt-command.md#decision): a
-  `CliError` is a usage error and exits 2; the rest are
+  `CliError` is a usage error and exits 2, its help and errors on stderr so that stdout carries
+  only a result; an area's expected failure, which its handler labels with the command
+  (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
   use case with its live layers. No file in an area imports `lib/`.
@@ -170,7 +186,7 @@ A short name stays inside the `domain/` file that defines it.
 | Kind and level | Name and place | Runs against |
 |---|---|---|
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
-| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on a sandbox repository, in CI only, skipped and said so elsewhere |
+| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on the sandbox the environment names (`LNTT_SANDBOX_*`): with no such variable set they skip, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.test.ts`; where CI names one, [ci](../process/ci.md#the-github-sandbox)) |
 | end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
 
 `adapters` is a level of `tests.levels` beside the existing `unit` and `cli`, with the files of
@@ -195,7 +211,8 @@ its own glob, so `lntt check tests` finds each test at exactly one level
 - More, smaller files and services; a port per need instead of one `Gh`.
 - The help's format and some option syntax change with `effect/cli`; end-to-end tests that read
   usage messages change with them.
-- The GitHub adapter's integration tests run only where a token is: locally they are skipped.
+- The GitHub adapter's tests need a sandbox and a token that writes to it: where no sandbox is
+  named they prove nothing about GitHub, and only the specs over the simulators run.
 
 ### When to deviate (revisit triggers)
 

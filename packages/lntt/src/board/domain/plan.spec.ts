@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { type BoardConfig, type BoardState, type Count, describeStep, planBoard } from './board.ts'
+import { type BoardConfig, type BoardState, describeStep, type HolderCount, planBoard } from './plan.ts'
 
 // A board as the configuration writes it, and a Project that already has part of it.
 const board = {
@@ -58,7 +58,7 @@ function state(over: Partial<BoardState> = {}): BoardState {
 
 const withFields = (fields: Record<string, unknown>): BoardConfig => ({ ...board, fields }) as BoardConfig
 // How many items or issues a removal would touch: 7 for anything, unless told otherwise.
-const count: Count = () => 7
+const count: HolderCount = () => 7
 const plan = (config: BoardConfig, live: BoardState) => planBoard(config, live, count)
 
 describe('planBoard: what lntt board sync would change', () => {

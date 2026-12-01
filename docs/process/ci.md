@@ -19,13 +19,15 @@ batch for what is expensive ([delivery](./delivery.md) has the flow):
 | A ready pull request into a candidate, or into any branch other than `main` (a stacked pull request) | the minimal CI: frozen install, lint, typecheck, `lntt check` (the AGENTS.md block, the installed skills, the plugin settings, the decision logs), the branch name, `claude plugin validate`, one version for the packages and the plugin (`packages-version.mts check`), the tests but the scaffold level, unless the change touches `packages/create`; the retrospective block of the body, as a warning (not on a bot's pull request, `delivery.automated`) |
 | The candidate's pull request into `main`, ready; a hotfix | the full CI: the minimal CI plus the scaffold level (`packages/create`) and its smoke; the body's retrospective block only on a hotfix (the candidate's block is its retrospective comment, which `lntt check body --pr <n>` checks before the candidate is marked ready, [delivery](./delivery.md#the-candidate)) |
 | A push to `main` | the full CI, which gates a release, unless its tree is one a full CI has [already proved](#a-tree-already-proved) |
+| A push to `main`, beside the CI job | the `adapters` job: the adapters' tests on the [GitHub sandbox](#the-github-sandbox), one run at a time |
 | A push to `main`, beside the CI | the [candidate automation](./delivery.md#the-candidate-automation) (`candidate.yml`), not CI: one short job that brings the open candidate, when there is one, up to date with `main` |
 | A bot's pull request (`delivery.automated`) | with `runs: after-approval`, the `ci` check red in seconds until someone with write access approves its head; the approval re-runs that same check (`ci-approval.yml`) with the CI of its entry (`full`: the one its base calls for, or `minimal`), and a later push turns it red again ([automated pull requests](#automated-pull-requests)) |
 | Any pull request, drafts included, at each event that changes its base, labels or head | the [candidate guard](./delivery.md#a-pull-request-left-on-main) (`candidate-guard.yml`), not CI: one short job, green unless the pull request targets `main` and is neither the candidate, a hotfix nor Dependabot's |
 | A merge into a candidate | nothing |
 | Every day (the `schedule` of `upstream.yml`), or by hand (`workflow_dispatch`) | the [upstream check](#upstream-tools) of each new release of Orca, Herdr, claude and opencode |
 
-`ci.yml` is one job, so each run is billed once. The job is skipped on a draft, and
+`ci.yml`'s `ci` is one job, so each run is billed once; a push to `main` adds the
+`adapters` job ([the GitHub sandbox](#the-github-sandbox)). The `ci` job is skipped on a draft, and
 `ready_for_review` starts it when the draft leaves draft. The tests run on every run but
 a push whose tree is [already proved](#a-tree-already-proved): `pnpm ci:local` runs them
 on the author's machine, and a failure that shows only on the CI's Linux runner (a test
@@ -81,6 +83,32 @@ pinned actions. It does not cover what lies outside it (the runner image, the
 registry, the clock); a run on the same tree minutes later tests those again only by
 chance, and a red there is the runner's, not the change's. Jobs that exist only on a
 push (a publish, a deploy) always run.
+
+## The GitHub sandbox
+
+The adapters' tests (`packages/lntt/src/**/*.test.ts`,
+[the `adapters` level](../adr/lntt-architecture.md#tests)) write to GitHub, so they run on
+a sandbox: the organization `lunette-sandbox`, its Project `lunette-sandbox/1` and its
+repository `lunette-sandbox/board-sandbox`. The `adapters` job of `ci.yml` names it on
+every push to `main`, with the token `LNTT_SANDBOX_TOKEN`, a fine-grained token of
+`lunette-sandbox` alone, kept as a secret of the GitHub environment `lntt-sandbox`.
+
+- **Never on a pull request.** The environment lets only `main` use its secrets, so no
+  code of a pull request reads the token, a bot's or one that edits `ci.yml` included: a
+  regression of the GitHub adapter shows on the push after the merge.
+- **Every test passes, none skipped.** The job fails when a test skips (a variable lost,
+  the token without admin, no open issue at Todo on the Project): a skip there is
+  coverage lost without a red.
+- **One run at a time.** Runs share the sandbox, and each one undoes its own writes: the
+  job's `concurrency` group `lntt-sandbox` never cancels the run that is writing, and keeps
+  one waiting, the newest push's: a push that comes before the waiting one ran replaces it.
+- **Outside the proof.** The job is not part of the `Full CI` marker nor of
+  [`lntt ci proved`](#a-tree-already-proved): the sandbox is not in the tree, so a tree
+  already proved says nothing about it, and the job runs on every push to `main`.
+- **Locally**, `ci.local.cloudOnly` names it; the same tests run from a terminal with
+  `LNTT_SANDBOX_PROJECT`, `LNTT_SANDBOX_REPO`, `LNTT_SANDBOX_ADMIN` and a `gh` login on the
+  sandbox (the header of `packages/lntt/src/board/adapters/github.test.ts`). The group does
+  not reach a terminal: run them when no push to `main` is running the job.
 
 ## When to run it
 
@@ -232,7 +260,8 @@ the candidate guard lets them through, the branch check exempts their branches.
   the scaffold smoke) on the repository's runner, in a re-run of the bot's own run,
   which keeps that run's privileges: for Dependabot, a read-only `GITHUB_TOKEN` and no
   secrets (GitHub's documentation of Dependabot on Actions). `ci.yml` reads no secret
-  and asks only to read (the contents, the pull requests and reviews, and the runs
+  on a pull request (the sandbox's token only on a push to `main`, [the GitHub sandbox](#the-github-sandbox))
+  and its `GITHUB_TOKEN` asks only to read (the contents, the pull requests and reviews, and the runs
   `lntt ci proved` reads on a push). `ci-approval.yml` is the reviewer's run, with
   `actions: write` to start the re-run, and runs nothing of the pull request.
   Approving is the review of the bump.
@@ -387,7 +416,7 @@ its red runs are the signal.
   command stays available for the one that belongs in a batch.
 - **A merge queue (`merge_group`).** It runs the CI on what would be merged, but it
   puts every pull request through the queue, not only the bots'.
-- **A concurrency group on `ci.yml`.** A group per pull request would cancel or queue
+- **A concurrency group on `ci.yml`'s `ci` job.** A group per pull request would cancel or queue
   a run behind the re-run of the one before; the unapproved run of a bot's pull request
   ends in seconds anyway.
 - **Bot names in the workflows.** A second bot would mean editing every condition that

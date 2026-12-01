@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 // A fake gh for `gh api graphql --input -`: the Project and the organization's issue
 // types live in the JSON file $GH_STATE, the read query answers from it, and the four
@@ -160,7 +160,8 @@ const live = () => JSON.parse(readFileSync(gh.state, 'utf8')) as typeof LIVE
 const io = () => calls().filter((c) => c !== 'items' && c !== 'search')
 
 // The main paths of lntt board sync, through the CLI as a process with a gh on PATH; the rest of
-// its behaviour is in src/board/command.spec.ts, on an in-memory GitHub.
+// its behaviour is in src/board/app/sync.spec.ts, on a board in memory, and GitHub's in
+// src/board/adapters/github.spec.ts.
 describe('lntt board sync', () => {
   test('a dry run by default: prints the plan, writes nothing, and says how to apply it', () => {
     const r = lntt(['sync'])
@@ -221,9 +222,31 @@ describe('lntt board sync', () => {
     assert.deepEqual(io(), ['read'])
   })
 
-  test('usage: an unknown subcommand or option is exit 2', () => {
-    assert.equal(lntt(['pull']).status, 2)
-    assert.equal(lntt(['sync', '--force']).status, 2)
-    assert.equal(lntt(['sync', '--check', '--apply']).status, 2)
+  test('lntt board alone is a usage error, its help on stderr; --help and --version print on stdout', () => {
+    const alone = lntt([])
+    assert.equal(alone.status, 2)
+    assert.equal(alone.stdout, '')
+    assert.match(alone.stderr, /SUBCOMMANDS\n {2}sync/)
+    const help = lntt(['--help'])
+    assert.equal(help.status, 0, help.stderr)
+    assert.match(help.stdout, /^USAGE\n {2}lntt board <subcommand>/m)
+    assert.equal(help.stderr, '')
+    const version = lntt(['--version'])
+    assert.equal(version.status, 0, version.stderr)
+    assert.match(version.stdout, /^lntt v\d+\.\d+\.\d+/)
+  })
+
+  test('usage: an unknown subcommand or option is exit 2, the help and the error on stderr only', () => {
+    for (const [args, error] of [
+      [['pull'], /Unknown subcommand "pull" for "lntt board"/],
+      [['sync', '--force'], /Unrecognized flag: --force in command lntt board sync/],
+      [['sync', '--check', '--apply'], /--apply and --check do not go together/],
+    ] as const) {
+      const r = lntt([...args])
+      assert.equal(r.status, 2, args.join(' '))
+      assert.equal(r.stdout, '', args.join(' '))
+      assert.match(r.stderr, error)
+      assert.match(r.stderr, /USAGE/)
+    }
   })
 })

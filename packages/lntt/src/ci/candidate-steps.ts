@@ -11,17 +11,18 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { openCandidateOf } from '../base/names.ts'
-import { same } from '../board.ts'
+// The board's GitHub reads: ci has not taken the shape of docs/adr/lntt-architecture.md yet, and
+// #368 replaces them with the board's port.
 import {
-  holdsLine,
   issueOnBoardOf,
   issueQuery,
   itemsQuery,
   MOVE_TO_READY,
-  NotOnBoard,
   waitingOf,
   waitingQuery,
-} from '../board-ready.ts'
+} from '../board/adapters/github.ts'
+import { sameName } from '../board/domain/names.ts'
+import { holdsLine, NotOnBoard } from '../board/domain/ready.ts'
 import { Gh, type GhOperations } from '../gh/gh.ts'
 import { Git, type GitResult } from '../git/git.ts'
 import { retroComment } from '../pull-request.ts'
@@ -768,9 +769,9 @@ export const readyAfterMerge = Effect.fnUntraced(function* (run: Run, pr: PullRe
           })
           if (!target) {
             log(`candidate: #${number} is not on the board, the Ready check leaves it.`)
-          } else if (same(status ?? '', rules.status.ready)) {
+          } else if (sameName(status ?? '', rules.status.ready)) {
             report.already.push({ number, evidence: why })
-          } else if (!same(status ?? '', rules.status.initial)) {
+          } else if (!sameName(status ?? '', rules.status.initial)) {
             log(`candidate: #${number} is at ${status ?? 'no status'}, the Ready check leaves it.`)
           } else if (verdict.kind === 'eligible') {
             yield* board.graphqlWrite(MOVE_TO_READY, { ...target })

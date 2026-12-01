@@ -30,14 +30,17 @@ name: CI
 #   proved tree too, which costs time, never a false green. ci:local never sets PROVED.
 #   The proof reads the merged pull request and its head's runs and jobs: the token adds
 #   pull-requests: read and actions: read below.
+# - a push to the default branch also runs the `adapters` job: the adapters' tests on the GitHub
+#   sandbox, with its token from the environment `lntt-sandbox`. Never on a pull request.
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
-# No job writes. The approval of a bot's pull request runs its code (a bump's
-# dependencies) with this token: read only, for every run. lntt ci proved reads the
+# GITHUB_TOKEN writes nothing. The approval of a bot's pull request runs its code (a bump's
+# dependencies) with it: read only, for every run. The `adapters` job writes to the sandbox
+# with the sandbox's own token, never to this repository. lntt ci proved reads the
 # merged pull request and the runs and jobs of its head; the bots' gate reads its reviews.
 permissions:
   contents: read
@@ -192,3 +195,36 @@ jobs:
           env.PROVED != 'true' && env.AUTOMATED_CI != 'minimal' && (github.event_name == 'push' ||
           github.event.pull_request.base.ref == github.event.repository.default_branch)
         run: echo "the full CI ran on tree $(git rev-parse 'HEAD^{tree}')"
+
+  # The adapters' tests against the real service (docs/adr/lntt-architecture.md#tests), GitHub's on
+  # the sandbox named below (docs/process/ci.md#the-github-sandbox). Only on a push to the default
+  # branch: its token is a secret of the environment `lntt-sandbox`, which only the default branch
+  # may use, so no pull request's code reads it, even one that edits this file. Runs share the
+  # sandbox: the group `lntt-sandbox` runs one at a time and never cancels the one writing; GitHub
+  # keeps one waiting, the newest push. Outside the `Full CI` marker and lntt ci proved: the sandbox
+  # is not in the tree, so a tree already proved proves nothing about it.
+  adapters:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: lntt-sandbox
+    concurrency:
+      group: lntt-sandbox
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # Every test passes, none skipped: a skip here (no sandbox named, no admin, no issue at Todo)
+      # is coverage lost, and a filter that matches no package writes no report. Both fail.
+      - run: |
+          pnpm --filter @lntt/lntt test:adapters --reporter=verbose --reporter=json --outputFile="$RUNNER_TEMP/adapters.json"
+          jq -e '.numTotalTests > 0 and .numPassedTests == .numTotalTests' "$RUNNER_TEMP/adapters.json"
+        env:
+          LNTT_SANDBOX_PROJECT: lunette-sandbox/1
+          LNTT_SANDBOX_REPO: lunette-sandbox/board-sandbox
+          LNTT_SANDBOX_ADMIN: '1'
+          GH_TOKEN: ${{ secrets.LNTT_SANDBOX_TOKEN }}
