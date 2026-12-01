@@ -186,14 +186,17 @@ A short name stays inside the `domain/` file that defines it.
 | Kind and level | Name and place | Runs against |
 |---|---|---|
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
-| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | a service CI starts on its own, with no secret: git, the file system and processes in a temp dir. Runs in `pnpm test`: every pull request's `ci` job, `pnpm ci:local` and `main` |
-| adapter on a sandbox, level `sandbox` | `*.sandbox.ts` beside the adapter in `packages/lntt/src` | an external service, on a sandbox account reached with a token (GitHub's `lunette-sandbox`, `LNTT_SANDBOX_*`). Runs in the `sandbox-tests` job on pushes to `main` alone, where the token is a secret of the environment `lntt-sandbox` ([ci](../process/ci.md#the-github-sandbox)); with no sandbox named a test skips, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.sandbox.ts`) |
+| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | a service CI starts on its own, with no secret: git, the file system and processes in a temp dir |
+| adapter on a sandbox, level `sandbox` | `*.sandbox.ts` beside the adapter in `packages/lntt/src` | an external service, on a sandbox account reached with a token (GitHub's `lunette-sandbox`, `LNTT_SANDBOX_*`); with no sandbox named a test skips, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.sandbox.ts`) |
 | end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
 
 A file's suffix says what its adapter needs: an adapter whose service CI starts takes `*.test.ts`;
 one that reaches an external service with a token takes `*.sandbox.ts`. `adapters` and `sandbox` are
 levels of `tests.levels` beside `unit` and `cli`, each with the files of its own glob, so
-`lntt check tests` finds each test at exactly one level ([test-checks](./test-checks.md)).
+`lntt check tests` finds each test at exactly one level ([test-checks](./test-checks.md)). Where
+each level runs is in [ci](../process/ci.md#the-github-sandbox). The folder rules of Biome apply to
+an adapter's code, not to its tests: `*.spec.ts`, `*.test.ts` and `*.sandbox.ts` import what they
+test and their harness.
 
 ## Consequences
 

@@ -47,7 +47,7 @@
       },
       {
         // An adapter against a service CI starts on its own, beside it in src/, with no secret:
-        // runs in every pull request's ci job and in pnpm ci:local. The naming rule is in
+        // runs wherever pnpm test does (the ci job, pnpm ci:local). The naming rule is in
         // docs/adr/lntt-architecture.md#tests.
         "name": "adapters",
         "files": ["packages/lntt/src/**/*.test.ts"],

@@ -88,7 +88,7 @@ push (a publish, a deploy) always run.
 
 A test is named by what it needs ([the tests table](../adr/lntt-architecture.md#tests)). The
 adapters' `*.test.ts` run against services CI starts on its own (a temp dir, processes, git),
-read no secret, and run in the `ci` job of every pull request, in `pnpm ci:local` and on `main`.
+read no secret, and run wherever `pnpm test` does: the `ci` job of a ready pull request and of a push to `main` (unless its tree is already proved), and `pnpm ci:local`.
 The `*.sandbox.ts` of [the `sandbox` level](../adr/lntt-architecture.md#tests)
 (`packages/lntt/src/**/*.sandbox.ts`) write to GitHub, so they run on
 a sandbox: the organization `lunette-sandbox`, its Project `lunette-sandbox/1` and its
@@ -430,3 +430,6 @@ its red runs are the signal.
 - **An approval run of its own** (`pull_request_review` in `ci.yml`). The approval's
   green `ci` stands beside the red one of the push, and a required `ci` stays blocked
   by the red one (#233).
+- **The sandbox tests on a pull request.** They would need the token in a pull request's
+  run: any code of the pull request, a bot's or one that edits `ci.yml`, would read it. They
+  run on `main` alone, and a regression shows on the push after the merge.
