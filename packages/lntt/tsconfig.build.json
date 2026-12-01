@@ -13,7 +13,7 @@
     "outDir": "dist"
   },
   "include": ["src/**/*.ts", "bin/**/*.ts"],
-  // The unit and adapter tests sit beside their modules and, with the in-memory services they
+  // The unit, adapter and sandbox tests sit beside their modules and, with the in-memory services they
   // share (src/testing/), stay out of the published package.
-  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts", "src/testing/**"]
+  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts", "src/**/*.sandbox.ts", "src/testing/**"]
 }
