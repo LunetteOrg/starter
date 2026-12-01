@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ConfigInvalid, ProjectConfig } from '../../config/load.ts'
+import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
 import { type BoardMemoryStart, BoardStoreMemory } from '../adapters/memory.ts'
 import { type BoardState, removalKey } from '../domain/plan.ts'
 import { syncBoard } from './sync.ts'
@@ -72,15 +72,14 @@ const HOLDERS = new Map([
 function project(start: Partial<BoardMemoryStart> = {}) {
   const config = { data: CONFIG() as Json, refused: null as string | null }
   const { board, layer } = BoardStoreMemory({ state: STATE(), holders: HOLDERS, ...start })
-  const configLayer = Layer.succeed(ProjectConfig)(
-    ProjectConfig.of({
-      data: Effect.suspend(() =>
-        config.refused === null
-          ? Effect.succeed(config.data)
-          : Effect.fail(new ConfigInvalid({ message: config.refused })),
-      ),
-    }),
-  )
+  const configLayer = ProjectConfigMemory({
+    get data() {
+      return config.data
+    },
+    get invalid() {
+      return config.refused
+    },
+  }).layer
   // One run: the failure it ends with (null on success), stdout and stderr.
   const sync = (mode: 'dry run' | 'apply' | 'check' = 'dry run') =>
     Effect.gen(function* () {

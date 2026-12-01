@@ -9,12 +9,12 @@
 //      main checkout has none (a fresh clone, a cloud session)
 //
 // A project profile wins over the global one key by key. With no profile at all the speaker is
-// treated as a developer. No file system and no git here: src/config/load.ts finds and reads the
-// files on Effect.
+// treated as a developer. No file system and no git here: the adapter of the OperatorProfile port
+// (src/config/adapters/operator-files.ts) finds and reads the files on Effect.
 
 import { Ajv } from 'ajv'
-import schema from '../../schema/operator.schema.json' with { type: 'json' }
-import { check, type Located, parse } from '../files.ts'
+import schema from '../../../schema/operator.schema.json' with { type: 'json' }
+import { check, type Located, parse } from './files.ts'
 
 export type Operator = Record<string, unknown>
 

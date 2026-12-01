@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { candidateConfigOf } from '../src/ci/config.ts'
-import { validation } from '../src/config/validate.ts'
+import { validation } from '../src/config/app/validate.ts'
 import { getValue } from '../src/index.ts'
 import { findConfig, loadConfig, setValue } from './config-files.ts'
 
@@ -48,8 +48,8 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-// The file found on a real file system (test/config-files.ts); lntt's own loader is specified in
-// src/config/load.spec.ts.
+// The file found on a real file system (test/config-files.ts); lntt's own adapter is specified in
+// src/config/adapters/files.spec.ts.
 describe('finding the file', () => {
   test('walks up from a subdirectory to .agents/config.jsonc', () => {
     const path = write('.agents/config.jsonc', JSONC)
@@ -204,8 +204,8 @@ function assertRejected(config: unknown, names: RegExp): void {
 }
 
 // What `lntt validate` says of `config`, which the schema accepts: its exit status and stderr. The
-// references between lists are checked there, not on load, by src/config/validate.ts, which the
-// command runs (src/config/command.spec.ts); here it runs in process.
+// references between lists are checked there, not on load, by src/config/app/validate.ts, which the
+// command runs (src/config/cli/config.spec.ts); here it runs in process.
 function validateCli(config: unknown): { status: number | null; stderr: string } {
   write('.agents/config.jsonc', JSON.stringify(config))
   return validateAt(root)

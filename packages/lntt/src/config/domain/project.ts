@@ -2,14 +2,14 @@
 // `.agents/config.yml`, read from its text, validated against the schema, and edited keeping
 // its comments (jsonc-parser `modify`, the `yaml` Document API). Both formats carry comments,
 // which is why scripts read the file through lntt instead of `jq` or `JSON.parse`. No file
-// system here: src/config/load.ts reads and writes the file on Effect.
+// system here: the adapter of the ProjectConfig port (src/config/adapters/files.ts) reads and
+// writes the file on Effect.
 
 import { Ajv } from 'ajv'
 import jsonc from 'jsonc-parser'
 import { isMap, parseDocument } from 'yaml'
-import schema from '../../schema/config.schema.json' with { type: 'json' }
-import { ConfigError, check, type Located, NoConfigError, parse } from '../files.ts'
-import type { Phase } from '../review.ts'
+import schema from '../../../schema/config.schema.json' with { type: 'json' }
+import { ConfigError, check, type Located, NoConfigError, parse } from './files.ts'
 
 export interface Loaded extends Located {
   data: Record<string, unknown>
@@ -63,6 +63,9 @@ export function getValue(data: unknown, key: string): unknown {
   }
   return value
 }
+
+// Where the project stands (project.phase): a development project keeps fewer checks.
+export type Phase = 'development' | 'production'
 
 // Where the project stands. A missing key is the schema's default, production: a project
 // keeps every check until its team says otherwise. The only key lntt get reads a default

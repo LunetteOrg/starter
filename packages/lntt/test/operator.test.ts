@@ -40,7 +40,7 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
-// The lookup of the profile is specified in src/config/load.spec.ts; here, the command line on a
+// The lookup of the profile is specified in src/config/adapters/files.spec.ts; here, the command line on a
 // real git clone.
 describe('the command line', () => {
   test('operator prints the merged profile, operator get one key', () => {

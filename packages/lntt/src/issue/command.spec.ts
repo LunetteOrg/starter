@@ -3,7 +3,7 @@ import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import type { Dump } from '../dump.ts'
 import { Gh, type IssueHit } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
@@ -72,15 +72,15 @@ function world() {
     fs.layer,
     NodePath.layer,
     // The project's configuration, read from the state when the command asks for it.
-    Layer.succeed(ProjectConfig)(
-      ProjectConfig.of({
-        data: Effect.suspend(() =>
-          state.refused === null
-            ? Effect.succeed(state.config)
-            : Effect.fail(new ConfigInvalid({ message: state.refused })),
-        ),
-      }),
-    ),
+    ProjectConfigMemory({
+      get data() {
+        return state.config
+      },
+      get invalid() {
+        return state.refused
+      },
+      path: `${ROOT}/.agents/config.jsonc`,
+    }).layer,
     // The origin, from the in-memory git, in the WorkingDir it is asked in.
     Git.memory({
       originUrl: Effect.flatMap(WorkingDir, (dir) =>

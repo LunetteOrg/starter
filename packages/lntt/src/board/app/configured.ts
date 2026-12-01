@@ -4,7 +4,7 @@
 // board/app/ names that exception.
 
 import * as Effect from 'effect/Effect'
-import { ProjectConfig } from '../../config/load.ts'
+import { ProjectConfig } from '../../config/ports/project-config.ts'
 import { BoardFailed } from '../ports/board-store.ts'
 
 // What `pick` reads of the project's configuration (the defaults with no file); one that does not

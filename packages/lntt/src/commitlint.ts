@@ -2,9 +2,9 @@
 // `.agents/config.*` so the tool and the `commit-message` skill read one list. Every
 // rule that rejects a message says what to write instead and names the skill.
 //
-// The rules are plain (commitlintRules); commitlintConfig reads `delivery.commits` with the
-// configuration's Effect form (src/config/load.ts), loaded when it is called, and returns a
-// Promise: a commitlint configuration awaits it (`export default await commitlintConfig()`).
+// The rules are plain (commitlintRules); commitlintConfig reads `delivery.commits` through the
+// ProjectConfig port and its live layer (src/config/live.ts), loaded when it is called, and
+// returns a Promise: a commitlint configuration awaits it (`export default await commitlintConfig()`).
 
 export interface Commits {
   maxLineLength?: number
@@ -36,18 +36,17 @@ const IDENTIFIER = [
 // `delivery.commits` of the configuration found from `cwd`; no configuration file is the defaults,
 // and a file that does not validate rejects with its error.
 async function commits(cwd: string): Promise<Commits> {
-  const [Effect, Layer, NodeFileSystem, NodePath, { loadConfig }] = await Promise.all([
+  const [Effect, { ProjectConfig }, { ProjectConfigLive }, { WorkingDir }] = await Promise.all([
     import('effect/Effect'),
-    import('effect/Layer'),
-    import('@effect/platform-node-shared/NodeFileSystem'),
-    import('@effect/platform-node-shared/NodePath'),
-    import('./config/load.ts'),
+    import('./config/ports/project-config.ts'),
+    import('./config/live.ts'),
+    import('./ports/working-dir.ts'),
   ])
-  const read = loadConfig(cwd).pipe(
-    Effect.map((loaded) => (loaded.data.delivery as { commits?: Commits } | undefined)?.commits ?? {}),
-    Effect.catchTag('NoConfig', () => Effect.succeed({} as Commits)),
+  const read = Effect.flatMap(ProjectConfig, (config) => config.data).pipe(
+    Effect.map((data) => (data.delivery as { commits?: Commits } | undefined)?.commits ?? {}),
     Effect.mapError((error) => new Error(error.message)),
-    Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
+    Effect.provide(ProjectConfigLive),
+    Effect.provideService(WorkingDir, cwd),
   )
   return Effect.runPromise(read)
 }

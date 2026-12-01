@@ -46,11 +46,12 @@
     },
     // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
     // shared src/ports/: no import cycle, and each folder imports only what the record's table
-    // allows. A spec imports what it tests and
-    // its harness, so the folder rules leave the specs out.
+    // allows. Between areas, a file imports another area's domain/, ports/ and app/. A spec
+    // imports what it tests and its harness, so the folder rules leave the specs out.
     {
       "includes": [
         "packages/lntt/src/board/**",
+        "packages/lntt/src/config/**",
         "packages/lntt/src/platform/**",
         "packages/lntt/src/ports/**",
         "packages/lntt/src/main.ts"
@@ -58,8 +59,10 @@
       "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } }
     },
     {
-      // domain/: plain types and functions, other domain/ files only.
-      "includes": ["packages/lntt/src/board/domain/**", "!**/*.spec.ts"],
+      // domain/: plain types and functions, domain/ files only. The schemas are data the
+      // configuration's rules read. ci/config.ts gives the candidate's statuses to config's
+      // references until ci takes the shape (#367).
+      "includes": ["packages/lntt/src/{board,config}/domain/**", "!**/*.spec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -68,7 +71,16 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**", "node:*", "effect", "effect/**", "@effect/**"],
+                    "group": [
+                      "../**",
+                      "!../../*/domain/**",
+                      "!../../../schema/*.json",
+                      "!../../ci/config.ts",
+                      "node:*",
+                      "effect",
+                      "effect/**",
+                      "@effect/**"
+                    ],
                     "message": "domain/ imports other domain/ files only: no Effect, no node: (docs/adr/lntt-architecture.md)"
                   }
                 ]
@@ -80,7 +92,7 @@
     },
     {
       // ports/: domain/, the shared src/ports/, Effect.
-      "includes": ["packages/lntt/src/board/ports/**", "!**/*.spec.ts"],
+      "includes": ["packages/lntt/src/{board,config}/ports/**", "!**/*.spec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -89,7 +101,14 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**", "!../domain/**", "!../../ports/**", "node:*", "@effect/**"],
+                    "group": [
+                      "../**",
+                      "!../domain/**",
+                      "!../../*/domain/**",
+                      "!../../ports/**",
+                      "node:*",
+                      "@effect/**"
+                    ],
                     "message": "ports/ imports domain/, the shared src/ports/ and Effect (docs/adr/lntt-architecture.md)"
                   }
                 ]
@@ -100,9 +119,10 @@
       }
     },
     {
-      // app/: domain/, ports/, the shared src/ports/, Effect. ProjectConfig and getValue come from
-      // config/ until #364 gives that area its ports/ and domain/: removed by #364.
-      "includes": ["packages/lntt/src/board/app/**", "!**/*.spec.ts"],
+      // app/: domain/, ports/, the shared src/ports/, Effect, and another area's domain/, ports/
+      // and app/. review.ts gives config's validation the warnings of delivery.review until
+      // review takes the shape (#369).
+      "includes": ["packages/lntt/src/{board,config}/app/**", "!**/*.spec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -116,8 +136,10 @@
                       "!../domain/**",
                       "!../ports/**",
                       "!../../ports/**",
-                      "!../../config/load.ts",
-                      "!../../config/project.ts",
+                      "!../../*/domain/**",
+                      "!../../*/ports/**",
+                      "!../../*/app/**",
+                      "!../../review.ts",
                       "node:*",
                       "@effect/**"
                     ],
@@ -132,7 +154,7 @@
     },
     {
       // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect.
-      "includes": ["packages/lntt/src/board/adapters/**", "!**/*.spec.ts", "!**/*.test.ts"],
+      "includes": ["packages/lntt/src/{board,config}/adapters/**", "!**/*.spec.ts", "!**/*.test.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -146,6 +168,8 @@
                       "!../domain/**",
                       "!../ports/**",
                       "!../../ports/**",
+                      "!../../*/domain/**",
+                      "!../../*/ports/**",
                       "!../../platform/**",
                       "node:*"
                     ],
@@ -160,8 +184,8 @@
     },
     {
       // cli/: domain/, ports/, Effect's CLI; app/ and live.ts only with import(), when a command
-      // runs. ProjectConfig's type comes from config/ until #364: removed by #364.
-      "includes": ["packages/lntt/src/board/cli/**", "!**/*.spec.ts"],
+      // runs.
+      "includes": ["packages/lntt/src/{board,config}/cli/**", "!**/*.spec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -175,7 +199,8 @@
                       "!../domain/**",
                       "!../ports/**",
                       "!../../ports/**",
-                      "!../../config/load.ts",
+                      "!../../*/domain/**",
+                      "!../../*/ports/**",
                       "node:*",
                       "@effect/**"
                     ],

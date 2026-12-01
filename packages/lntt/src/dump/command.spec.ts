@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
 import { PackageDir } from '../sync/project.ts'
 import { filesAt } from '../testing/fixtures.ts'
 import { memorySpawner } from '../testing/spawner.ts'
@@ -29,7 +30,15 @@ const lntt = (
     const err = (yield* TestConsole.errorLines).join('\n')
     return { ...ended, out, err }
   }).pipe(
-    Effect.provide(Layer.mergeAll(fs.layer, Path.layer, spawner.layer, Layer.fresh(TestConsole.layer))),
+    Effect.provide(
+      Layer.mergeAll(
+        fs.layer,
+        Path.layer,
+        spawner.layer,
+        ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer))),
+        Layer.fresh(TestConsole.layer),
+      ),
+    ),
     Effect.provideService(PackageDir, '/lntt/dist'),
   )
 }

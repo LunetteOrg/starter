@@ -6,10 +6,13 @@
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { loadConfig } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
 import { guide, sharedSkills, syncProject } from './project.ts'
 
@@ -37,7 +40,7 @@ const guideCommand = Effect.fnUntraced(function* (name: string | undefined) {
 // The project of `cwd` brought to what lntt writes: its root is where its configuration is.
 const sync = Effect.fnUntraced(function* (cwd: string) {
   const path = yield* Path.Path
-  const loaded = yield* loadConfig(cwd)
+  const loaded = yield* (yield* ProjectConfig).file.pipe(Effect.provideService(WorkingDir, cwd))
   yield* syncProject(path.dirname(path.dirname(loaded.path)), loaded.data)
   return 0
 })
@@ -53,7 +56,7 @@ export const command = (parsed: SyncCommand) =>
     }),
   )
 
-const Live = FsLive
+const Live = Layer.mergeAll(FsLive, ProjectConfigLive)
 
 // Runs a command as the process's main program (src/run-command.ts).
 export function runSync(parsed: SyncCommand): Promise<never> {

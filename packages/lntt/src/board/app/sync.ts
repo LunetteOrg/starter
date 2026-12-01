@@ -6,7 +6,7 @@
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import { getValue } from '../../config/project.ts'
+import { getValue } from '../../config/domain/project.ts'
 import {
   type BoardConfig,
   type BoardRef,

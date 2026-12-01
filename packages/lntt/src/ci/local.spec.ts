@@ -10,7 +10,7 @@ import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Gh, GhError, type GhOperations } from '../platform/gh.ts'
 import { Git, GitError, type GitOperations } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
@@ -156,7 +156,7 @@ function world(
     files,
     clone(options.git),
     Gh.memory({ repository: Effect.succeed('o/r'), openPullRequests: () => Effect.succeed([]), ...options.gh }),
-    ProjectConfig.memory(options.config ?? {}),
+    ProjectConfigMemory({ data: options.config ?? {} }).layer,
     Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(spawn)),
     Machine.memory([1, 1, 1], 4),
     CiProcesses.memory({ self: 1000, running: new Set() }),

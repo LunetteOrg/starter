@@ -1,11 +1,12 @@
 // The project's configuration read from a real directory, for the end-to-end tests of the schema
-// and of the released configurations: the plain logic of src/config/project.ts and src/files.ts
-// over node:fs. lntt itself reads it on Effect (src/config/load.ts).
+// and of the released configurations: the plain logic of src/config/domain/project.ts and
+// src/config/domain/files.ts over node:fs. lntt itself reads it on Effect, through the ProjectConfig
+// port (src/config/adapters/files.ts).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CONFIG_DIR, CONFIG_NAME, editConfig, type Loaded, noConfig, readConfig } from '../src/config/project.ts'
-import { ancestors, candidates, type Located, pick } from '../src/files.ts'
+import { ancestors, candidates, type Located, pick } from '../src/config/domain/files.ts'
+import { CONFIG_DIR, CONFIG_NAME, editConfig, type Loaded, noConfig, readConfig } from '../src/config/domain/project.ts'
 
 // Walks up from `cwd` to the nearest directory holding `.agents/config.*`.
 export function findConfig(cwd: string): Located {

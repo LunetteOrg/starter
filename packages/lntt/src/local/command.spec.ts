@@ -3,7 +3,10 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
+import { OperatorProfileFiles } from '../config/adapters/operator-files.ts'
 import { Git } from '../platform/git.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { memorySpawner, pathAsk, type Said } from '../testing/spawner.ts'
 import { command, type LocalCommand, queryOf } from './command.ts'
@@ -42,19 +45,18 @@ function world(
     Effect.gen(function* () {
       yield* fs.put(`${at}/.agents/config.jsonc`, JSON.stringify({ local: { apps: options.apps ?? { web: WEB } } }))
       for (const [path, text] of Object.entries(options.files ?? {})) yield* fs.put(path, text)
-      const ended = yield* command({
-        cwd: at,
-        home: HOME,
-        env: {},
-        platform: 'darwin',
-        json: false,
-        tmp: '/tmp',
-        ...parsed,
-      } as LocalCommand)
+      const given = { cwd: at, home: HOME, env: {}, platform: 'darwin', json: false, tmp: '/tmp', ...parsed }
+      const ended = yield* command(given as LocalCommand).pipe(Effect.provideService(WorkingDir, given.cwd as string))
       const out = (yield* TestConsole.logLines).join('\n')
       const err = (yield* TestConsole.errorLines).join('\n')
       return { ...ended, out, err }
-    }).pipe(Effect.provide(Layer.mergeAll(fs.layer, Path.layer, git, spawner.layer, Layer.fresh(TestConsole.layer))))
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(ProjectConfigFiles, OperatorProfileFiles(HOME)).pipe(
+          Layer.provideMerge(Layer.mergeAll(fs.layer, Path.layer, git, spawner.layer, Layer.fresh(TestConsole.layer))),
+        ),
+      ),
+    )
   // The commands run, but the PATH lookups.
   const ran = () => spawner.asked.filter((a) => a.command !== 'sh')
   return { fs, lntt, ran }

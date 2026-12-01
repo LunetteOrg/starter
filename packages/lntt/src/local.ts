@@ -5,7 +5,7 @@
 //
 // Plain logic: src/local/machine.ts reads git and the slots' file and writes the file back.
 
-import { ConfigError } from './files.ts'
+import { ConfigError } from './config/domain/files.ts'
 
 interface Command {
   run: string

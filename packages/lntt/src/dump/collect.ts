@@ -9,7 +9,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import * as Stream from 'effect/Stream'
-import { loadConfig } from '../config/load.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import {
   type DumpFacts,
   dumpOf,
@@ -27,6 +27,7 @@ import {
   versionIn,
 } from '../dump.ts'
 import { run, start } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { PackageDir } from '../sync/project.ts'
 
 type Env = Record<string, string | undefined>
@@ -122,12 +123,12 @@ const projectFacts = Effect.fnUntraced(function* (root: string) {
     const version = (yield* jsonOf(path.join(root, 'node_modules', name, 'package.json')))?.version
     installed[name] = typeof version === 'string' ? version : null
   }
-  const config = yield* loadConfig(root).pipe(
+  const config = yield* (yield* ProjectConfig).file.pipe(
+    Effect.provideService(WorkingDir, root),
     Effect.map((loaded): ProjectFacts['config'] => ({ path: loaded.path, data: loaded.data })),
     Effect.catchTags({
       NoConfig: (error) => Effect.succeed({ none: error.message }),
       ConfigInvalid: (error) => Effect.succeed({ invalid: error.message }),
-      PlatformError: (error) => Effect.succeed({ invalid: error.message }),
     }),
   )
   return {

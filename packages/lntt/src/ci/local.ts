@@ -13,7 +13,8 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { defaultBranch, projectBase, remoteRef } from '../base/base.ts'
 import { CANDIDATE_PREFIX } from '../branch.ts'
-import { ProjectConfig, projectConfigIn } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
 import { GhLive } from '../platform/gh.ts'
@@ -154,7 +155,7 @@ export const local = (input: LocalInput) =>
   reported(
     Effect.gen(function* () {
       const root = yield* Effect.flatMap(Git, (git) => git.root)
-      const atRoot = Layer.mergeAll(GhLive, projectConfigIn(root))
+      const atRoot = Layer.mergeAll(GhLive, ProjectConfigLive)
       return yield* command(input, root).pipe(Effect.provide(atRoot), Effect.provideService(WorkingDir, root))
     }),
   )
