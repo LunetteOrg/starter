@@ -79,7 +79,7 @@
                       "effect/**",
                       "@effect/**"
                     ],
-                    "message": "domain/ imports other domain/ files only: no Effect, no node: (docs/adr/lntt-architecture.md)"
+                    "message": "domain/ imports other domain/ files, the package's JSON schemas and plain libraries: no Effect, no node: (docs/adr/lntt-architecture.md)"
                   }
                 ]
               }

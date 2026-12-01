@@ -106,9 +106,9 @@ record, so a static one still fails.
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (`review.ts`,
-`ci/config.ts`) is imported from where it is, as a named exception to the table in `biome.jsonc`
-with the issue that moves it.
+the code it fixes. A piece shared across areas that has not moved yet (`review.ts`) is
+imported from where it is, as a named exception to the table in `biome.jsonc` with the issue
+that moves it.
 
 ### Ports in the domain's terms
 

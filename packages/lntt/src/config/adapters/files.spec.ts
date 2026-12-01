@@ -124,6 +124,28 @@ describe('the WorkingDir', () => {
   })
 })
 
+describe("the operator's WorkingDir", () => {
+  it.effect("the project's profile is the one of the repository each call is in", () => {
+    const fs = memoryFileSystem({ dirs: ['/a/.agents/local', '/b/.agents/local', HOME] })
+    // git answers the common directory of the WorkingDir it is asked in.
+    const git = Git.memory({
+      commonDir: Effect.gen(function* () {
+        return `${yield* WorkingDir}/.git`
+      }),
+      originUrl: Effect.succeed(''),
+    })
+    const layer = OperatorProfileFiles(HOME).pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git)))
+    return Effect.gen(function* () {
+      yield* fs.put('/a/.agents/local/operator.yml', 'handle: a\n')
+      yield* fs.put('/b/.agents/local/operator.yml', 'handle: b\n')
+      const operator = yield* OperatorProfile
+      assert.strictEqual((yield* operator.read).profile.handle, 'a', 'the WorkingDir around the call')
+      const elsewhere = yield* operator.read.pipe(Effect.provideService(WorkingDir, '/b'))
+      assert.strictEqual(elsewhere.profile.handle, 'b', 'another WorkingDir for one call')
+    }).pipe(Effect.provide(layer), Effect.provideService(WorkingDir, '/a'))
+  })
+})
+
 describe('a directory that cannot be searched', () => {
   it.effect('holds no file: the walk goes on up', () => {
     const fs = memoryFileSystem({ dirs: [ROOT], unreadable: [`${ROOT}/locked`] })
