@@ -1,6 +1,7 @@
 // BoardStoreGitHub against GitHub itself, on a sandbox: a Project v2 of an organization and a
 // repository whose issues are on it (docs/adr/lntt-architecture.md#tests, the level `adapters`).
-// It runs where the sandbox is configured (no CI configures one yet) and skips saying so elsewhere:
+// It runs where the sandbox is configured (no CI configures one yet), skips saying so where it is
+// not, and fails the file where it is configured in part:
 //
 //   LNTT_SANDBOX_PROJECT   <organization>/<number> of the Project, with a single select Status
 //                          whose options include Todo and Ready
