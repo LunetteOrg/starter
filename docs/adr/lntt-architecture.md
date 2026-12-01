@@ -186,7 +186,7 @@ A short name stays inside the `domain/` file that defines it.
 | Kind and level | Name and place | Runs against |
 |---|---|---|
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
-| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on a sandbox Project and repository where the environment names one (`LNTT_SANDBOX_*`): with no such variable set they skip, saying so; otherwise they run against the sandbox named (details in the header of `board/adapters/github.test.ts`) |
+| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on the sandbox the environment names (`LNTT_SANDBOX_*`), as the `adapters` job of `ci.yml` does on every push to the default branch: with no such variable set they skip, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.test.ts`) |
 | end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
 
 `adapters` is a level of `tests.levels` beside the existing `unit` and `cli`, with the files of
@@ -211,8 +211,9 @@ its own glob, so `lntt check tests` finds each test at exactly one level
 - More, smaller files and services; a port per need instead of one `Gh`.
 - The help's format and some option syntax change with `effect/cli`; end-to-end tests that read
   usage messages change with them.
-- No CI names a GitHub sandbox: a change to the GitHub adapter is checked against GitHub only
-  where someone runs its integration tests with one.
+- A pull request's CI never holds the sandbox's token: a change to the GitHub adapter is checked
+  against GitHub on the push after its merge ([ci](../process/ci.md#the-github-sandbox)), and
+  before it only where its author runs the tests with a sandbox.
 
 ### When to deviate (revisit triggers)
 

@@ -1,7 +1,8 @@
 // BoardStoreGitHub against GitHub itself, on a sandbox: a Project v2 of an organization and a
 // repository whose issues are on it (docs/adr/lntt-architecture.md#tests, the level `adapters`).
-// It runs where the sandbox is configured (no CI configures one yet), skips saying so where it is
-// not, and fails the file where it is configured in part:
+// It runs on the sandbox the environment names, as the `adapters` job of ci.yml does on every push
+// to the default branch (docs/process/ci.md#the-github-sandbox): with no such variable set every
+// test skips, saying so, and a sandbox named in part fails the file:
 //
 //   LNTT_SANDBOX_PROJECT   <organization>/<number> of the Project, with a single select Status
 //                          whose options include Todo and Ready
@@ -16,8 +17,8 @@
 // issue type named "lntt sandbox" are created on the first run, if missing, and kept for the next.
 //
 // On a sandbox, a test fails when gh does (no token it can use, a Project it cannot read); two skip,
-// saying so: the issue types' without LNTT_SANDBOX_ADMIN, and the move to Ready when no issue of
-// LNTT_SANDBOX_REPO is at Todo on the Project.
+// saying so: the issue types' without LNTT_SANDBOX_ADMIN, and the move to Ready when no open,
+// unarchived issue of LNTT_SANDBOX_REPO is at Todo on the Project.
 
 import { env } from 'node:process'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'

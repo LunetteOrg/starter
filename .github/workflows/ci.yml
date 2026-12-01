@@ -30,14 +30,17 @@ name: CI
 #   proved tree too, which costs time, never a false green. ci:local never sets PROVED.
 #   The proof reads the merged pull request and its head's runs and jobs: the token adds
 #   pull-requests: read and actions: read below.
+# - a push to the default branch also runs the `adapters` job: the adapters' tests on the GitHub
+#   sandbox, with its token, the one secret this workflow reads. Never on a pull request.
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
-# No job writes. The approval of a bot's pull request runs its code (a bump's
-# dependencies) with this token: read only, for every run. lntt ci proved reads the
+# GITHUB_TOKEN writes nothing. The approval of a bot's pull request runs its code (a bump's
+# dependencies) with it: read only, for every run. The `adapters` job writes to the sandbox
+# with the sandbox's own token, never to this repository. lntt ci proved reads the
 # merged pull request and the runs and jobs of its head; the bots' gate reads its reviews.
 permissions:
   contents: read
@@ -192,3 +195,29 @@ jobs:
           env.PROVED != 'true' && env.AUTOMATED_CI != 'minimal' && (github.event_name == 'push' ||
           github.event.pull_request.base.ref == github.event.repository.default_branch)
         run: echo "the full CI ran on tree $(git rev-parse 'HEAD^{tree}')"
+
+  # The adapters' tests against the real service (docs/adr/lntt-architecture.md#tests), GitHub's on
+  # the sandbox named below (docs/process/ci.md#the-github-sandbox). Only on a push to the default
+  # branch, never on a pull request: its token is the one secret ci.yml reads, and a pull request's
+  # code never runs with it. Runs share the sandbox, so they queue (`lntt-sandbox`), none cancelled.
+  # It is neither part of the `Full CI` marker nor of lntt ci proved: it runs on every push.
+  adapters:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: lntt-sandbox
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lntt/lntt test:adapters --reporter=verbose
+        env:
+          LNTT_SANDBOX_PROJECT: lunette-sandbox/1
+          LNTT_SANDBOX_REPO: lunette-sandbox/board-sandbox
+          LNTT_SANDBOX_ADMIN: '1'
+          GH_TOKEN: ${{ secrets.LNTT_SANDBOX_TOKEN }}
