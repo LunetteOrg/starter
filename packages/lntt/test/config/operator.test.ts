@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 let tmp: string
 let main: string

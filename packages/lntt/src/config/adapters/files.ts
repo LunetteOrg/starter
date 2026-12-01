@@ -33,35 +33,37 @@ export const readText = (file: string) =>
 
 export const ProjectConfigFiles = Layer.effect(ProjectConfig)(
   Effect.gen(function* () {
-    const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+    // The file system and Path alone: the WorkingDir stays the caller's, read on each call.
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path))
     // The configuration read, by the directory it was looked for from.
     const read = new Map<string, Effect.Effect<ConfigFile, NoConfig | ConfigInvalid>>()
 
     // Where the WorkingDir is, as an absolute path: the walk up needs one.
     const here = Effect.gen(function* () {
-      const path = yield* Path.Path
       return path.resolve(yield* WorkingDir)
     })
 
     const locate = Effect.gen(function* () {
-      const path = yield* Path.Path
       const cwd = yield* here
       for (const dir of ancestors(cwd, path.dirname)) {
         const found: Located | undefined = yield* locateIn(path.join(dir, CONFIG_DIR), CONFIG_NAME)
         if (found) return found
       }
       return yield* new NoConfig({ message: noConfig(cwd).message })
-    }).pipe(Effect.provideContext(services))
+    }).pipe(withFiles)
 
     const load = Effect.gen(function* () {
       const located = yield* locate
       const text = yield* readText(located.path)
       const data = yield* plain(() => readConfig(text, located))
       return { ...located, data } satisfies ConfigFile
-    }).pipe(Effect.provideContext(services))
+    }).pipe(withFiles)
 
     const file = Effect.gen(function* () {
-      const cwd = yield* here.pipe(Effect.provideContext(services))
+      const cwd = yield* here
       const cached = read.get(cwd) ?? (yield* Effect.cached(load))
       read.set(cwd, cached)
       return yield* cached
@@ -73,7 +75,6 @@ export const ProjectConfigFiles = Layer.effect(ProjectConfig)(
       data: Effect.map(file, (found) => found.data).pipe(Effect.catchTag('NoConfig', () => Effect.succeed({}))),
       set: (key, value) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem
           const located = yield* locate
           const text = yield* readText(located.path)
           const next = yield* plain(() => editConfig(text, located, key, value))
@@ -81,7 +82,7 @@ export const ProjectConfigFiles = Layer.effect(ProjectConfig)(
             .writeFileString(located.path, next)
             .pipe(Effect.mapError((error) => new ConfigInvalid({ message: error.message })))
           read.clear()
-        }).pipe(Effect.provideContext(services)),
+        }).pipe(withFiles),
     })
   }),
 )

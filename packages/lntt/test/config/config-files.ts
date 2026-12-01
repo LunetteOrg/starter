@@ -5,8 +5,15 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ancestors, candidates, type Located, pick } from '../src/config/domain/files.ts'
-import { CONFIG_DIR, CONFIG_NAME, editConfig, type Loaded, noConfig, readConfig } from '../src/config/domain/project.ts'
+import { ancestors, candidates, type Located, pick } from '../../src/config/domain/files.ts'
+import {
+  CONFIG_DIR,
+  CONFIG_NAME,
+  editConfig,
+  type Loaded,
+  noConfig,
+  readConfig,
+} from '../../src/config/domain/project.ts'
 
 // Walks up from `cwd` to the nearest directory holding `.agents/config.*`.
 export function findConfig(cwd: string): Located {

@@ -120,7 +120,7 @@ describe("the project's phase", () => {
       assert.deepStrictEqual(JSON.parse(section.out), { phase: 'development' }, 'the section reads as it is written')
       const beta = yield* get('project.phase', `{ "project": { "phase": "beta" } }`)
       assert.strictEqual(beta.code, 1)
-      assert.match(beta.err, /^lntt: [\s\S]*\/project\/phase/)
+      assert.match(beta.err, /^lntt get: [\s\S]*\/project\/phase/)
     }),
   )
 
@@ -142,7 +142,7 @@ describe("the project's phase", () => {
         assert.strictEqual(schema.properties.board.properties.provider.default, 'github')
         const run = yield* get('board.provider', `{ "board": {} }`)
         assert.strictEqual(run.code, 1)
-        assert.match(run.err, /^lntt: no board\.provider in the configuration$/)
+        assert.match(run.err, /^lntt get: no board\.provider in the configuration$/)
       }),
   )
 })
@@ -178,7 +178,10 @@ describe('lntt validate', () => {
         '{ "board": { "issueTypes": { "parents": ["Feature"], "children": ["Bug"], "standalone": ["Feature"] } } }',
       )
       assert.strictEqual(run.code, 1)
-      assert.match(run.err, /^lntt: \/project\/\.agents\/config\.jsonc: a value names no entry of its list:\n {2}\S/)
+      assert.match(
+        run.err,
+        /^lntt validate: \/project\/\.agents\/config\.jsonc: a value names no entry of its list:\n {2}\S/,
+      )
       assert.match(run.err, /board\.issueTypes\.standalone is "Feature", not one of: Bug/)
     }),
   )
@@ -196,10 +199,10 @@ describe('the other commands', () => {
       })
       const refused = yield* lntt({ kind: 'set', key: 'recording.language', value: 7 }, recording)
       assert.strictEqual(refused.code, 1)
-      assert.match(refused.err, /^lntt: .*does not match the schema/)
+      assert.match(refused.err, /^lntt set: .*does not match the schema/)
       assert.strictEqual((yield* lntt({ kind: 'operator', show: 'profile' }, '{}')).out, '{"role":"developer"}')
       const missing = yield* lntt({ kind: 'operator', show: { key: 'handle' } }, '{}')
-      assert.deepStrictEqual([missing.code, missing.err], [1, 'lntt: no handle in the configuration'])
+      assert.deepStrictEqual([missing.code, missing.err], [1, 'lntt operator get: no handle in the configuration'])
     }),
   )
 })
@@ -211,7 +214,11 @@ describe('with no configuration', () => {
         const run = yield* lntt(parsed, null)
         assert.deepStrictEqual(
           run,
-          { code: 1, out: '', err: 'lntt: no .agents/config.jsonc or .agents/config.yml in /project or above' },
+          {
+            code: 1,
+            out: '',
+            err: `lntt ${parsed.kind}: no .agents/config.jsonc or .agents/config.yml in /project or above`,
+          },
           parsed.kind,
         )
       }
@@ -245,7 +252,7 @@ describe('git that cannot start', () => {
       assert.deepStrictEqual(run, {
         code: 1,
         out: '',
-        err: 'lntt: git remote get-url origin failed: spawn git ENOENT',
+        err: 'lntt operator: git remote get-url origin failed: spawn git ENOENT',
       })
     }),
   )
@@ -263,7 +270,7 @@ describe('a delivery.review the schema accepts and lntt review refuses', () => {
 })
 
 describe('a usage error', () => {
-  it.effect('a missing key, a value that is not JSON, an unknown subcommand: exit 2, the file untouched', () =>
+  it.effect('a missing key, a value that is not JSON, an unknown subcommand: exit 2', () =>
     Effect.gen(function* () {
       const recording = '{ "recording": { "language": "en" } }'
       assert.strictEqual((yield* run(['get'], recording)).code, 2)
@@ -281,7 +288,7 @@ describe('a usage error', () => {
       assert.deepStrictEqual(quoted, { code: 0, out: '', err: '' }, quoted.err)
       const refused = yield* run(['set', 'project.phase', '7'], '{}')
       assert.strictEqual(refused.code, 1)
-      assert.match(refused.err, /^lntt: .*does not match the schema/)
+      assert.match(refused.err, /^lntt set: .*does not match the schema/)
     }),
   )
 })

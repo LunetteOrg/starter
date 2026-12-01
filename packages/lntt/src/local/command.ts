@@ -11,8 +11,7 @@ import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { browserApp, browserPlan, chooseDriver, type Driver, formatPlan } from '../browser.ts'
-import { OperatorProfileFiles } from '../config/adapters/operator-files.ts'
-import { ProjectConfigLive } from '../config/live.ts'
+import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { OperatorProfile } from '../config/ports/operator-profile.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, printed } from '../exit.ts'
@@ -133,7 +132,7 @@ export const queryOf = (parsed: Extract<LocalCommand, { kind: 'browser' }>, inpu
 
 // The services on the machine, the operator's profiles under `home`.
 const live = (home: string) =>
-  Layer.mergeAll(ProjectConfigLive, OperatorProfileFiles(home)).pipe(
+  Layer.mergeAll(ProjectConfigLive, operatorProfileLive(home)).pipe(
     Layer.provideMerge(GitLive),
     Layer.provideMerge(SpawnerLive),
     Layer.provideMerge(FsLive),

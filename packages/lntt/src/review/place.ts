@@ -17,7 +17,7 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import { mainCheckout, slugOf } from '../config/domain/operator.ts'
-import { OperatorProfileLive, ProjectConfigLive } from '../config/live.ts'
+import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { OperatorProfile } from '../config/ports/operator-profile.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { FsLive } from '../platform/fs.ts'
@@ -174,10 +174,11 @@ export const placeOf = Effect.fnUntraced(function* (home: string) {
   return placed
 })
 
-// What placeOf needs, on the machine.
-export const PlaceLive = Layer.mergeAll(
-  ProjectConfigLive,
-  OperatorProfileLive,
-  GitLive.pipe(Layer.provide(SpawnerLive)),
-  Digest.layerWebCrypto,
-).pipe(Layer.provideMerge(FsLive))
+// What placeOf needs, on the machine, the operator's profiles under `home`.
+export const placeLive = (home: string) =>
+  Layer.mergeAll(
+    ProjectConfigLive,
+    operatorProfileLive(home),
+    GitLive.pipe(Layer.provide(SpawnerLive)),
+    Digest.layerWebCrypto,
+  ).pipe(Layer.provideMerge(FsLive))

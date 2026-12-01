@@ -21,7 +21,19 @@ export interface ConfigWorld {
 
 const DEFAULT_PATH = '/project/.agents/config.jsonc'
 
-// The configuration of `world`, read on each call; `set` records each key and value it is given.
+// `data` with the value at `keys` set, the objects on the way copied.
+const setIn = (data: Record<string, unknown>, [key, ...rest]: string[], value: unknown): Record<string, unknown> => {
+  if (key === undefined) return data
+  const inner = data[key]
+  const next =
+    rest.length === 0
+      ? value
+      : setIn(inner !== null && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}, rest, value)
+  return { ...data, [key]: next }
+}
+
+// The configuration of `world`, read on each call; `set` records each key and value it is given
+// and sets the key in `world.data`, so a read after it sees the new value.
 export function ProjectConfigMemory(world: ConfigWorld) {
   const sets: { key: string; value: unknown }[] = []
   const located = Effect.suspend(() => {
@@ -40,7 +52,15 @@ export function ProjectConfigMemory(world: ConfigWorld) {
       file,
       locate: located,
       data: Effect.map(file, (found) => found.data).pipe(Effect.catchTag('NoConfig', () => Effect.succeed({}))),
-      set: (key, value) => Effect.asVoid(Effect.tap(located, () => Effect.sync(() => sets.push({ key, value })))),
+      set: (key, value) =>
+        Effect.asVoid(
+          Effect.tap(located, () =>
+            Effect.sync(() => {
+              sets.push({ key, value })
+              world.data = setIn(world.data ?? {}, key.split('.'), value)
+            }),
+          ),
+        ),
     }),
   )
   return { layer, sets }

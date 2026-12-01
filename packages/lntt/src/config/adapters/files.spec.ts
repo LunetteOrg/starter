@@ -109,6 +109,21 @@ describe('finding the file', () => {
   })
 })
 
+describe('the WorkingDir', () => {
+  it.effect('is read on each call, not where the layer was built', () => {
+    const fs = memoryFileSystem({ dirs: ['/a', '/b'] })
+    const layer = ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer)))
+    return Effect.gen(function* () {
+      yield* fs.put('/a/.agents/config.jsonc', JSONC)
+      yield* fs.put('/b/.agents/config.yml', YAML)
+      const config = yield* ProjectConfig
+      assert.strictEqual((yield* config.locate).path, '/a/.agents/config.jsonc', 'the WorkingDir around the call')
+      const elsewhere = yield* config.locate.pipe(Effect.provideService(WorkingDir, '/b'))
+      assert.strictEqual(elsewhere.path, '/b/.agents/config.yml', 'another WorkingDir for one call')
+    }).pipe(Effect.provide(layer), Effect.provideService(WorkingDir, '/a'))
+  })
+})
+
 describe('a directory that cannot be searched', () => {
   it.effect('holds no file: the walk goes on up', () => {
     const fs = memoryFileSystem({ dirs: [ROOT], unreadable: [`${ROOT}/locked`] })

@@ -83,7 +83,7 @@ src/
 
 | Folder | May import |
 |---|---|
-| `domain/` | other `domain/` files |
+| `domain/` | other `domain/` files, the package's JSON schemas, plain libraries (a parser, a validator): no Effect, no `node:` |
 | the shared `src/ports/` | Effect: nothing of `lntt` |
 | `ports/` | `domain/`, the shared `src/ports/`, Effect |
 | `app/` | `domain/`, `ports/`, the shared `src/ports/`, Effect |

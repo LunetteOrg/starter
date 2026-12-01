@@ -4,7 +4,7 @@
 // WorkingDir.
 
 import * as Effect from 'effect/Effect'
-import type * as FileSystem from 'effect/FileSystem'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import { Git } from '../../platform/git.ts'
@@ -16,13 +16,14 @@ import { locateIn, readText } from './files.ts'
 export const OperatorProfileFiles = (homeDir: string) =>
   Layer.effect(OperatorProfile)(
     Effect.gen(function* () {
-      const services = yield* Effect.context<FileSystem.FileSystem | Path.Path | Git>()
+      // The file system, Path and git alone: the WorkingDir stays the caller's, read on each call.
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const git = yield* Git
 
       // The project's profile: in the main checkout's .agents/local, else in the home under the
       // origin's <org>/<repo>; none outside a repository.
       const projectProfile = Effect.gen(function* () {
-        const git = yield* Git
-        const path = yield* Path.Path
         const common = yield* git.commonDir.pipe(Effect.orElseSucceed(() => undefined))
         if (common === undefined) return undefined
         const main = mainCheckout(common)
@@ -38,7 +39,6 @@ export const OperatorProfileFiles = (homeDir: string) =>
 
       return OperatorProfile.of({
         read: Effect.gen(function* () {
-          const path = yield* Path.Path
           const global = yield* locateIn(path.join(homeDir, '.agents'), OPERATOR_NAME)
           const project = yield* projectProfile
           const read: { path: string; profile: Record<string, unknown> }[] = []
@@ -48,7 +48,7 @@ export const OperatorProfileFiles = (homeDir: string) =>
             read.push({ path: located.path, profile: yield* plain(() => readProfile(text, located)) })
           }
           return profileOf(read) satisfies Profile
-        }).pipe(Effect.provideContext(services)),
+        }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path)),
       })
     }),
   )

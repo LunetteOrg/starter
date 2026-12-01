@@ -40,6 +40,7 @@ describe('the configuration on the machine', () => {
     Effect.gen(function* () {
       const config = yield* ProjectConfig
       assert.strictEqual((yield* config.locate).path, file)
+      assert.deepStrictEqual((yield* config.data).project, { phase: 'production' }, 'read before the set')
       yield* config.set('project.phase', 'development')
       assert.match(readFileSync(file, 'utf8'), /\/\/ where the project stands/)
       assert.deepStrictEqual((yield* config.data).project, { phase: 'development' })

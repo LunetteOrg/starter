@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { candidateConfigOf } from '../src/ci/config.ts'
-import { validation } from '../src/config/app/validate.ts'
-import { getValue } from '../src/index.ts'
+import { candidateConfigOf } from '../../src/ci/config.ts'
+import { validation } from '../../src/config/app/validate.ts'
+import { getValue } from '../../src/index.ts'
 import { findConfig, loadConfig, setValue } from './config-files.ts'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 const JSONC = `{
   // The decision logs of this repo.
@@ -48,7 +48,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-// The file found on a real file system (test/config-files.ts); lntt's own adapter is specified in
+// The file found on a real file system (test/config/config-files.ts); lntt's own adapter is specified in
 // src/config/adapters/files.spec.ts.
 describe('finding the file', () => {
   test('walks up from a subdirectory to .agents/config.jsonc', () => {
@@ -216,10 +216,10 @@ function validateAt(dir: string): { status: number | null; stderr: string } {
   try {
     loaded = loadConfig(dir)
   } catch (error) {
-    return { status: 1, stderr: `lntt: ${(error as Error).message}\n` }
+    return { status: 1, stderr: `lntt validate: ${(error as Error).message}\n` }
   }
   const { failure, warnings } = validation(loaded.path, loaded.data)
-  if (failure !== null) return { status: 1, stderr: `lntt: ${failure}\n` }
+  if (failure !== null) return { status: 1, stderr: `lntt validate: ${failure}\n` }
   return { status: 0, stderr: warnings.map((w) => `lntt validate: warning: ${w}\n`).join('') }
 }
 
@@ -749,7 +749,7 @@ describe('the team section', () => {
 })
 
 describe('the configurations of the projects the starter was ported from', () => {
-  const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/config')
+  const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../fixtures/config')
   const distinct: Record<string, Record<string, unknown>> = {
     wai: {
       'cycle.iteration.days': 7,
@@ -807,7 +807,7 @@ describe('the configurations of the projects the starter was ported from', () =>
 })
 
 describe("the starter's own configuration", () => {
-  const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+  const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
   test('the file passes lntt validate, and its board is the lunette roadmap Project', () => {
     assert.ok(existsSync(join(REPO, '.agents/config.jsonc')), REPO)

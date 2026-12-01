@@ -59,9 +59,8 @@
       "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } }
     },
     {
-      // domain/: plain types and functions, domain/ files only. The schemas are data the
-      // configuration's rules read. ci/config.ts gives the candidate's statuses to config's
-      // references until ci takes the shape (#367).
+      // domain/: plain types and functions, domain/ files only, and the package's schemas, data
+      // the configuration's rules read (docs/adr/lntt-architecture.md).
       "includes": ["packages/lntt/src/{board,config}/domain/**", "!**/*.spec.ts"],
       "linter": {
         "rules": {
@@ -75,7 +74,6 @@
                       "../**",
                       "!../../*/domain/**",
                       "!../../../schema/*.json",
-                      "!../../ci/config.ts",
                       "node:*",
                       "effect",
                       "effect/**",

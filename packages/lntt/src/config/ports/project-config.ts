@@ -1,6 +1,7 @@
 // The project's configuration, the config area's port
 // (docs/adr/lntt-architecture.md#ports-in-the-domains-terms): the one way every area reads
-// `.agents/config.*`. It is found from the WorkingDir up, and read once per command; a spec
+// `.agents/config.*`. It is found from the WorkingDir up, and read once per command and
+// directory: a `set` makes the next read go to the file again. A spec
 // gives ProjectConfigMemory (../adapters/memory.ts), the machine ProjectConfigFiles
 // (../adapters/files.ts).
 

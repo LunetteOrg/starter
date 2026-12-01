@@ -256,7 +256,7 @@ So:
   - It only grows: a new field or section is optional, never `required`, and its
     absence means the behaviour from before it existed. An enum only gains values.
     A newer `lntt` therefore reads an older file;
-    `packages/lntt/test/released-configs.test.ts` validates a configuration of each
+    `packages/lntt/test/config/released-configs.test.ts` validates a configuration of each
     released version against the current schema, and checks that it sets every field
     the schema of its tag knew. A key removed on purpose (below) is listed in `REMOVED`
     of that test, which drops it before validating the fixture. What the schema cannot

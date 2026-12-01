@@ -31,9 +31,8 @@ import { type BranchRules, branchRules } from '../branch.ts'
 import { Checks, ChecksLive } from '../check/command.ts'
 import { TestRunnerLive } from '../check/mutate.ts'
 import { citeTarget, citeText, isArea } from '../check/results.ts'
-import { OperatorProfileFiles } from '../config/adapters/operator-files.ts'
 import { projectPhase } from '../config/domain/project.ts'
-import { ProjectConfigLive } from '../config/live.ts'
+import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, Exit as LnttExit } from '../exit.ts'
 import { type HeadlessAgent as Agent, type Progress, type Question, timerMs } from '../headless.ts'
@@ -556,7 +555,7 @@ export const command = (parsed: ReviewCommand) =>
 // The services on the machine; the operator's home and the environment are read at the edge.
 const live = (home: string, env: Record<string, string | undefined>) =>
   Layer.mergeAll(
-    ReviewStoreLive(home).pipe(Layer.provide(OperatorProfileFiles(home))),
+    ReviewStoreLive(home).pipe(Layer.provide(operatorProfileLive(home))),
     mailboxIn(env.LNTT_MESSAGES_DIR || undefined),
     ChecksLive,
   ).pipe(
