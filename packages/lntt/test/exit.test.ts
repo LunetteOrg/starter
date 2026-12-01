@@ -155,9 +155,20 @@ describe('a usage error passes the catch-all of its command', () => {
   })
   afterEach(() => p.remove())
 
+  // The commands on effect/cli (src/main.ts) print its help, whose usage is a USAGE section.
   for (const args of [
     ['board', 'sync', '--bogus'],
     ['board', 'ready', '--bogus'],
+  ]) {
+    test(args.join(' '), () => {
+      const r = cli(p, args)
+      assert.equal(r.status, 2, r.stderr)
+      assert.match(r.stderr, /^USAGE$/m)
+      assert.doesNotMatch(r.stderr, /lntt exits|Exit/)
+    })
+  }
+
+  for (const args of [
     ['branch', 'name', '--issue', 'x'],
     ['refs', '--bogus'],
     ['ask', '--bogus'],

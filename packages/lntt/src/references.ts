@@ -5,7 +5,7 @@
 // only when the list it names is present, and a value left unset is checked by its
 // default, which is what the skills will use.
 
-import { DEFAULT_READY } from './board-ready.ts'
+import { DEFAULT_READY } from './board/domain/ready.ts'
 import { CANDIDATE_STATUS } from './ci/config.ts'
 
 // The roles of board.fields.status and their defaults; initial defaults to the first

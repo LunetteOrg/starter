@@ -225,6 +225,8 @@ import { finish } from '../src/exit.ts'
 
 // Every command ends through finish: stdout and stderr drain before the process exits, so a
 // long document through a pipe arrives whole (src/exit.ts).
+// `lntt board` runs on effect/cli from src/main.ts, the entry point of the areas that have taken
+// the shape of docs/adr/lntt-architecture.md; the other commands still dispatch from here.
 const args = argv.slice(2)
 await finish(async () => {
   if (args[0] === 'ci') await (await import('../src/ci/cli.ts')).main(args.slice(1))
@@ -233,7 +235,7 @@ await finish(async () => {
   else if (args[0] === 'retro') await (await import('../src/retro-cli.ts')).main(args.slice(1))
   else if (args[0] === 'hook') await (await import('../src/hook-cli.ts')).main(args.slice(1))
   else if (args[0] === 'refs') await (await import('../src/refs-cli.ts')).main(args.slice(1))
-  else if (args[0] === 'board') await (await import('../src/board-cli.ts')).main(args.slice(1))
+  else if (args[0] === 'board') await (await import('../src/main.ts')).main(args)
   else if (args[0] === 'check') await (await import('../src/check-cli.ts')).main(args.slice(1))
   else if (args[0] === 'review') await (await import('../src/review-cli.ts')).main(args.slice(1))
   else if (args[0] === 'worktree') await (await import('../src/worktree-cli.ts')).main(args.slice(1))

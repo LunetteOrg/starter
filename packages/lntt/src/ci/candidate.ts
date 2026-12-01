@@ -16,7 +16,7 @@
 //   still open, then move the pull requests still open on it (GitHub moves them onto
 //   the base when it deletes the branch) onto the next candidate, created only when
 //   there are some. The issues that waited on what closed move to Ready when they meet
-//   the criteria (src/board-ready.ts), and the candidate's pull request says which,
+//   the criteria (src/board/domain/ready.ts), and the candidate's pull request says which,
 //   with what is missing for the rest.
 // - every run, and alone on a push to the base (`handlePush`): when the base moved
 //   while a candidate is open, the candidate follows it. Nobody on it (no pull request
@@ -40,7 +40,7 @@
 
 import { type Automated, matchAutomated } from '../automated.ts'
 import { candidateNumber as numberOf } from '../base/names.ts'
-import type { ReadyRules } from '../board-ready.ts'
+import type { ReadyRules } from '../board/domain/ready.ts'
 
 export interface CandidateConfig {
   // The branch candidates merge into (main).

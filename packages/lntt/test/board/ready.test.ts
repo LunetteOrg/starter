@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 const BOARD = {
   github: { project: { owner: 'DemoOrg', number: 1, title: 'Demo' } },
@@ -105,7 +105,7 @@ const STATE = {
 }
 
 // The main paths of lntt board ready, through the CLI as a process with a gh on PATH; the rest of
-// its behaviour is in src/board/command.spec.ts, the Ready check itself in src/board-ready.spec.ts.
+// its behaviour is in src/board/app/ready.spec.ts, the Ready check itself in src/board/domain/ready.spec.ts.
 describe('lntt board ready', () => {
   let tmp: string
   let repo: string
@@ -153,6 +153,12 @@ describe('lntt board ready', () => {
     assert.doesNotMatch(r.stdout, /#1[4-8] /)
     assert.match(r.stdout, /--apply/)
     assert.deepEqual(writes(), [])
+  })
+
+  test('GITHUB_REPOSITORY names the repository: gh is not asked for one', () => {
+    const r = lntt([], { GITHUB_REPOSITORY: 'o/other', GH_REPO_FAIL: '1' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stdout, /DemoOrg project 1 \(Demo\), o\/other, dry run/)
   })
 
   test('--apply moves only the eligible ones, to the option of the configuration', () => {

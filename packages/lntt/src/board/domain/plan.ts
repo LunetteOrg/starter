@@ -1,5 +1,5 @@
 // `lntt board sync`: brings a GitHub Project and its organization's issue types to the
-// state the `board` section declares (usage: bin/lntt.ts). Through the API it adds a
+// state the `board` section declares (lntt board sync). Through the API it adds a
 // missing field with its options, a missing option, a missing issue type; it sets the
 // colors of `board.fields.<key>.colors` and the descriptions of
 // `board.issueTypes.descriptions`; it renames a field, an option or a type that differs
@@ -12,9 +12,11 @@
 // item or issue that has it) is left to a person, with the reason, the count it
 // touches, the settings page and the steps.
 //
-// The plan is computed from what GitHub shows and the configuration (planBoard, plain
-// logic here), then applied one write at a time; the reads and the writes are Effects
-// over the Gh service (src/board/github.ts), the command src/board/command.ts.
+// The plan is computed from the board as read and the configuration (planBoard, plain
+// logic here), then applied one write at a time by the use case (../app/sync.ts) through
+// the board's port; the GitHub adapter (../adapters/github.ts) reads and writes GitHub.
+
+import { sameName } from './names.ts'
 
 // The Project is not what the configuration names, or not read whole: said as it is.
 export class BoardUnread extends Error {}
@@ -54,7 +56,7 @@ export interface BoardState {
 
 type NewOption = { name: string; color: string; description: string }
 
-export type Step =
+export type BoardStep =
   | { kind: 'createField'; key: string; name: string; dataType: string; options?: NewOption[] }
   | { kind: 'renameField'; fieldId: string; from: string; to: string }
   | {
@@ -81,7 +83,7 @@ export type Step =
     }
 
 // What the command leaves to a person: why, where and how.
-export interface Manual {
+export interface ManualChange {
   what: string
   why: string
   url: string | null
@@ -90,7 +92,22 @@ export interface Manual {
 
 // How many items of the Project hold an option, or how many issues of the organization
 // have a type: what a removal would touch.
-export type Count = (what: { field: string; option: string } | { type: string }) => number
+export type HolderCount = (what: BoardRemoval) => number
+
+// What a removal would take away: an option of a field from the Project's items, or an issue
+// type from the organization's issues.
+export type BoardRemoval = { field: string; option: string } | { type: string }
+
+// A removal as a key of a Map of counts.
+export const removalKey = (what: BoardRemoval) =>
+  'type' in what ? `type\u0000${what.type}` : `option\u0000${what.field}\u0000${what.option}`
+
+// Which board: its owner (an organization or a user) and its number.
+export interface BoardRef {
+  owner: string
+  ownerType?: string
+  number: number
+}
 
 interface FieldConfig {
   name: string
@@ -124,18 +141,22 @@ const DATA_TYPES: Record<string, string> = {
   iteration: 'ITERATION',
 }
 
-export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? ' has' : 's have'} it`
 
-export function planBoard(board: BoardConfig, state: BoardState, count: Count): { steps: Step[]; manual: Manual[] } {
-  const steps: Step[] = []
-  const manual: Manual[] = []
+export function planBoard(
+  board: BoardConfig,
+  state: BoardState,
+  count: HolderCount,
+): { steps: BoardStep[]; manual: ManualChange[] } {
+  const steps: BoardStep[] = []
+  const manual: ManualChange[] = []
   const fieldPage = (databaseId: number) => `${state.url}/settings/fields/${databaseId}`
 
   for (const [key, field] of Object.entries(board.fields ?? {})) {
     if (field.kind === 'issue') continue // an organization's issue field, not the Project's
     const colors = field.colors ?? {}
-    const live = state.fields.find((f) => f.name === field.name) ?? state.fields.find((f) => same(f.name, field.name))
+    const live =
+      state.fields.find((f) => f.name === field.name) ?? state.fields.find((f) => sameName(f.name, field.name))
     if (!live) {
       if (field.type === 'iteration') {
         manual.push({
@@ -186,7 +207,7 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
     const changes: string[] = []
     const next: (LiveOption | NewOption)[] = []
     for (const name of field.options ?? []) {
-      const found = options.find((o) => o.name === name) ?? options.find((o) => same(o.name, name))
+      const found = options.find((o) => o.name === name) ?? options.find((o) => sameName(o.name, name))
       if (!found) {
         changes.push(`add "${name}"`)
         next.push({ name, color: colors[name] ?? 'GRAY', description: '' })
@@ -235,9 +256,9 @@ export function planBoard(board: BoardConfig, state: BoardState, count: Count): 
     } else {
       const live = state.issueTypes
       const matched = new Set<string>()
-      const after: Step[] = []
+      const after: BoardStep[] = []
       for (const name of wanted) {
-        const found = live.find((t) => t.name === name) ?? live.find((t) => same(t.name, name))
+        const found = live.find((t) => t.name === name) ?? live.find((t) => sameName(t.name, name))
         const description = types.descriptions?.[name]
         if (!found) {
           steps.push({ kind: 'createIssueType', name, ...(description ? { description } : {}) })
@@ -274,7 +295,7 @@ const LAYOUTS: Record<string, string> = { table: 'TABLE_LAYOUT', board: 'BOARD_L
 // fields) as steps, the grouping and the columns it cannot set as entries for a person.
 // A key a view leaves out is not managed; a view the configuration does not name is
 // left alone.
-function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual: Manual[]): void {
+function planViews(views: ViewConfig[], state: BoardState, steps: BoardStep[], manual: ManualChange[]): void {
   if (views.length > 0 && !state.viewsComplete) {
     throw new BoardUnread('the Project has more than 50 views, or a view more than 50 visible fields: not read whole')
   }
@@ -288,7 +309,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
   // Each live view answers one configured view, an exact name before a case match.
   const claim = (name: string) => {
     const free = state.views.filter((v) => !used.has(v.id))
-    const live = free.find((v) => v.name === name) ?? free.find((v) => same(v.name, name))
+    const live = free.find((v) => v.name === name) ?? free.find((v) => sameName(v.name, name))
     if (live) used.add(live.id)
     return live
   }
@@ -324,7 +345,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
       })
     } else {
       const changes: string[] = []
-      const input: Extract<Step, { kind: 'updateView' }>['input'] = {}
+      const input: Extract<BoardStep, { kind: 'updateView' }>['input'] = {}
       if (live.name !== view.name) {
         changes.push(`rename "${live.name}" → "${view.name}"`)
         input.name = view.name
@@ -367,7 +388,7 @@ function planViews(views: ViewConfig[], state: BoardState, steps: Step[], manual
 
 const optionText = (o: { name: string; color: string }) => (o.color === 'GRAY' ? o.name : `${o.name} ${o.color}`)
 
-export function describeStep(step: Step): string {
+export function describeStep(step: BoardStep): string {
   switch (step.kind) {
     case 'createField': {
       const type = { SINGLE_SELECT: 'single select', DATE: 'date', NUMBER: 'number', TEXT: 'text' }[step.dataType]
@@ -394,7 +415,3 @@ export function describeStep(step: Step): string {
       return `update view ${step.name}: ${step.changes.join(', ')}`
   }
 }
-
-// Between two writes: GitHub's secondary rate limit drops writes sent faster, and does
-// not show in rate_limit.
-export const PAUSE_MS = 1200
