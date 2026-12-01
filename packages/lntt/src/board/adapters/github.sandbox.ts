@@ -1,6 +1,8 @@
 // BoardStoreGitHub against GitHub itself, on a sandbox: a Project v2 of an organization and a
-// repository whose issues are on it (docs/adr/lntt-architecture.md#tests, the level `adapters`).
-// It runs on the sandbox the environment names, as the `adapters` job of ci.yml does on every push
+// repository whose issues are on it (docs/adr/lntt-architecture.md#tests, the level `sandbox`:
+// a *.sandbox.ts runs against an external service, on a sandbox account reached with a token, on
+// pushes to the default branch alone; a *.test.ts needs no secret and runs in every pull request).
+// It runs on the sandbox the environment names, as the `sandbox-tests` job of ci.yml does on every push
 // to the default branch (docs/process/ci.md#the-github-sandbox): with no such variable set every
 // test skips, saying so, and a sandbox named in part fails the file:
 //

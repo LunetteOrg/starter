@@ -19,7 +19,7 @@ batch for what is expensive ([delivery](./delivery.md) has the flow):
 | A ready pull request into a candidate, or into any branch other than `main` (a stacked pull request) | the minimal CI: frozen install, lint, typecheck, `lntt check` (the AGENTS.md block, the installed skills, the plugin settings, the decision logs), the branch name, `claude plugin validate`, one version for the packages and the plugin (`packages-version.mts check`), the tests but the scaffold level, unless the change touches `packages/create`; the retrospective block of the body, as a warning (not on a bot's pull request, `delivery.automated`) |
 | The candidate's pull request into `main`, ready; a hotfix | the full CI: the minimal CI plus the scaffold level (`packages/create`) and its smoke; the body's retrospective block only on a hotfix (the candidate's block is its retrospective comment, which `lntt check body --pr <n>` checks before the candidate is marked ready, [delivery](./delivery.md#the-candidate)) |
 | A push to `main` | the full CI, which gates a release, unless its tree is one a full CI has [already proved](#a-tree-already-proved) |
-| A push to `main`, beside the CI job | the `adapters` job: the adapters' tests on the [GitHub sandbox](#the-github-sandbox), one run at a time |
+| A push to `main`, beside the CI job | the `sandbox-tests` job: the sandbox level's tests (`*.sandbox.ts`) on the [GitHub sandbox](#the-github-sandbox), one run at a time |
 | A push to `main`, beside the CI | the [candidate automation](./delivery.md#the-candidate-automation) (`candidate.yml`), not CI: one short job that brings the open candidate, when there is one, up to date with `main` |
 | A bot's pull request (`delivery.automated`) | with `runs: after-approval`, the `ci` check red in seconds until someone with write access approves its head; the approval re-runs that same check (`ci-approval.yml`) with the CI of its entry (`full`: the one its base calls for, or `minimal`), and a later push turns it red again ([automated pull requests](#automated-pull-requests)) |
 | Any pull request, drafts included, at each event that changes its base, labels or head | the [candidate guard](./delivery.md#a-pull-request-left-on-main) (`candidate-guard.yml`), not CI: one short job, green unless the pull request targets `main` and is neither the candidate, a hotfix nor Dependabot's |
@@ -27,7 +27,7 @@ batch for what is expensive ([delivery](./delivery.md) has the flow):
 | Every day (the `schedule` of `upstream.yml`), or by hand (`workflow_dispatch`) | the [upstream check](#upstream-tools) of each new release of Orca, Herdr, claude and opencode |
 
 `ci.yml`'s `ci` is one job, so each run is billed once; a push to `main` adds the
-`adapters` job ([the GitHub sandbox](#the-github-sandbox)). The `ci` job is skipped on a draft, and
+`sandbox-tests` job ([the GitHub sandbox](#the-github-sandbox)). The `ci` job is skipped on a draft, and
 `ready_for_review` starts it when the draft leaves draft. The tests run on every run but
 a push whose tree is [already proved](#a-tree-already-proved): `pnpm ci:local` runs them
 on the author's machine, and a failure that shows only on the CI's Linux runner (a test
@@ -86,10 +86,13 @@ push (a publish, a deploy) always run.
 
 ## The GitHub sandbox
 
-The adapters' tests (`packages/lntt/src/**/*.test.ts`,
-[the `adapters` level](../adr/lntt-architecture.md#tests)) write to GitHub, so they run on
+A test is named by what it needs ([the tests table](../adr/lntt-architecture.md#tests)). The
+adapters' `*.test.ts` run against services CI starts on its own (a temp dir, processes, git),
+read no secret, and run wherever `pnpm test` does: the `ci` job of a ready pull request and of a push to `main` (unless its tree is already proved), and `pnpm ci:local`.
+The `*.sandbox.ts` of [the `sandbox` level](../adr/lntt-architecture.md#tests)
+(`packages/lntt/src/**/*.sandbox.ts`) write to GitHub, so they run on
 a sandbox: the organization `lunette-sandbox`, its Project `lunette-sandbox/1` and its
-repository `lunette-sandbox/board-sandbox`. The `adapters` job of `ci.yml` names it on
+repository `lunette-sandbox/board-sandbox`. The `sandbox-tests` job of `ci.yml` names it on
 every push to `main`, with the token `LNTT_SANDBOX_TOKEN`, a fine-grained token of
 `lunette-sandbox` alone, kept as a secret of the GitHub environment `lntt-sandbox`.
 
@@ -107,7 +110,7 @@ every push to `main`, with the token `LNTT_SANDBOX_TOKEN`, a fine-grained token 
   already proved says nothing about it, and the job runs on every push to `main`.
 - **Locally**, `ci.local.cloudOnly` names it; the same tests run from a terminal with
   `LNTT_SANDBOX_PROJECT`, `LNTT_SANDBOX_REPO`, `LNTT_SANDBOX_ADMIN` and a `gh` login on the
-  sandbox (the header of `packages/lntt/src/board/adapters/github.test.ts`). The group does
+  sandbox (the header of `packages/lntt/src/board/adapters/github.sandbox.ts`). The group does
   not reach a terminal: run them when no push to `main` is running the job.
 
 ## When to run it
@@ -427,3 +430,6 @@ its red runs are the signal.
 - **An approval run of its own** (`pull_request_review` in `ci.yml`). The approval's
   green `ci` stands beside the red one of the push, and a required `ci` stays blocked
   by the red one (#233).
+- **The sandbox tests on a pull request.** They would need the token in a pull request's
+  run: any code of the pull request, a bot's or one that edits `ci.yml`, would read it. They
+  run on `main` alone, and a regression shows on the push after the merge.
