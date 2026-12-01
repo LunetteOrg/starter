@@ -186,12 +186,17 @@ A short name stays inside the `domain/` file that defines it.
 | Kind and level | Name and place | Runs against |
 |---|---|---|
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
-| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | the real service: git, the file system and processes in a temp dir; GitHub on the sandbox the environment names (`LNTT_SANDBOX_*`): with no such variable set they skip, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.test.ts`; where CI names one, [ci](../process/ci.md#the-github-sandbox)) |
+| adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | a service CI starts on its own, with no secret: git, the file system and processes in a temp dir |
+| adapter on a sandbox, level `sandbox` | `*.sandbox.ts` beside the adapter in `packages/lntt/src` | an external service, on a sandbox account reached with a token (GitHub's `lunette-sandbox`, `LNTT_SANDBOX_*`); with no sandbox named a test skips, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.sandbox.ts`) |
 | end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
 
-`adapters` is a level of `tests.levels` beside the existing `unit` and `cli`, with the files of
-its own glob, so `lntt check tests` finds each test at exactly one level
-([test-checks](./test-checks.md)).
+A file's suffix says what its adapter needs: an adapter whose service CI starts takes `*.test.ts`;
+one that reaches an external service with a token takes `*.sandbox.ts`. `adapters` and `sandbox` are
+levels of `tests.levels` beside `unit` and `cli`, each with the files of its own glob, so
+`lntt check tests` finds each test at exactly one level ([test-checks](./test-checks.md)). Where
+each level runs is in [ci](../process/ci.md#the-github-sandbox). The folder rules of Biome apply to
+an adapter's code, not to its tests: `*.spec.ts`, `*.test.ts` and `*.sandbox.ts` import what they
+test and their harness.
 
 ## Consequences
 
@@ -211,8 +216,9 @@ its own glob, so `lntt check tests` finds each test at exactly one level
 - More, smaller files and services; a port per need instead of one `Gh`.
 - The help's format and some option syntax change with `effect/cli`; end-to-end tests that read
   usage messages change with them.
-- The GitHub adapter's tests need a sandbox and a token that writes to it: where no sandbox is
-  named they prove nothing about GitHub, and only the specs over the simulators run.
+- The GitHub adapter's tests (`*.sandbox.ts`) need a sandbox and a token that writes to it: they
+  run on pushes to `main` alone, so a regression of the adapter shows after the merge; on a pull
+  request only the specs over the simulators run for GitHub.
 
 ### When to deviate (revisit triggers)
 

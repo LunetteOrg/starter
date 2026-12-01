@@ -152,7 +152,12 @@
     },
     {
       // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect.
-      "includes": ["packages/lntt/src/{board,config}/adapters/**", "!**/*.spec.ts", "!**/*.test.ts"],
+      "includes": [
+        "packages/lntt/src/{board,config}/adapters/**",
+        "!**/*.spec.ts",
+        "!**/*.test.ts",
+        "!**/*.sandbox.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -234,7 +239,7 @@
     },
     {
       // platform/: platform/, the shared src/ports/, Effect; no area.
-      "includes": ["packages/lntt/src/platform/**", "!**/*.spec.ts", "!**/*.test.ts"],
+      "includes": ["packages/lntt/src/platform/**", "!**/*.spec.ts", "!**/*.test.ts", "!**/*.sandbox.ts"],
       "linter": {
         "rules": {
           "style": {
