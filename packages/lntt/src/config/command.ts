@@ -6,13 +6,13 @@
 // for the operator's project profile (Git) and the terminal (Console); the operator's home is
 // given, read at the edge. src/config/command.spec.ts runs it on their in-memory layers.
 
-import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { exit } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
 import { GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
 import { ConfigInvalid, findConfig, loadConfig, loadOperator, plain, setConfig } from './load.ts'
@@ -86,7 +86,7 @@ export const command = (parsed: ConfigCommand, cwd: string, home: string) =>
   )
 
 // The services on the machine.
-const Live = GitLive.pipe(Layer.provide(NodeChildProcessSpawner.layer), Layer.provideMerge(FsLive))
+const Live = GitLive.pipe(Layer.provide(SpawnerLive), Layer.provideMerge(FsLive))
 
 // Runs a configuration command as the process's main program (src/run-command.ts).
 export function runConfig(parsed: ConfigCommand, cwd: string, home: string): Promise<never> {

@@ -60,7 +60,7 @@ describe('a process, started in one place', () => {
       yield* Effect.scoped(start('true', [])).pipe(Effect.provideService(WorkingDir, '/work'))
       assert.deepStrictEqual(
         p.started.map((s) => s.options.cwd),
-        [process.cwd(), '/elsewhere', '/work'],
+        ['.', '/elsewhere', '/work'],
       )
     }).pipe(Effect.provide(p.layer))
   })

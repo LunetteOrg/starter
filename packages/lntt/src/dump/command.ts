@@ -1,3 +1,11 @@
+// `lntt dump` on Effect (docs/adr/effect-in-lntt.md): what a report on Lunette needs, collected and
+// redacted (src/dump/collect.ts), printed as Markdown or (--json) one JSON object. src/issue-cli.ts
+// parses its arguments (a usage error exits 2 before Effect loads), reads the session at the edge
+// and loads this module when the command runs.
+//
+// The logic reaches the machine only through services: the files (FileSystem, Path), the processes
+// (the spawner) and the terminal (Console). src/dump/command.spec.ts runs it on in-memory layers.
+
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

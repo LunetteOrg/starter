@@ -294,8 +294,7 @@ describe('Git on the machine', () => {
         ['git', 'remote', 'get-url', 'origin'],
         ['git', 'branch', '-m', 'feat/1/x'],
       ])
-      const here = process.cwd()
-      assert.deepStrictEqual(g.cwds, [here, here, here, here], "the WorkingDir is the process's directory by default")
+      assert.deepStrictEqual(g.cwds, ['.', '.', '.', '.'], "the WorkingDir is the process's directory by default")
     }).pipe(Effect.provide(g.layer))
   })
 })

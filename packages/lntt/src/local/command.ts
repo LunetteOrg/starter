@@ -1,3 +1,12 @@
+// `lntt local app`, `lntt viewer` and `lntt browser` on Effect (docs/adr/effect-in-lntt.md).
+// src/cli.ts parses their arguments (a usage error exits 2 before Effect loads), reads what they
+// take from the environment (the directory, the home, the variables, the platform, the temporary
+// directory) and loads this module only for them.
+//
+// The logic reaches the machine only through services: the configuration and the operator profile
+// (FileSystem, Path, Git), the PATH and the viewers (the spawner) and the terminal (Console).
+// src/local/command.spec.ts runs it on their in-memory layers.
+
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

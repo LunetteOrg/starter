@@ -7,7 +7,6 @@
 // `delivery.review.stateDir`, the clone's common git directory (`lntt-review/` in it). A
 // configured place is shared by clones, so it holds a folder per repository, `<org>/<repo>`.
 
-import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import * as Console from 'effect/Console'
 import * as Digest from 'effect/crypto/Digest'
 import * as Data from 'effect/Data'
@@ -21,6 +20,7 @@ import { loadOperator, ProjectConfig, ProjectConfigLive } from '../config/load.t
 import { mainCheckout, slugOf } from '../config/operator.ts'
 import { FsLive } from '../platform/fs.ts'
 import { Git, GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { ledgerPathIn, statePathIn } from '../review-store.ts'
 
 export interface PlaceInput {
@@ -175,6 +175,6 @@ export const placeOf = Effect.fnUntraced(function* (home: string) {
 // What placeOf needs, on the machine.
 export const PlaceLive = Layer.mergeAll(
   ProjectConfigLive,
-  GitLive.pipe(Layer.provide(NodeChildProcessSpawner.layer)),
+  GitLive.pipe(Layer.provide(SpawnerLive)),
   Digest.layerWebCrypto,
 ).pipe(Layer.provideMerge(FsLive))

@@ -17,16 +17,15 @@ have live and in-memory layers. What the code does not have is one place for eac
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
   with every command's operations and a generic `graphql(query, vars)`; the candidate automation
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
-  on GitLab would change the program. Git is reached through `gitAt`, `GitIn` and `ChildProcess.make`
-  written inline in several modules, so the worktree workflow is git's worktree, by
-  construction.
+  on GitLab would change the program. The use cases call `Git`'s commands directly, so the
+  worktree workflow is git's worktree, by construction.
 - **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
   six parsers.
 - **The same task done several ways:** the configuration read through `ProjectConfig` in some
   commands and with `loadConfig` in others; test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review.ts`, 912 lines; `ci/candidate-steps.ts`, 846;
-  `gh/gh.ts`, 593) and three import cycles kept alive by dynamic `import()`.
+- **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
+  import cycles kept alive by dynamic `import()`.
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by

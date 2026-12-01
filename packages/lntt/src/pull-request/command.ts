@@ -1,3 +1,8 @@
+// `lntt pr block` on Effect (docs/adr/effect-in-lntt.md): the empty retrospective block of the
+// project's configuration. src/pull-request-cli.ts parses the arguments and loads this module when
+// the command runs. The configuration is ProjectConfig, found from the directory it runs in: none
+// is the defaults, one that does not validate is said; the block goes to the terminal (Console).
+
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'

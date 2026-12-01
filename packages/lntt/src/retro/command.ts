@@ -1,3 +1,10 @@
+// `lntt retro add` on Effect (docs/adr/effect-in-lntt.md): one item under one label of the
+// candidate's retrospective comment, or of the pull request --pr names. src/retro-cli.ts parses
+// the arguments and loads this module when the command runs.
+//
+// The logic reaches the machine only through services: GitHub (Gh), the project's configuration
+// (ProjectConfig), the terminal (Console). src/retro/command.spec.ts runs it on in-memory layers.
+
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'

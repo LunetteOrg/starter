@@ -1,3 +1,10 @@
+// `lntt ci candidate` and `lntt ci proved` on Effect, over the Gh, Board and Git services
+// (src/ci/candidate.ts, src/ci/proved.ts). The arguments and the environment are read at the edge
+// (src/ci/cli.ts); here they become the layers the automation runs on: gh with the repository's
+// token, a second Gh with the Projects token for the board, git on the local clone authenticated
+// through its environment in Actions, and in a dry run the layers that print the writes and the
+// push instead of making them.
+
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'

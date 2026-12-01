@@ -1,3 +1,11 @@
+// `lntt branch` on Effect (docs/adr/effect-in-lntt.md): the name an issue gets, the check of a
+// branch, and the rename that fixes the name a tool gave it. src/branch-cli.ts parses the
+// arguments and loads this module when the command runs.
+//
+// The logic reaches the machine only through services: git (Git), GitHub (Gh), Orca's CLI
+// (ChildProcessSpawner), the project's configuration (ProjectConfig: none is the defaults), the
+// terminal (Console). src/branch/command.spec.ts runs it on in-memory layers.
+
 import * as Console from 'effect/Console'
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'

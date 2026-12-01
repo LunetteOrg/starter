@@ -25,8 +25,8 @@ function tools(replies: Record<string, Reply | (() => Reply)> = {}) {
     Effect.gen(function* () {
       if (cmd._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
       const line = [cmd.command, ...cmd.args.map(String)].join(' ')
-      // A command run in the WorkingDir, the process's directory here, is written without it.
-      const elsewhere = cmd.options.cwd !== undefined && cmd.options.cwd !== process.cwd()
+      // A command run in the default WorkingDir, the process's directory, is written without it.
+      const elsewhere = cmd.options.cwd !== undefined && cmd.options.cwd !== '.'
       calls.push(elsewhere ? `${line} (in ${cmd.options.cwd})` : line)
       const key = Object.keys(replies).find((k) => line.startsWith(k))
       const given = key === undefined ? {} : replies[key]

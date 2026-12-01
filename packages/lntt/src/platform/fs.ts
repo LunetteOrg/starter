@@ -1,5 +1,5 @@
-// The file system on Node: Effect's FileSystem and Path, one layer, what every live layer of lntt
-// that reads or writes a file provides.
+// The file system on Node: Effect's FileSystem and Path, one layer, for a live layer of lntt that
+// reads or writes files.
 
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as NodePath from '@effect/platform-node-shared/NodePath'

@@ -44,8 +44,9 @@
       "includes": ["packages/lntt/test/**"],
       "linter": { "domains": { "test": "none" } }
     },
-    // The areas that have taken the shape of docs/adr/lntt-architecture.md: no import cycle, and
-    // each folder imports only what the record's table allows. A spec imports what it tests and
+    // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
+    // shared src/ports/: no import cycle, and each folder imports only what the record's table
+    // allows. A spec imports what it tests and
     // its harness, so the folder rules leave the specs out.
     {
       "includes": [

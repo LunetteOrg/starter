@@ -1,3 +1,10 @@
+// `lntt ci local` on Effect: the project's CI on this machine, from the provider's own
+// configuration. The arguments are parsed at the edge (src/ci/cli.ts); here the event is read from
+// git, the jobs from the workflows, the ci:local lock is taken as a resource of the command's scope,
+// and the jobs run (src/ci/runner.ts). An interrupt starts nothing more, stops the running step's
+// process group, gives the lock back and exits 130, with no report of a run cut short
+// (docs/adr/effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits).
+
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
