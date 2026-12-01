@@ -5,7 +5,7 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Gh, GhError, type Issue } from '../platform/gh.ts'
 import { repository } from '../testing/repository.ts'
 import type { Host } from '../viewer.ts'
@@ -64,15 +64,14 @@ function world() {
       Effect.provide(
         Layer.mergeAll(
           // The project's configuration, read from the state when the command asks for it.
-          Layer.succeed(ProjectConfig)(
-            ProjectConfig.of({
-              data: Effect.suspend(() =>
-                state.refused === null
-                  ? Effect.succeed(state.config)
-                  : Effect.fail(new ConfigInvalid({ message: state.refused })),
-              ),
-            }),
-          ),
+          ProjectConfigMemory({
+            get data() {
+              return state.config
+            },
+            get invalid() {
+              return state.refused
+            },
+          }).layer,
           repo.layer(),
           Gh.memory({
             issue: (n) =>

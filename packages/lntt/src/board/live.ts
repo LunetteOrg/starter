@@ -7,7 +7,7 @@
 
 import { env } from 'node:process'
 import * as Layer from 'effect/Layer'
-import { ProjectConfigLive } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
 import { FsLive } from '../platform/fs.ts'
 import { GhLive } from '../platform/gh.ts'
 import { SpawnerLive } from '../platform/process.ts'

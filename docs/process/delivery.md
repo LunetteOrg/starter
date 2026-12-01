@@ -449,7 +449,7 @@ ends.
    against the schema of the tag `vX.Y.Z`, so the completeness check runs when that tag
    exists in the checkout: in the release workflow, never in a dry run of a version not
    yet tagged), which
-   `packages/lntt/test/released-configs.test.ts` validates against the current schema
+   `packages/lntt/test/config/released-configs.test.ts` validates against the current schema
    from then on. Commit both as `chore(release): X.Y.Z` directly on `main`; a release
    does not go through a pull request.
 2. `gh release create vX.Y.Z --generate-notes`. The tag matches the packages'

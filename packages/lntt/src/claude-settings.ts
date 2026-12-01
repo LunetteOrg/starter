@@ -8,7 +8,7 @@
 // Plain logic, on the file's text: src/sync/project.ts reads and writes it.
 
 import * as jsonc from 'jsonc-parser'
-import { ConfigError } from './files.ts'
+import { ConfigError } from './config/domain/files.ts'
 
 export const SETTINGS = '.claude/settings.json'
 

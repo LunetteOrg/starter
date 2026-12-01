@@ -6,7 +6,7 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as PlatformError from 'effect/PlatformError'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../config/load.ts'
+import { OperatorProfileMemory, ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Gh } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
 import type { ReviewState } from '../review.ts'
@@ -110,7 +110,8 @@ function world(
     git,
     pids,
     Gh.memory({}),
-    ProjectConfig.memory(options.data ?? { delivery: { review: { maxRounds: 4 } } }),
+    ProjectConfigMemory({ data: options.data ?? { delivery: { review: { maxRounds: 4 } } } }).layer,
+    OperatorProfileMemory({ profile: { role: 'developer' }, sources: [] }),
   )
   const lntt = (
     parsed: Partial<Extract<StatusCommand, { kind: 'status' }>> | Extract<StatusCommand, { kind: 'cost' }>,

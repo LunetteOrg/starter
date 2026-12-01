@@ -3,7 +3,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { projectConfigIn } from '../config/load.ts'
+import { ProjectConfigFiles } from '../config/adapters/files.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { block } from './command.ts'
@@ -21,10 +22,11 @@ const run = (config: string | null, cwd = ROOT) => {
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        projectConfigIn(cwd).pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer))),
+        ProjectConfigFiles.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer))),
         Layer.fresh(TestConsole.layer),
       ),
     ),
+    Effect.provideService(WorkingDir, cwd),
   )
 }
 

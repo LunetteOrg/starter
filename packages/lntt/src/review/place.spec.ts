@@ -6,7 +6,7 @@ import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../config/load.ts'
+import { OperatorProfileMemory, ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { migrateOld, move, type PlaceInput, placeOf, resolvePlace } from './place.ts'
@@ -249,7 +249,11 @@ describe('the place of a clone', () => {
     const layer = Layer.mergeAll(
       fs.layer,
       resolving,
-      ProjectConfig.memory({ delivery: { review: { stateDir: '/theirs' } } }),
+      ProjectConfigMemory({ data: { delivery: { review: { stateDir: '/theirs' } } } }).layer,
+      OperatorProfileMemory({
+        profile: { review: { stateDir: '~/mine' } },
+        sources: ['/home/me/.agents/operator.jsonc'],
+      }),
       Git.memory({
         commonDir: Effect.succeed('/repo/.git'),
         gitDir: Effect.succeed('/repo/.git/worktrees/wt'),
@@ -258,7 +262,6 @@ describe('the place of a clone', () => {
       TestConsole.layer,
     )
     return Effect.gen(function* () {
-      yield* fs.put('/home/me/.agents/operator.jsonc', '{ "review": { "stateDir": "~/mine" } }')
       yield* fs.put('/repo/.git/worktrees/wt/lntt-review.json', JSON.stringify({ branch: 'feat/1/x' }))
       const placed = yield* placeOf('/home/me')
       assert.deepStrictEqual(placed, {
@@ -277,7 +280,8 @@ describe('the place of a clone', () => {
         Layer.mergeAll(
           fs.layer,
           resolving,
-          ProjectConfig.memory(config),
+          ProjectConfigMemory({ data: config }).layer,
+          OperatorProfileMemory({ profile: { role: 'developer' }, sources: [] }),
           Git.memory({
             commonDir: Effect.succeed(common),
             gitDir: Effect.succeed(common),

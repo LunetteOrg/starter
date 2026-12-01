@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { type CandidateConfig, retrospectiveComment } from '../ci/candidate.ts'
-import { ConfigInvalid, ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { type Comment, Gh, GhError, type PullRequestHead } from '../platform/gh.ts'
 import { appendRetro, retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import { isCandidate, itemCount } from '../retro.ts'
@@ -82,7 +82,9 @@ const retro = (
     const out = (yield* TestConsole.logLines).join('\n')
     const err = (yield* TestConsole.errorLines).join('\n')
     return { code, out, err }
-  }).pipe(Effect.provide(Layer.mergeAll(gh.layer, ProjectConfig.memory(data), Layer.fresh(TestConsole.layer))))
+  }).pipe(
+    Effect.provide(Layer.mergeAll(gh.layer, ProjectConfigMemory({ data: data }).layer, Layer.fresh(TestConsole.layer))),
+  )
 
 const body = (write: { input: string } | undefined) => JSON.parse(write?.input ?? '').body as string
 
@@ -126,7 +128,9 @@ describe('lntt retro add', () => {
       const gh = github({ 80: [{ id: 7, body: EMPTY }] })
       const { repository: _, ...parsed } = { repository: '', label: 'friction', item: 'x' }
       const r = yield* command({ kind: 'add', dryRun: false, ...parsed }).pipe(
-        Effect.provide(Layer.mergeAll(gh.layer, ProjectConfig.memory(DATA), Layer.fresh(TestConsole.layer))),
+        Effect.provide(
+          Layer.mergeAll(gh.layer, ProjectConfigMemory({ data: DATA }).layer, Layer.fresh(TestConsole.layer)),
+        ),
       )
       assert.strictEqual(r, 0)
       assert.strictEqual(gh.writes[0]?.args, 'api -X PATCH repos/me/mine/issues/comments/7 --input -')
@@ -312,9 +316,7 @@ describe('lntt retro add', () => {
       assert.strictEqual(label.code, 1)
       assert.match(label.err, /^lntt retro: no label "cost": one of Friction, To automate/)
       assert.match((yield* retro(gh, { label: 'friction', item: ' \n' })).err, /empty/)
-      const invalid = Layer.succeed(ProjectConfig)(
-        ProjectConfig.of({ data: Effect.fail(new ConfigInvalid({ message: 'delivery must be an object' })) }),
-      )
+      const invalid = ProjectConfigMemory({ data: {}, invalid: 'delivery must be an object' }).layer
       const refused = yield* command({ kind: 'add', dryRun: false, label: 'friction', item: 'x' }).pipe(
         Effect.provide(Layer.mergeAll(gh.layer, invalid, Layer.fresh(TestConsole.layer))),
       )

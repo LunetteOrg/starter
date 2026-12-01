@@ -6,10 +6,10 @@
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
-import { ProjectConfig, projectConfigIn } from '../config/load.ts'
+import { ProjectConfigLive } from '../config/live.ts'
+import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
-import { FsLive } from '../platform/fs.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import { runCommand } from '../run-command.ts'
 
@@ -30,5 +30,7 @@ export const block = Effect.gen(function* () {
 
 // Runs the command as the process's main program (src/run-command.ts).
 export function runBlock(cwd: string): Promise<never> {
-  return runCommand(block.pipe(Effect.map(exit), Effect.provide(projectConfigIn(cwd).pipe(Layer.provide(FsLive)))))
+  return runCommand(
+    block.pipe(Effect.map(exit), Effect.provide(ProjectConfigLive), Effect.provideService(WorkingDir, cwd)),
+  )
 }

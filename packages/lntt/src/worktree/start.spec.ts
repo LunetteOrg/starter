@@ -8,7 +8,7 @@ import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { answer, Mailbox, MailboxFailed, pending } from '../messages/mailbox.ts'
 import { Gh, GhError, type Issue } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
@@ -84,7 +84,7 @@ function world(config: Record<string, unknown> = CONFIG) {
     })
   const layer = Layer.mergeAll(
     fs.layer,
-    ProjectConfig.memory(config),
+    ProjectConfigMemory({ data: config }).layer,
     Git.memory({
       commonDir: Effect.succeed('/repo/.git'),
       originHead: Effect.succeed(null),

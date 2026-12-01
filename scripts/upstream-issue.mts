@@ -21,8 +21,8 @@ import { argv, cwd, env, exit, stderr, stdout } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { BOARD_MUTATION, NOT_PERMITTED, pickBoard } from '../packages/lntt/src/ci/candidate.ts'
-import { CONFIG_DIR, CONFIG_NAME, noConfig, readConfig } from '../packages/lntt/src/config/project.ts'
-import { ancestors, candidates, pick } from '../packages/lntt/src/files.ts'
+import { ancestors, candidates, pick } from '../packages/lntt/src/config/domain/files.ts'
+import { CONFIG_DIR, CONFIG_NAME, noConfig, readConfig } from '../packages/lntt/src/config/domain/project.ts'
 
 // gh for this script, synchronous: a read's stdout, trimmed; a write that a dry run logs instead.
 // gh's own refusal text (a token without a permission) is in the error, where NOT_PERMITTED reads

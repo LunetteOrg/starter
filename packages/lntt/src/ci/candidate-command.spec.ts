@@ -5,7 +5,7 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfig } from '../config/load.ts'
+import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { Gh, GhError } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
@@ -73,7 +73,7 @@ const world = (config: Record<string, unknown>, gh = github()) => {
       Board.none,
       Git.memory({}),
       fs.layer,
-      ProjectConfig.memory(config),
+      ProjectConfigMemory({ data: config }).layer,
       TestConsole.layer,
     ),
   }

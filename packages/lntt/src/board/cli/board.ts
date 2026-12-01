@@ -16,7 +16,7 @@ import * as Command from 'effect/cli/Command'
 import * as Flag from 'effect/cli/Flag'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import type { ProjectConfig } from '../../config/load.ts'
+import type { ProjectConfig } from '../../config/ports/project-config.ts'
 import { BoardFailed, type BoardStore } from '../ports/board-store.ts'
 
 // The layers the board's use cases run on: by default the live ones, loaded when a handler runs;

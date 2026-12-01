@@ -12,7 +12,7 @@ import { loadConfig } from './config-files.ts'
 // version knew. The schema only grows (the compatibility rule in docs/adr/lntt-command.md):
 // a newer lntt must read each of them. A release adds its fixture (docs/process/delivery.md).
 const HERE = dirname(fileURLToPath(import.meta.url))
-const RELEASED = resolve(HERE, 'fixtures/released')
+const RELEASED = resolve(HERE, '../fixtures/released')
 const SCHEMA = 'packages/lntt/schema/config.schema.json'
 
 // The release a version belongs to: a dry run (X.Y.Z-rc.N) and a build (X.Y.Z+sha) carry
@@ -22,7 +22,7 @@ function releaseOf(version: string): string {
 }
 
 const current = releaseOf(
-  (JSON.parse(readFileSync(resolve(HERE, '../package.json'), 'utf8')) as { version: string }).version,
+  (JSON.parse(readFileSync(resolve(HERE, '../../package.json'), 'utf8')) as { version: string }).version,
 )
 
 const versions = readdirSync(RELEASED)
@@ -221,7 +221,7 @@ describe('the configuration of each released version', () => {
   })
 
   test('a fixture cut down to its version is incomplete against the current schema', () => {
-    const schema = JSON.parse(readFileSync(resolve(HERE, '../schema/config.schema.json'), 'utf8')) as Node
+    const schema = JSON.parse(readFileSync(resolve(HERE, '../../schema/config.schema.json'), 'utf8')) as Node
     const absent = missing(schema, schema, { lunette: { template: 'react-router', version: '0.6.2' } })
     assert.ok(absent.includes('.delivery'))
     assert.ok(absent.includes('.ci'))

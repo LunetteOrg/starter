@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 let tmp: string
 let main: string
@@ -40,7 +40,7 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
-// The lookup of the profile is specified in src/config/load.spec.ts; here, the command line on a
+// The lookup of the profile is specified in src/config/adapters/files.spec.ts; here, the command line on a
 // real git clone.
 describe('the command line', () => {
   test('operator prints the merged profile, operator get one key', () => {

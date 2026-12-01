@@ -5,7 +5,7 @@
 // same operations, as shell commands or as tool calls only the agent can make; this
 // module describes them and runs none: src/local/command.ts gathers what it reads.
 
-import { ConfigError } from './files.ts'
+import { ConfigError } from './config/domain/files.ts'
 import { appsOf, type LocalApp } from './local.ts'
 import { detectHost, type Host } from './viewer.ts'
 
