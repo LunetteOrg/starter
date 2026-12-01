@@ -99,7 +99,8 @@ nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
-above, each turned on for an area when its code takes this shape. Biome reads an `import()` as an
+above, each turned on for an area when its code takes this shape, and for `platform/` and the
+shared `src/ports/`. Biome reads an `import()` as an
 import: the `import()` of `app/` and `live.ts` in `cli/` carries a `biome-ignore` that names this
 record, so a static one still fails.
 
@@ -138,8 +139,9 @@ moves it.
   is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case
   never starts one.
 - **The place is a reference, not an argument.** The directory a port works in is
-  `WorkingDir`, a `Context.Reference` declared in the shared `src/ports/` whose default is the
-  process's directory; an adapter reads it on each call. A part of a program that works
+  `WorkingDir`, a `Context.Reference` declared in the shared `src/ports/` whose default is `.`, the
+  process's directory when a call reads it (Effect keeps a reference's default once computed, so
+  an absolute path would outlive a `process.chdir`); an adapter reads it on each call. A part of a program that works
   elsewhere gets another value, for that part alone, and stays free of adapters:
 
   ```ts

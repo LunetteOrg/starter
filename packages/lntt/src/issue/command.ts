@@ -4,7 +4,7 @@
 // and loads this module when the command runs.
 //
 // The logic reaches the machine only through services: GitHub (Gh), git in the project's root
-// (GitIn, the origin remote), the project's configuration (ProjectConfig, and findConfig for its
+// (Git in the WorkingDir, the origin remote), the project's configuration (ProjectConfig, and findConfig for its
 // root), the file system (the draft, a saved dump, the project's package.json), the terminal
 // (Console), and lntt dump's collection and redaction of the environment (src/dump/collect.ts, over
 // the files and the processes). src/issue/command.spec.ts runs it on in-memory layers.
