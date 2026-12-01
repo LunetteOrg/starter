@@ -10,7 +10,7 @@
 
 import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import { matchesGlob } from './glob.ts'
 import type { CheckOptions, Result } from './results.ts'
 import type { Tree } from './tree.ts'

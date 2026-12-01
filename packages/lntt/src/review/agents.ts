@@ -8,11 +8,11 @@
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
+import { ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
 import type { HeadlessAgent as Agent, Invocation } from '../headless.ts'
+import { SpawnerLive, start, which } from '../platform/process.ts'
 import { agentLabel } from '../review.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { agentEnv } from './agent-env.ts'
 import { AgentFailed, Agents, unmakeable } from './asking.ts'
 
@@ -28,7 +28,7 @@ const text = <E>(stream: Stream.Stream<Uint8Array, E>) => Stream.mkString(Stream
 export const runAgent = (invocation: Invocation, options: { env: Record<string, string | undefined> }) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const agent = yield* ChildProcess.make(invocation.command, invocation.args, {
+      const agent = yield* start(invocation.command, invocation.args, {
         env: agentEnv(options.env, invocation.env),
         extendEnv: false,
         stdin: Stream.make(new TextEncoder().encode(invocation.stdin)),
@@ -51,12 +51,8 @@ export const runAgent = (invocation: Invocation, options: { env: Record<string, 
 export const AgentsProcesses = Layer.effect(Agents)(
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    // Only a kind headlessInvocation takes (claude, opencode) reaches the shell.
     const onPath = (command: string) =>
-      spawner.exitCode(ChildProcess.make('sh', ['-c', `command -v "${command}"`], { stdin: 'ignore' })).pipe(
-        Effect.map((code) => code === 0),
-        Effect.catch(() => Effect.succeed(false)),
-      )
+      which(command).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
     const problemsOf = (agent: Agent) => {
       const refused = unmakeable(agent)
       if (refused.length > 0) return Effect.succeed(refused)

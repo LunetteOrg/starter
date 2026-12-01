@@ -12,7 +12,7 @@ import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Ref from 'effect/Ref'
-import { Gh, type GhError } from '../../gh/gh.ts'
+import { Gh, type GhError } from '../../platform/gh.ts'
 import { sameName } from '../domain/names.ts'
 import {
   type BoardRef,

@@ -4,7 +4,7 @@
 // into a Tree (src/check/tree.ts).
 
 import * as Effect from 'effect/Effect'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 import { stubFolders } from '../sync/project.ts'
 import { CheckFailed } from './areas.ts'
 import { readTree } from './tree.ts'

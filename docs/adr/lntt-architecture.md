@@ -34,7 +34,7 @@ another way of isolating work, the history kept elsewhere until it is published.
 
 The code takes this shape one area at a time. Until an area has moved, what
 [lntt-command](./lntt-command.md#decision) says of the entry point, the parsers and `--query`,
-what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`, `gitAt`, `ghAt`),
+what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`),
 the edge, the library and the test levels describe its code; each passage is rewritten in the
 change that moves the code it describes.
 
@@ -107,7 +107,7 @@ record, so a static one still fails.
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (the configuration, `gh`) is
+the code it fixes. A piece shared across areas that has not moved yet (the configuration) is
 imported from where it is, as a named exception to the table in `biome.jsonc` with the issue that
 moves it.
 
@@ -136,8 +136,8 @@ moves it.
   port's failure.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; `loadConfig` is its adapter's. A process
-  is started only in `platform/process` (`run`, `which`), used by adapters; a use case never
-  starts one.
+  is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case
+  never starts one.
 - **The place is a reference, not an argument.** The directory a port works in is
   `WorkingDir`, a `Context.Reference` declared in the shared `src/ports/` whose default is the
   process's directory; an adapter reads it on each call. A part of a program that works

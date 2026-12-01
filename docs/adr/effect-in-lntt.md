@@ -62,14 +62,17 @@ What reaches outside the process is a service, and reached only through it: proc
 (Effect's `ChildProcessSpawner`: a command in a process group of its own, stopped with a
 signal to the group and a forced kill after a delay), the file system (Effect's
 `FileSystem`), the clock (Effect's `Clock`, so a test moves time with `TestClock`), git,
-GitHub's CLI, and the agents built on processes. A service of `lntt`'s own is declared with
-`Context.Service`, its live layer in its module: git is `Git` in
-`packages/lntt/src/git/git.ts` and GitHub's CLI is `Gh` in `packages/lntt/src/gh/gh.ts`, their
-operations typed and run through the spawner, in the current directory or the one the layer
-names (`gitAt`, `ghAt`). A layer takes what changes how a run reaches GitHub or git: `ghAt` a token
-(the candidate automation's Projects token is a second layer of `Gh`, its service `Board` in
+GitHub's CLI, and the agents built on processes. A process is started only through
+`packages/lntt/src/platform/process.ts` (`start`, `run`, `which`), in the `WorkingDir` of
+`packages/lntt/src/ports/working-dir.ts` unless its options name another directory. A service of
+`lntt`'s own is declared with `Context.Service`, its live layer in its module: git is `Git` in
+`packages/lntt/src/platform/git.ts` and GitHub's CLI is `Gh` in `packages/lntt/src/platform/gh.ts`,
+their operations typed and run through `platform/process.ts` in the `WorkingDir`, read on each
+call; a part of a command that works in another directory provides another `WorkingDir` for that
+part. A layer takes what changes how a run reaches GitHub or git: `ghWith` a token (the candidate
+automation's Projects token is a second layer of `Gh`, its service `Board` in
 `packages/lntt/src/ci/candidate-steps.ts`) and a dry run, which prints a write's command instead of
-running it; `gitAt` the environment git starts with and a dry run of its push. `Gh.over` runs the
+running it; `gitWith` the environment git starts with and a dry run of its push. `Gh.over` runs the
 same operations over any runner of gh's arguments, for a spec. The agents
 are `Agents` in `packages/lntt/src/review/asking.ts` (one agent run, and what keeps an agent
 from starting), its live layer in `packages/lntt/src/review/agents.ts` over the spawner, and

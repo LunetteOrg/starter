@@ -6,15 +6,14 @@
 // read here, at the edge, and given to the adapter.
 
 import { env } from 'node:process'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Layer from 'effect/Layer'
 import { ProjectConfigLive } from '../config/load.ts'
-import { GhLive } from '../gh/gh.ts'
-import { SpawnerLive } from '../spawner.ts'
+import { FsLive } from '../platform/fs.ts'
+import { GhLive } from '../platform/gh.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { BoardStoreGitHub } from './adapters/github.ts'
 
 export const BoardLive = Layer.mergeAll(
   BoardStoreGitHub(env.GITHUB_REPOSITORY ? { repository: env.GITHUB_REPOSITORY } : {}).pipe(Layer.provide(GhLive)),
   ProjectConfigLive,
-).pipe(Layer.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)))
+).pipe(Layer.provide(Layer.mergeAll(SpawnerLive, FsLive)))

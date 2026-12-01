@@ -6,8 +6,8 @@
 import * as Config from 'effect/Config'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import { Gh } from '../gh/gh.ts'
-import { Git } from '../git/git.ts'
+import { Gh } from '../platform/gh.ts'
+import { Git } from '../platform/git.ts'
 import {
   type Base,
   type BaseFor,

@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { SpawnerLive } from '../src/spawner.ts'
+import { SpawnerLive } from '../src/platform/process.ts'
 import { drive as driveSteps, type Start, type Started, type startOrca } from '../src/worktree/hosts.ts'
 import { runSteps } from '../src/worktree/steps.ts'
 

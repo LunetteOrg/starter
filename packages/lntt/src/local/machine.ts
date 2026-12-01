@@ -7,11 +7,10 @@ import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Scope from 'effect/Scope'
-import { captured, onPath } from '../captured.ts'
-import { Git } from '../git/git.ts'
 import { appOf, liveWorktrees, PORTS, resolvedApp, slotIn, slotsOf } from '../local.ts'
+import { Git } from '../platform/git.ts'
+import { run as runProcess, start, which } from '../platform/process.ts'
 import { noTab, type Opening } from '../viewer.ts'
 
 // What a command of these refuses or cannot do: an app local.apps does not have, a viewer that
@@ -56,7 +55,7 @@ export const localApp = Effect.fnUntraced(function* (data: Record<string, unknow
 // of lntt: it throws.
 export const onPathOf = Effect.fnUntraced(function* (commands: string[]) {
   const unique = [...new Set(commands)]
-  const found = yield* Effect.forEach(unique, onPath, { concurrency: 'unbounded' })
+  const found = yield* Effect.forEach(unique, which, { concurrency: 'unbounded' })
   return (command: string) => {
     const at = unique.indexOf(command)
     if (at === -1) throw new Error(`${command} was not looked for on the PATH: add it to the commands asked`)
@@ -66,8 +65,7 @@ export const onPathOf = Effect.fnUntraced(function* (commands: string[]) {
 
 // Runs a viewer's command to its end; one that fails is a LocalFailed with what it printed.
 const run = Effect.fnUntraced(function* (command: string, args: string[]) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const said = yield* captured(spawner, command, args)
+  const said = yield* runProcess(command, args)
   if (said.code !== 0) {
     const output = [said.out, said.err].filter(Boolean).join('\n')
     return yield* new LocalFailed({ message: `${command} ${args[0]} failed${output ? `: ${output}` : ''}` })
@@ -90,20 +88,15 @@ export const open = Effect.fnUntraced(function* (opening: Opening) {
     yield* run(opening.command, opening.args)
     return
   }
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const own = yield* Scope.make()
-  const letGo = yield* spawner
-    .spawn(
-      ChildProcess.make(opening.command, opening.args, {
-        stdin: 'ignore',
-        stdout: 'ignore',
-        stderr: 'ignore',
-        detached: true,
-      }),
-    )
-    .pipe(
-      Scope.provide(own),
-      Effect.map((handle) => handle.unref),
-    )
+  const letGo = yield* start(opening.command, opening.args, {
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+    detached: true,
+  }).pipe(
+    Scope.provide(own),
+    Effect.map((handle) => handle.unref),
+  )
   yield* letGo.pipe(Effect.ignore)
 })

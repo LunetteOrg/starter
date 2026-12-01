@@ -5,7 +5,7 @@
 
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import { Gh, type WorkflowRun } from '../gh/gh.ts'
+import { Gh, type WorkflowRun } from '../platform/gh.ts'
 
 export interface ProvedInput {
   repo: string

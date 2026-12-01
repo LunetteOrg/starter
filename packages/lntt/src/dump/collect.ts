@@ -8,9 +8,7 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
-import { captured } from '../captured.ts'
 import { loadConfig } from '../config/load.ts'
 import {
   type DumpFacts,
@@ -28,6 +26,7 @@ import {
   stoppedAfter,
   versionIn,
 } from '../dump.ts'
+import { run, start } from '../platform/process.ts'
 import { PackageDir } from '../sync/project.ts'
 
 type Env = Record<string, string | undefined>
@@ -77,8 +76,7 @@ export const lnttPackage = Effect.gen(function* () {
 
 // `<command> --version`, its version; null when it does not run, or not within five seconds.
 const versionOf = Effect.fnUntraced(function* (command: string) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const said = yield* captured(spawner, command, ['--version']).pipe(
+  const said = yield* run(command, ['--version']).pipe(
     Effect.timeoutOption(Duration.seconds(5)),
     Effect.orElseSucceed(() => ({ _tag: 'None' }) as const),
   )
@@ -88,8 +86,7 @@ const versionOf = Effect.fnUntraced(function* (command: string) {
 
 // The git remotes of the project at `root`; none when git cannot tell.
 const remotesOf = Effect.fnUntraced(function* (root: string) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const said = yield* captured(spawner, 'git', ['remote', '-v'], root).pipe(Effect.option)
+  const said = yield* run('git', ['remote', '-v'], { cwd: root }).pipe(Effect.option)
   return said._tag === 'Some' && said.value.code === 0 ? remotesIn(said.value.out) : []
 })
 
@@ -149,15 +146,16 @@ const projectFacts = Effect.fnUntraced(function* (root: string) {
 // `timeoutMs` (default 10 minutes), or once its output passes OUTPUT_LIMIT: its process group is
 // released with the command's scope, and what it printed until then is kept.
 export const runFailing = Effect.fnUntraced(function* (argv: string[], cwd: string, timeoutMs = 10 * 60 * 1000) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const chunks: string[] = []
   let bytes = 0
   const decoder = new TextDecoder()
   const ran = yield* Effect.scoped(
     Effect.gen(function* () {
-      const child = yield* spawner.spawn(
-        ChildProcess.make('sh', ['-c', 'exec "$@" 2>&1', 'sh', ...argv], { cwd, stdin: 'ignore', stderr: 'ignore' }),
-      )
+      const child = yield* start('sh', ['-c', 'exec "$@" 2>&1', 'sh', ...argv], {
+        cwd,
+        stdin: 'ignore',
+        stderr: 'ignore',
+      })
       const read = Stream.runForEachWhile(child.stdout, (chunk) =>
         Effect.sync(() => {
           bytes += chunk.length

@@ -1,12 +1,3 @@
-// `lntt ci local` on Effect: the project's CI on this machine, from the provider's own
-// configuration. The arguments are parsed at the edge (src/ci/cli.ts); here the event is read from
-// git, the jobs from the workflows, the ci:local lock is taken as a resource of the command's scope,
-// and the jobs run (src/ci/runner.ts). An interrupt starts nothing more, stops the running step's
-// process group, gives the lock back and exits 130, with no report of a run cut short
-// (docs/adr/effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits).
-
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
@@ -15,13 +6,14 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { defaultBranch, projectBase, remoteRef } from '../base/base.ts'
 import { CANDIDATE_PREFIX } from '../branch.ts'
-import { onPath } from '../captured.ts'
 import { ProjectConfig, projectConfigIn } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { ghAt } from '../gh/gh.ts'
-import { Git, GitLive, gitAt } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { GhLive } from '../platform/gh.ts'
+import { Git, GitLive } from '../platform/git.ts'
+import { SpawnerLive, which } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { circleciJobs } from './circleci.ts'
 import { candidateConfigOf, ciConfigOf } from './config.ts'
 import { containerArgs, eventPayload, neededTools } from './container.ts'
@@ -111,7 +103,7 @@ const run = Effect.fnUntraced(function* (input: LocalInput, root: string) {
     })
   }
   if (input.container) {
-    const missing = yield* Effect.filter(neededTools(jobs, only), (command) => Effect.map(onPath(command), (on) => !on))
+    const missing = yield* Effect.filter(neededTools(jobs, only), (command) => Effect.map(which(command), (on) => !on))
     if (missing.length > 0)
       return yield* new NotRun({ message: `container mode needs ${missing.join(', ')} on the PATH` })
     yield* fs.writeFileString(`${dir}/event.json`, eventPayload(event))
@@ -155,8 +147,8 @@ export const local = (input: LocalInput) =>
   reported(
     Effect.gen(function* () {
       const root = yield* Effect.flatMap(Git, (git) => git.root)
-      const atRoot = Layer.mergeAll(gitAt(root), ghAt(root), projectConfigIn(root))
-      return yield* command(input, root).pipe(Effect.provide(atRoot))
+      const atRoot = Layer.mergeAll(GhLive, projectConfigIn(root))
+      return yield* command(input, root).pipe(Effect.provide(atRoot), Effect.provideService(WorkingDir, root))
     }),
   )
 
@@ -190,7 +182,7 @@ const interruptible = <A, E, R>(command: Effect.Effect<A, E, R>) =>
 
 // The services on the machine.
 const Live = Layer.mergeAll(GitLive, MachineLive, CiProcessesLive).pipe(
-  Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
+  Layer.provideMerge(Layer.mergeAll(SpawnerLive, FsLive)),
 )
 
 // Runs `lntt ci local` as the process's main program (src/run-command.ts): its exit code.

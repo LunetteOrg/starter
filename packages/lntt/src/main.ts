@@ -23,8 +23,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { board } from './board/cli/board.ts'
 import { exit } from './exit.ts'
+import { SpawnerLive } from './platform/process.ts'
 import { runCommand } from './run-command.ts'
-import { SpawnerLive } from './spawner.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),

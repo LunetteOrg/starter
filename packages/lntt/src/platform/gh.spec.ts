@@ -5,7 +5,8 @@ import * as PlatformError from 'effect/PlatformError'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
-import { Gh, GhError, ghAt } from './gh.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
+import { Gh, GhError, ghWith } from './gh.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -13,7 +14,7 @@ const encode = (text: string) => new TextEncoder().encode(text)
 function gh(
   answer: (args: string[]) => { out?: string; err?: string; code?: number } | 'missing' | 'refused',
   dir?: string,
-  options: Parameters<typeof ghAt>[1] = {},
+  options: Parameters<typeof ghWith>[0] = {},
 ) {
   const asked: string[][] = []
   const envs: (Record<string, unknown> | undefined)[] = []
@@ -57,8 +58,11 @@ function gh(
         unref: Effect.succeed(Effect.void),
       })
     })
-  const layer = ghAt(dir, options).pipe(
-    Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn))),
+  const layer = Layer.mergeAll(
+    ghWith(options).pipe(
+      Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn))),
+    ),
+    dir === undefined ? Layer.empty : Layer.succeed(WorkingDir)(dir),
   )
   return { asked, cwds, envs, extend, inputs, layer }
 }

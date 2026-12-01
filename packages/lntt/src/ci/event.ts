@@ -11,7 +11,7 @@
 import * as Effect from 'effect/Effect'
 import { candidateAt, localRef, repositoryDefault } from '../base/base.ts'
 import { repositoryOf } from '../base/names.ts'
-import { Git } from '../git/git.ts'
+import { Git } from '../platform/git.ts'
 
 export type EventName = 'pull_request' | 'push'
 

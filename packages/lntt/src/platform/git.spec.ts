@@ -5,15 +5,17 @@ import * as PlatformError from 'effect/PlatformError'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
-import { Git, GitError, GitLive, gitAt } from './git.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
+import { Git, GitError, GitLive, gitWith } from './git.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
-// git as a spawner in memory: what it was asked and where, and its answer by its arguments.
+// git as a spawner in memory: what it was asked and where, and its answer by its arguments; `dir`,
+// when given, is the WorkingDir.
 function git(
   answer: (args: string[]) => { out?: string; err?: string; code?: number } | 'missing',
   dir?: string,
-  options?: Parameters<typeof gitAt>[1],
+  options?: Parameters<typeof gitWith>[0],
 ) {
   const asked: string[][] = []
   const cwds: (string | undefined)[] = []
@@ -47,8 +49,11 @@ function git(
         unref: Effect.succeed(Effect.void),
       })
     })
-  const layer = (dir === undefined && options === undefined ? GitLive : gitAt(dir, options)).pipe(
-    Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn))),
+  const layer = Layer.mergeAll(
+    (options === undefined ? GitLive : gitWith(options)).pipe(
+      Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn))),
+    ),
+    dir === undefined ? Layer.empty : Layer.succeed(WorkingDir)(dir),
   )
   return { asked, cwds, envs, layer }
 }
@@ -261,7 +266,7 @@ describe('Git on the machine', () => {
         ['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'],
         ['git', 'remote', 'get-url', 'origin'],
       ])
-      assert.deepStrictEqual(g.cwds, ['/repo', '/repo', '/repo', '/repo'], 'git runs in the directory gitAt names')
+      assert.deepStrictEqual(g.cwds, ['/repo', '/repo', '/repo', '/repo'], 'git runs in the WorkingDir')
     }).pipe(Effect.provide(g.layer))
   })
 
@@ -289,11 +294,8 @@ describe('Git on the machine', () => {
         ['git', 'remote', 'get-url', 'origin'],
         ['git', 'branch', '-m', 'feat/1/x'],
       ])
-      assert.deepStrictEqual(
-        g.cwds,
-        [undefined, undefined, undefined, undefined],
-        'GitLive runs in the current directory',
-      )
+      const here = process.cwd()
+      assert.deepStrictEqual(g.cwds, [here, here, here, here], "the WorkingDir is the process's directory by default")
     }).pipe(Effect.provide(g.layer))
   })
 })

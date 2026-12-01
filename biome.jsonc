@@ -48,7 +48,12 @@
     // each folder imports only what the record's table allows. A spec imports what it tests and
     // its harness, so the folder rules leave the specs out.
     {
-      "includes": ["packages/lntt/src/board/**", "packages/lntt/src/main.ts"],
+      "includes": [
+        "packages/lntt/src/board/**",
+        "packages/lntt/src/platform/**",
+        "packages/lntt/src/ports/**",
+        "packages/lntt/src/main.ts"
+      ],
       "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } }
     },
     {
@@ -125,8 +130,7 @@
       }
     },
     {
-      // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. Gh comes from gh/
-      // until #364 moves it to platform/: removed by #364.
+      // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect.
       "includes": ["packages/lntt/src/board/adapters/**", "!**/*.spec.ts", "!**/*.test.ts"],
       "linter": {
         "rules": {
@@ -142,7 +146,6 @@
                       "!../ports/**",
                       "!../../ports/**",
                       "!../../platform/**",
-                      "!../../gh/gh.ts",
                       "node:*"
                     ],
                     "message": "adapters/ import domain/, ports/, the shared src/ports/, platform/ and Effect (docs/adr/lntt-architecture.md)"
@@ -176,6 +179,48 @@
                       "@effect/**"
                     ],
                     "message": "cli/ imports domain/, ports/ and Effect's CLI; app/ and live.ts with import() (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The shared src/ports/: Effect, nothing of lntt.
+      "includes": ["packages/lntt/src/ports/**", "!**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**", "node:*", "@effect/**"],
+                    "message": "the shared src/ports/ imports Effect, nothing of lntt (docs/adr/lntt-architecture.md)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // platform/: platform/, the shared src/ports/, Effect; no area.
+      "includes": ["packages/lntt/src/platform/**", "!**/*.spec.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**", "!../ports/**", "node:*"],
+                    "message": "platform/ imports platform/, the shared src/ports/ and Effect, no area (docs/adr/lntt-architecture.md)"
                   }
                 ]
               }

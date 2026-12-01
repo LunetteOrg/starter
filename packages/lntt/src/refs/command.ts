@@ -6,10 +6,10 @@ import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { exit } from '../exit.ts'
-import { GhLive } from '../gh/gh.ts'
-import { GitLive } from '../git/git.ts'
+import { GhLive } from '../platform/gh.ts'
+import { GitLive } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { resolveRefs } from './resolve.ts'
 
 // A command as refs-cli.ts parsed it: the text, and whether only the cache is read.

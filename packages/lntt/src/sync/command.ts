@@ -4,14 +4,12 @@
 // The logic reaches the machine only through services: the file system (FileSystem, Path) and
 // the terminal (Console). src/sync/command.spec.ts runs it on their in-memory layers.
 
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import { loadConfig } from '../config/load.ts'
 import { exit } from '../exit.ts'
+import { FsLive } from '../platform/fs.ts'
 import { runCommand } from '../run-command.ts'
 import { guide, sharedSkills, syncProject } from './project.ts'
 
@@ -55,7 +53,7 @@ export const command = (parsed: SyncCommand) =>
     }),
   )
 
-const Live = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+const Live = FsLive
 
 // Runs a command as the process's main program (src/run-command.ts).
 export function runSync(parsed: SyncCommand): Promise<never> {

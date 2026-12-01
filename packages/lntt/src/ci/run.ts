@@ -113,7 +113,7 @@ const running = new Set<{ stop: () => void; done: Promise<unknown> }>()
 const live = async () => {
   const [Layer, { SpawnerLive }, { MachineLive }] = await Promise.all([
     import('effect/Layer'),
-    import('../spawner.ts'),
+    import('../platform/process.ts'),
     import('./machine.ts'),
   ])
   return Layer.merge(SpawnerLive, MachineLive)

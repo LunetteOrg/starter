@@ -15,8 +15,9 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FiberSet from 'effect/FiberSet'
 import * as FileSystem from 'effect/FileSystem'
-import { ChildProcess, type ChildProcessSpawner } from 'effect/process'
+import type { ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
+import { start } from '../platform/process.ts'
 
 export type Env = Record<string, string | undefined>
 
@@ -90,7 +91,7 @@ export const orcaSubagents = Effect.fnUntraced(function* (cwd: string, every: Du
   const send = (event: Record<string, unknown>) =>
     Effect.scoped(
       Effect.flatMap(
-        ChildProcess.make('sh', [script], {
+        start('sh', [script], {
           env,
           extendEnv: false,
           stdin: Stream.make(new TextEncoder().encode(JSON.stringify(event))),

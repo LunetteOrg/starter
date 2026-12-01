@@ -8,8 +8,6 @@
 // configured place is shared by clones, so it holds a folder per repository, `<org>/<repo>`.
 
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Digest from 'effect/crypto/Digest'
 import * as Data from 'effect/Data'
@@ -21,7 +19,8 @@ import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import { loadOperator, ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { mainCheckout, slugOf } from '../config/operator.ts'
-import { Git, GitLive } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Git, GitLive } from '../platform/git.ts'
 import { ledgerPathIn, statePathIn } from '../review-store.ts'
 
 export interface PlaceInput {
@@ -173,11 +172,9 @@ export const placeOf = Effect.fnUntraced(function* (home: string) {
   return placed
 })
 
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
-
 // What placeOf needs, on the machine.
 export const PlaceLive = Layer.mergeAll(
   ProjectConfigLive,
   GitLive.pipe(Layer.provide(NodeChildProcessSpawner.layer)),
   Digest.layerWebCrypto,
-).pipe(Layer.provideMerge(NodeLive))
+).pipe(Layer.provideMerge(FsLive))

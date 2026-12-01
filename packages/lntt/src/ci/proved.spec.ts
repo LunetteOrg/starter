@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import { Gh, GhError } from '../gh/gh.ts'
+import { Gh, GhError } from '../platform/gh.ts'
 import { type ProvedInput, proved } from './proved.ts'
 
 const R = 'acme/app'

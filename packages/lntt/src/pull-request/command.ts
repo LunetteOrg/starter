@@ -1,16 +1,10 @@
-// `lntt pr block` on Effect (docs/adr/effect-in-lntt.md): the empty retrospective block of the
-// project's configuration. src/pull-request-cli.ts parses the arguments and loads this module when
-// the command runs. The configuration is ProjectConfig, found from the directory it runs in: none
-// is the defaults, one that does not validate is said; the block goes to the terminal (Console).
-
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ProjectConfig, projectConfigIn } from '../config/load.ts'
 import { exit } from '../exit.ts'
+import { FsLive } from '../platform/fs.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
 import { runCommand } from '../run-command.ts'
 
@@ -31,10 +25,5 @@ export const block = Effect.gen(function* () {
 
 // Runs the command as the process's main program (src/run-command.ts).
 export function runBlock(cwd: string): Promise<never> {
-  return runCommand(
-    block.pipe(
-      Effect.map(exit),
-      Effect.provide(projectConfigIn(cwd).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))),
-    ),
-  )
+  return runCommand(block.pipe(Effect.map(exit), Effect.provide(projectConfigIn(cwd).pipe(Layer.provide(FsLive)))))
 }

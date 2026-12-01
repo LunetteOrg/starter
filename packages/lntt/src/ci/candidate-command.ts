@@ -1,12 +1,3 @@
-// `lntt ci candidate` and `lntt ci proved` on Effect, over the Gh, Board and Git services
-// (src/ci/candidate.ts, src/ci/proved.ts). The arguments and the environment are read at the edge
-// (src/ci/cli.ts); here they become the layers the automation runs on: gh with the repository's
-// token, a second Gh with the Projects token for the board, git on the local clone authenticated
-// through its environment in Actions, and in a dry run the layers that print the writes and the
-// push instead of making them.
-
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
@@ -15,10 +6,12 @@ import * as Layer from 'effect/Layer'
 import * as Predicate from 'effect/Predicate'
 import { ProjectConfig, ProjectConfigLive } from '../config/load.ts'
 import { exit } from '../exit.ts'
-import { Gh, ghAt } from '../gh/gh.ts'
-import { Git, gitAt } from '../git/git.ts'
+import { FsLive } from '../platform/fs.ts'
+import { Gh, GhLive, ghWith } from '../platform/gh.ts'
+import { Git, GitLive, gitWith } from '../platform/git.ts'
+import { SpawnerLive } from '../platform/process.ts'
+import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import {
   type CandidateConfig,
   gitAuthEnv,
@@ -149,18 +142,18 @@ export const candidate = Effect.fnUntraced(function* (input: CandidateInput) {
   return 0
 })
 
-// The services of a run of the automation from `cwd`: gh, the board's gh (the Projects token in a
+// The services of a run of the automation, in the WorkingDir: gh, the board's gh (the Projects token in a
 // workflow that has one, none in a workflow without it, the operator's own gh in a terminal), and
 // git on the clone; a dry run prints the writes and the push through `log`.
-export const candidateLayers = (input: Pick<CandidateInput, 'env' | 'cwd' | 'dryRun' | 'log'>) => {
+export const candidateLayers = (input: Pick<CandidateInput, 'env' | 'dryRun' | 'log'>) => {
   const dryRun = input.dryRun ? { dryRun: input.log } : {}
-  const gh = ghAt(input.cwd, dryRun)
+  const gh = ghWith(dryRun)
   const boardGh = pickBoard(input.env.PROJECTS_GH_TOKEN, Boolean(input.env.GITHUB_ACTIONS), gh, (token) =>
-    ghAt(input.cwd, { token, ...dryRun }),
+    ghWith({ token, ...dryRun }),
   )
   // Board holds the Gh its own layer gives, apart from the repository's.
   const boardLayer = boardGh ? Board.over(boardGh) : Board.none
-  return Layer.mergeAll(gh, boardLayer, gitAt(input.cwd, { env: gitAuthEnv(input.env), ...dryRun }))
+  return Layer.mergeAll(gh, boardLayer, gitWith({ env: gitAuthEnv(input.env), ...dryRun }))
 }
 
 export interface ProvedCommandInput {
@@ -227,9 +220,7 @@ export const reported = <R>(command: Effect.Effect<number, unknown, R>) =>
   )
 
 // What every command here runs on: the spawner, the file system, the configuration.
-const Machine = Layer.mergeAll(ProjectConfigLive).pipe(
-  Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)),
-)
+const Machine = Layer.mergeAll(ProjectConfigLive).pipe(Layer.provideMerge(Layer.mergeAll(SpawnerLive, FsLive)))
 
 // Runs a command as the process's main program (src/run-command.ts): its exit code.
 export const runCandidate = (input: CandidateInput): Promise<never> =>
@@ -237,6 +228,7 @@ export const runCandidate = (input: CandidateInput): Promise<never> =>
     reported(candidate(input)).pipe(
       Effect.map(exit),
       Effect.provide(candidateLayers(input).pipe(Layer.provideMerge(Machine))),
+      Effect.provideService(WorkingDir, input.cwd),
     ),
   )
 
@@ -244,6 +236,7 @@ export const runProved = (input: ProvedCommandInput): Promise<never> =>
   runCommand(
     reported(proved(input)).pipe(
       Effect.map(exit),
-      Effect.provide(Layer.mergeAll(ghAt(input.cwd), gitAt(input.cwd)).pipe(Layer.provideMerge(Machine))),
+      Effect.provide(Layer.mergeAll(GhLive, GitLive).pipe(Layer.provideMerge(Machine))),
+      Effect.provideService(WorkingDir, input.cwd),
     ),
   )

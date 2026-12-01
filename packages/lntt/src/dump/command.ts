@@ -1,13 +1,3 @@
-// `lntt dump` on Effect (docs/adr/effect-in-lntt.md): what a report on Lunette needs, collected and
-// redacted (src/dump/collect.ts), printed as Markdown or (--json) one JSON object. src/issue-cli.ts
-// parses its arguments (a usage error exits 2 before Effect loads), reads the session at the edge
-// and loads this module when the command runs.
-//
-// The logic reaches the machine only through services: the files (FileSystem, Path), the processes
-// (the spawner) and the terminal (Console). src/dump/command.spec.ts runs it on in-memory layers.
-
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
-import * as NodePath from '@effect/platform-node-shared/NodePath'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -15,9 +5,10 @@ import * as Path from 'effect/Path'
 import { findConfig } from '../config/load.ts'
 import { type Dump, renderDump } from '../dump.ts'
 import { exit, printed } from '../exit.ts'
+import { FsLive } from '../platform/fs.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { type Query, runQuery } from '../query.ts'
 import { runCommand } from '../run-command.ts'
-import { SpawnerLive } from '../spawner.ts'
 import { collectDump, type Machine, runFailing } from './collect.ts'
 
 // A command as src/issue-cli.ts parsed it, with what it read from the session. `failing`: the
@@ -87,7 +78,7 @@ export const queryOf = (parsed: DumpCommand, dump: Dump): Query => ({
   command: 'lntt dump',
 })
 
-const Live = Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, NodePath.layer)
+const Live = Layer.mergeAll(SpawnerLive, FsLive)
 
 // Runs a command as the process's main program (src/run-command.ts). With a query, the query runs
 // once the runner has let go of the signals; a configuration that does not validate then says so

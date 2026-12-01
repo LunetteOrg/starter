@@ -1,17 +1,18 @@
-// GitHub's CLI as a service of lntt's own (docs/adr/effect-in-lntt.md#services): what lntt's
-// modules on Effect read from GitHub, each a typed Effect. The live layer runs gh through Effect's
-// ChildProcessSpawner, in the current directory or the one ghAt names, so gh finds the repository
-// there; Gh.memory answers from a record, for a spec. The live layer takes a token (the candidate
+// GitHub's CLI, shared across areas (docs/adr/lntt-architecture.md#an-area-and-its-folders): what
+// lntt's modules on Effect read from GitHub, each a typed Effect. The live layer runs gh through
+// platform/process.ts, in the WorkingDir read on each call, so gh finds the repository there;
+// Gh.memory answers from a record, for a spec. The live layer takes a token (the candidate
 // automation's Projects token, a second layer of Gh) and a dry run, which prints a write's command
 // instead of running it; Gh.over runs the same operations over any runner, for a spec that answers
-// gh's arguments.
+// gh's arguments. An area's adapters reach GitHub here; its use cases reach it through the area's
+// own ports.
 
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ChildProcessSpawner } from 'effect/process'
-import { captured } from '../captured.ts'
+import { run as runProcess } from './process.ts'
 
 // gh exited non-zero, could not start, or answered what is not JSON (or a GraphQL answer with
 // errors): the command and what it said. `missing`: gh is not installed, so nothing could be asked.
@@ -129,9 +130,9 @@ export class Gh extends Context.Service<Gh, GhOperations>()('@lntt/lntt/gh/Gh') 
 // GitHub, which a dry run prints instead of making.
 export type GhRunner = (args: string[], options?: { input?: string; write?: boolean }) => Run<string>
 
-// gh on the machine, in `dir`, else in the current directory; with `token` as GH_TOKEN; in a dry run,
-// a write is printed through `dryRun` (`[dry-run] gh <args>`, then its stdin) and answers nothing.
-export const ghAt = (dir?: string, options: { token?: string; dryRun?: (line: string) => void } = {}) =>
+// gh on the machine, in the WorkingDir; with `token` as GH_TOKEN; in a dry run, a write is printed
+// through `dryRun` (`[dry-run] gh <args>`, then its stdin) and answers nothing.
+export const ghWith = (options: { token?: string; dryRun?: (line: string) => void } = {}) =>
   Layer.effect(Gh)(
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -147,7 +148,11 @@ export const ghAt = (dir?: string, options: { token?: string; dryRun?: (line: st
             return ''
           })
         }
-        return captured(spawner, 'gh', args, dir, input, env).pipe(
+        return runProcess('gh', args, {
+          ...(input === undefined ? {} : { input }),
+          ...(env === undefined ? {} : { env }),
+        }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.mapError(
             (error) =>
               new GhError({
@@ -268,8 +273,8 @@ function operations(runner: GhRunner): GhOperations {
   }
 }
 
-// gh on the machine, in the current directory.
-export const GhLive = ghAt()
+// gh on the machine, in the WorkingDir.
+export const GhLive = ghWith()
 
 // --- The candidate automation (src/ci/candidate.ts) and lntt ci proved (src/ci/proved.ts) -------
 //
