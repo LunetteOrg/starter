@@ -25,9 +25,6 @@
 //                             Ready-eligible or with what is missing; --apply moves the eligible
 //                             ones to board.fields.status.ready
 //
-//   lntt hook typecheck       removed in 0.6.5 (the typecheck is the pre-commit's): says to run
-//                             lntt sync, exit 0, to the Stop line a sync of 0.6.4 wrote
-//
 //   lntt refs [--cached] [<text>...]
 //                             the issue and pull request references of the text (the arguments,
 //                             else stdin) with their titles, from gh, cached for a day: one JSON
@@ -228,7 +225,6 @@ await finish(async () => {
   else if (args[0] === 'branch') await (await import('../src/branch-cli.ts')).main(args.slice(1))
   else if (args[0] === 'pr') await (await import('../src/pull-request-cli.ts')).main(args.slice(1))
   else if (args[0] === 'retro') await (await import('../src/retro-cli.ts')).main(args.slice(1))
-  else if (args[0] === 'hook') await (await import('../src/hook-cli.ts')).main(args.slice(1))
   else if (args[0] === 'refs') await (await import('../src/refs-cli.ts')).main(args.slice(1))
   else if (MAIN.has(args[0] ?? '')) await (await import('../src/main.ts')).main(args)
   else if (args[0] === 'check') await (await import('../src/check-cli.ts')).main(args.slice(1))

@@ -85,13 +85,6 @@ describe('a command that reads stdin waits for a writer that starts late and rea
     assert.match(r.stderr, /wip/)
   })
 
-  test('lntt hook typecheck', async () => {
-    const input = JSON.stringify({ session_id: 'late-writer', padding: 'x'.repeat(50) })
-    const r = await lateWriter(['hook', 'typecheck'], dir, input)
-    assert.equal(r.status, 0, r.stderr)
-    assert.match(r.stdout, /removed in 0\.6\.5/)
-  })
-
   test('lntt refs', async () => {
     const input = `${'x'.repeat(40)} and then C#5 at the end\n`
     const r = await lateWriter(['refs'], dir, input)
@@ -132,23 +125,6 @@ describe('a command that reads stdin waits for a writer that starts late and rea
     const r = await lateWriter(['answer', '20261015-090000-late', '-'], dir, reply, cleanEnv)
     assert.equal(r.status, 0, r.stderr)
     assert.equal(readFileSync(join(box, '20261015-090000-late.answer.md'), 'utf8'), reply)
-  })
-
-  test('lntt hook typecheck does not wait on a terminal', async () => {
-    // stdin is a pipe that never closes, which a terminal looks like to the hook.
-    const r = await new Promise<{ status: number | null }>((done) => {
-      const child = spawn(
-        process.execPath,
-        ['--import', 'data:text/javascript,process.stdin.isTTY=true', BIN, 'hook', 'typecheck'],
-        { cwd: dir, env: cleanEnv, stdio: ['pipe', 'ignore', 'ignore'] },
-      )
-      const stuck = setTimeout(() => child.kill(), 8000)
-      child.on('close', (status) => {
-        clearTimeout(stuck)
-        done({ status })
-      })
-    })
-    assert.equal(r.status, 0)
   })
 })
 

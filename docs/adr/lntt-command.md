@@ -41,10 +41,10 @@ lntt ci local | candidate | proved
   configuration's commands (`path`, `validate`, `get`, `set`, `operator`). For the others,
   `bin/lntt.ts` dispatches to `src/cli.ts` (`sync`, `guide`),
   `src/check-cli.ts`, `src/branch-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
-  `src/refs-cli.ts`, `src/hook-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
+  `src/refs-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
   `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
   Effect loads, and runs them on Effect from the group's folder (`src/check/`, `src/dump/`,
-  `src/hook/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+  `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -291,10 +291,9 @@ So:
       the generic unknown-property error. The key goes in `REMOVED`
       of `released-configs.test.ts`, and the release notes name it as a breaking change.
     - A removed command that the settings lines of an earlier `lntt sync` still call
-      answers for one release with what to do and exits 0, where a usage error would make
-      the line say to upgrade an `lntt` that is already current: `lntt hook typecheck` in
-      0.6.5 says to run `lntt sync`, which removes the line, and the release after drops
-      the command.
+      goes in the release that removes it, and the release notes name it with what to do:
+      run `lntt sync`, which removes the line. Until then the line fails as an unknown
+      command. `lntt hook typecheck`, which the Stop line of 0.6.4 calls, goes in 0.6.5.
 - **When the split's trigger fires**, the agent tools leave `@lntt/lntt` for a second
   command at its latest version, shipped with the plugin and through `npx`. The pinned
   group stays where it is. The skills become full files beside the agent tools and the
