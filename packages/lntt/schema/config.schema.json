@@ -922,7 +922,7 @@
     },
     "local": {
       "type": "object",
-      "description": "How the project runs on a developer's machine. It holds no key in this release: local.apps and local.infra were removed in 0.6.5.",
+      "description": "How the project runs on a developer's machine.",
       "additionalProperties": false,
       "properties": {}
     },
