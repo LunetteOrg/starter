@@ -78,7 +78,7 @@ export const addedLines = Effect.fnUntraced(function* (root: string, base: strin
       ),
     )
   const untracked = yield* git
-    .listFiles(root, { others: true })
+    .listFiles(root, { others: true, attrs: base })
     .pipe(Effect.mapError((error) => new CheckFailed({ message: error.message })))
   const counted: [string, number][] = []
   for (const f of untracked) {

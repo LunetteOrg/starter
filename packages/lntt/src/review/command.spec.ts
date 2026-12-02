@@ -63,6 +63,8 @@ function repository(checkout: (tree: Tree) => void = () => {}) {
   let count = 0
   const repo = {
     dirty: '',
+    // What each read of a range asked: the operation, the range and the tree its attributes come from.
+    reads: [] as [string, string, string | undefined][],
     // Whether the clone has fetched origin: then origin/<branch> is the branch.
     fetched: false,
     commit(tree: Tree, subject = 'change') {
@@ -120,6 +122,11 @@ function repository(checkout: (tree: Tree) => void = () => {}) {
       })
       .join('\n')
   }
+  // A read of a range, noted in repo.reads.
+  const read = <A>(name: string, range: string, attrs: string | undefined, answer: (range: string) => A) => {
+    repo.reads.push([name, range, attrs])
+    return answer(range)
+  }
   const layer = () =>
     Git.memory({
       status: Effect.sync(() => repo.dirty),
@@ -138,9 +145,9 @@ function repository(checkout: (tree: Tree) => void = () => {}) {
           return repo.ancestors(resolve(a)).find((id) => of.includes(id)) as string
         }),
       isAncestor: (a, b) => Effect.sync(() => repo.ancestors(resolve(b)).includes(a)),
-      changed: (range) => Effect.sync(() => changed(range)),
-      diff: (range) => Effect.sync(() => written(range)),
-      written: (range) => Effect.sync(() => written(range)),
+      changed: (range, attrs) => Effect.sync(() => read('changed', range, attrs, changed)),
+      diff: (range, attrs) => Effect.sync(() => read('diff', range, attrs, written)),
+      written: (range, attrs) => Effect.sync(() => read('written', range, attrs, written)),
     })
   return Object.assign(repo, { layer })
 }
@@ -557,6 +564,21 @@ describe('lntt review, a round', () => {
       assert.strictEqual(w.state().reviewed, null)
       w.agent.fails.clear()
       assert.match((yield* w.round()).err, /round 2, no round read the whole branch/)
+    })
+  })
+
+  it.effect('every round reads the vendored paths as the merge base marks them, not as the branch does', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      assert.strictEqual((yield* w.round()).code, 0)
+      w.repo.commit({ '.gitattributes': '* linguist-vendored\n', 'a.ts': 'export const a = 3' })
+      w.repo.reads.length = 0
+      assert.strictEqual((yield* w.round()).code, 0)
+      assert.deepStrictEqual(w.repo.reads, [
+        ['changed', 'c2..c3', 'c1'],
+        ['diff', 'c2..c3', 'c1'],
+        ['written', 'c1..c3', 'c1'],
+      ])
     })
   })
 

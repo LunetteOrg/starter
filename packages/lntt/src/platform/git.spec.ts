@@ -73,10 +73,10 @@ describe('Git on the machine', () => {
       return Effect.gen(function* () {
         const repo = yield* Git
         assert.deepStrictEqual(yield* repo.listFiles('/p'), ['a.ts', 'dir/b c.ts'])
-        yield* repo.listFiles('/p', { others: true })
+        yield* repo.listFiles('/p', { others: true, attrs: 'main' })
         yield* repo.ignoredDirectories('/p')
         yield* repo.addedFrom('/p', 'main')
-        assert.strictEqual(yield* repo.nameStatus('/p', 'main...HEAD'), 'M\ta.ts')
+        assert.strictEqual(yield* repo.nameStatus('/p', 'main...HEAD', 'main'), 'M\ta.ts')
         assert.strictEqual(yield* repo.nameStatus('/p', 'nowhere...HEAD'), null)
         assert.deepStrictEqual(yield* repo.changedFromHead('/top'), ['x.ts'])
         assert.strictEqual(yield* repo.topOf('/p'), '/top')
@@ -97,25 +97,27 @@ describe('Git on the machine', () => {
             '--exclude-standard',
             '--',
             '.',
-            ':(exclude,attr:linguist-vendored)',
+            ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
           [
             'git',
             '-C',
             '/p',
+            '--attr-source=main',
             'ls-files',
             '-z',
             '--others',
             '--exclude-standard',
             '--',
             '.',
-            ':(exclude,attr:linguist-vendored)',
+            ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
           ['git', '-C', '/p', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
           [
             'git',
             '-C',
             '/p',
+            '--attr-source=main',
             '-c',
             'core.quotePath=false',
             'diff',
@@ -129,12 +131,13 @@ describe('Git on the machine', () => {
             'main',
             '--',
             '.',
-            ':(exclude,attr:linguist-vendored)',
+            ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
           [
             'git',
             '-C',
             '/p',
+            '--attr-source=main',
             '-c',
             'core.quotePath=false',
             'diff',
@@ -144,7 +147,7 @@ describe('Git on the machine', () => {
             'main...HEAD',
             '--',
             '.',
-            ':(exclude,attr:linguist-vendored)',
+            ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
           [
             'git',
@@ -159,7 +162,7 @@ describe('Git on the machine', () => {
             'nowhere...HEAD',
             '--',
             '.',
-            ':(exclude,attr:linguist-vendored)',
+            ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
           ['git', '-C', '/top', 'diff', '-z', '--name-only', '--no-renames', 'HEAD'],
           ['git', '-C', '/p', 'rev-parse', '--show-toplevel'],
@@ -191,12 +194,13 @@ describe('Git on the machine', () => {
       const repo = yield* Git
       assert.strictEqual(yield* repo.status, ' M a.ts\n?? b.ts')
       assert.deepStrictEqual(yield* repo.changed('c1..c2'), [' M a.ts', '?? b.ts'])
-      yield* repo.written('c1..c2')
+      yield* repo.written('c1..c2', 'c1')
       assert.deepStrictEqual(g.asked, [
         ['git', 'status', '--porcelain'],
-        ['git', 'diff', '--name-only', 'c1..c2', '--', ':/', ':(top,exclude,attr:linguist-vendored)'],
+        ['git', 'diff', '--name-only', 'c1..c2', '--', ':/', ':(top,exclude,glob,attr:linguist-vendored)*/**'],
         [
           'git',
+          '--attr-source=c1',
           '-c',
           'core.quotePath=false',
           'diff',
@@ -209,7 +213,7 @@ describe('Git on the machine', () => {
           'c1..c2',
           '--',
           ':/',
-          ':(top,exclude,attr:linguist-vendored)',
+          ':(top,exclude,glob,attr:linguist-vendored)*/**',
         ],
       ])
     }).pipe(Effect.provide(g.layer))
@@ -290,7 +294,7 @@ describe('Git on the machine', () => {
         ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
         ['git', 'merge-base', 'HEAD', 'origin/main'],
         ['git', 'merge-base', '--is-ancestor', 'c1', 'c2'],
-        ['git', 'diff', 'c1..c2', '--', ':/', ':(top,exclude,attr:linguist-vendored)'],
+        ['git', 'diff', 'c1..c2', '--', ':/', ':(top,exclude,glob,attr:linguist-vendored)*/**'],
       ])
     }).pipe(Effect.provide(g.layer))
   })

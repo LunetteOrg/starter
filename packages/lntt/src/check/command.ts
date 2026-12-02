@@ -98,8 +98,9 @@ export const runArea = Effect.fnUntraced(function* (
   return yield* checkDecisions(options, yield* tree, { figures: check === undefined })
 })
 
-// The project read once, on first use, with `also` besides its files.
-const lazyTree = (root: string, also: string[] = []) => Effect.cached(projectTree(root, also))
+// The project read once, on first use, with `also` besides its files; with a base, the vendored
+// paths as the base marks them.
+const lazyTree = (root: string, also: string[] = [], base?: string) => Effect.cached(projectTree(root, also, base))
 
 // The text the body area's retrospective check reads: stdin for `-`, else the pull request named,
 // else the current branch's, read with gh. A candidate's block is not in its body, which the
@@ -173,14 +174,14 @@ export const results = Effect.fnUntraced(function* (parsed: CheckCommand) {
     ])
   }
   if (parsed.kind === 'all') {
-    const tree = yield* lazyTree(root)
+    const tree = yield* lazyTree(root, [], parsed.base)
     const all: Result[] = []
     for (const area of AREAS) all.push(...(yield* runArea(area, undefined, [], options, tree)))
     return all
   }
   if (parsed.area === 'body' && parsed.body !== undefined) options.body = yield* readBody(parsed.body, loaded.data)
   const also = parsed.check === 'numbers' ? parsed.files : []
-  return yield* runArea(parsed.area, parsed.check, parsed.files, options, yield* lazyTree(root, also))
+  return yield* runArea(parsed.area, parsed.check, parsed.files, options, yield* lazyTree(root, also, parsed.base))
 }, Effect.scoped)
 
 // What a command ends with: its results, and its exit code, null when a query is still to print.
@@ -253,7 +254,7 @@ export const ChecksLive = Layer.effect(Checks)(
     return Checks.of({
       lenses: (areas, { root, data, base }) =>
         Effect.gen(function* () {
-          const tree = yield* lazyTree(root)
+          const tree = yield* lazyTree(root, [], base)
           const out: Record<string, string> = {}
           for (const area of areas) {
             out[area] = formatJson(yield* runArea(area, undefined, [], { root, data, base, coverage: false }, tree))

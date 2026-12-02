@@ -481,7 +481,7 @@ export function parseNameStatus(text: string): Touched[] {
 
 // What the branch changes from the merge base with `base`; null when that diff does not run.
 const diffOf = Effect.fnUntraced(function* (root: string, base: string) {
-  const status = yield* (yield* Git).nameStatus(root, `${base}...HEAD`).pipe(Effect.orElseSucceed(() => null))
+  const status = yield* (yield* Git).nameStatus(root, `${base}...HEAD`, base).pipe(Effect.orElseSucceed(() => null))
   return status === null ? null : parseNameStatus(status)
 })
 

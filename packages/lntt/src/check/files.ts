@@ -23,10 +23,11 @@ export function keptFiles(listed: string[], stubs: string[]): string[] {
   return [...new Set(listed)].filter((f) => !skip.some((dir) => f.startsWith(`${dir}/`))).sort()
 }
 
-// The project's files as git lists them, before the working tree is looked at.
-export const listedFiles = Effect.fnUntraced(function* (root: string) {
+// The project's files as git lists them, before the working tree is looked at; with `attrs`, the
+// vendored paths as the tree of `attrs` marks them (the base of a comparison).
+export const listedFiles = Effect.fnUntraced(function* (root: string, attrs?: string) {
   const listed = yield* (yield* Git)
-    .listFiles(root)
+    .listFiles(root, attrs === undefined ? {} : { attrs })
     .pipe(
       Effect.mapError(
         () => new CheckFailed({ message: `git cannot list the files of ${root}: lntt check reads a git repository` }),
@@ -36,6 +37,6 @@ export const listedFiles = Effect.fnUntraced(function* (root: string) {
 })
 
 // The project read: its files, and `also`, the paths a command names besides them.
-export const projectTree = Effect.fnUntraced(function* (root: string, also: string[] = []) {
-  return yield* readTree(root, yield* listedFiles(root), also)
+export const projectTree = Effect.fnUntraced(function* (root: string, also: string[] = [], attrs?: string) {
+  return yield* readTree(root, yield* listedFiles(root, attrs), also)
 })
