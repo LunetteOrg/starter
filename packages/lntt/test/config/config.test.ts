@@ -104,32 +104,25 @@ describe('the command line', () => {
   }
 })
 
+// local.apps and local.infra were removed with no replacement: for one release the error names
+// the key, the release and what to do (docs/adr/lntt-command.md).
 describe('the local section', () => {
-  const web = {
-    description: 'The members site',
-    port: 5173,
-    url: 'http://localhost:{port}',
-    readyPath: '/',
-    commands: { start: { run: 'pnpm --filter @demo/web dev --port {port}', description: 'Dev server' } },
-    env: { APP_ORIGIN: 'http://localhost:{port}' },
-    signIn: { test: 'apps/web/e2e/auth.setup.ts', doc: 'docs/process/local.md#web' },
-    users: { member: { login: 'member@demo.test', role: 'member' } },
+  for (const [key, value, read] of [
+    ['apps', { web: { port: 5173, url: 'http://localhost:{port}' } }, 'lntt local app and the run-local skill'],
+    ['infra', { up: 'pnpm infra:up' }, 'the run-local skill'],
+  ] as const) {
+    test(`local.${key} fails validation with what to do`, () => {
+      write('.agents/config.jsonc', JSON.stringify({ local: { [key]: value } }))
+      assert.throws(
+        () => loadConfig(root),
+        new RegExp(`/local local\\.${key} was removed in 0\\.6\\.5, with ${read} that read it: delete it`),
+      )
+    })
   }
 
-  test('describes each app: commands, base port, URL, sign-in pointers, seeded users', () => {
-    write('.agents/config.jsonc', JSON.stringify({ local: { infra: { up: 'pnpm infra:up' }, apps: { web } } }))
-    assert.equal(getValue(loadConfig(root).data, 'local.apps.web.commands.start.run'), web.commands.start.run)
-  })
-
-  test('has no place for a password: how to sign in is the test or docs/process/local.md', () => {
-    const users = { member: { login: 'm@x', password: 'x' } }
-    write('.agents/config.jsonc', JSON.stringify({ local: { apps: { web: { ...web, users } } } }))
-    assert.throws(() => loadConfig(root), /password/)
-  })
-
-  test('an app needs a base port, a URL and a start command', () => {
-    write('.agents/config.jsonc', JSON.stringify({ local: { apps: { web: { url: 'http://localhost:{port}' } } } }))
-    assert.throws(() => loadConfig(root), /port|commands/)
+  test('an empty local section validates', () => {
+    write('.agents/config.jsonc', JSON.stringify({ local: {} }))
+    assert.deepEqual(loadConfig(root).data.local, {})
   })
 })
 

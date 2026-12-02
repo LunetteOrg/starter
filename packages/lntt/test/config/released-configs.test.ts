@@ -73,7 +73,11 @@ function absentFromAll(lists: string[][]): string[] {
 // Keys a release set and the current schema removed on purpose: no project but the starter
 // set them. The fixture of that release keeps them (its tag's schema knew them); they are
 // dropped before it is validated against the current schema.
-const REMOVED = [['local', 'hooks']]
+const REMOVED = [
+  ['local', 'hooks'],
+  ['local', 'apps'],
+  ['local', 'infra'],
+]
 
 function withoutRemoved(content: string): string {
   const data = jsonc.parse(content) as Node

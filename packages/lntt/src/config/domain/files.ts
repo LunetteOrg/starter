@@ -73,6 +73,13 @@ const REMOVED_KEYS: Record<string, Record<string, string>> = {
   '/local': {
     hooks:
       "local.hooks was removed in 0.6.5 (local.hooks.typecheck, and local.hooks.format before it): delete it, the typecheck and the formatting are the pre-commit's",
+    apps: 'local.apps was removed in 0.6.5, with lntt local app and the run-local skill that read it: delete it',
+    infra: 'local.infra was removed in 0.6.5, with the run-local skill that read it: delete it',
+  },
+  // The operator profile (schema/operator.schema.json).
+  '/workspace': {
+    viewers: 'workspace.viewers was removed in 0.6.5, with lntt viewer that read it: delete it',
+    browsers: 'workspace.browsers was removed in 0.6.5, with lntt browser that read it: delete it',
   },
 }
 
