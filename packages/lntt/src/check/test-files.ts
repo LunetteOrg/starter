@@ -1,7 +1,7 @@
 // The project's tests as `tests.levels` describes them: which files are tests, the level
 // each sits at, and which tests run a given source file (from imports, read from the project as
-// read, src/check/tree.ts; coverage refines that in src/check/tests.ts). Shared by `lntt check
-// tests` and by `mutate`. Plain: the paths' functions are Effect's Path, given.
+// read, src/check/tree.ts; coverage refines that in src/check/tests.ts). Read by `lntt check
+// tests` and by lntt review. Plain: the paths' functions are Effect's Path, given.
 
 import type * as Path from 'effect/Path'
 import { matchesGlob } from './glob.ts'
@@ -18,7 +18,6 @@ export interface Level {
   run: string | null
   coverage: string | null
   cwd: string
-  repeat: number
   timeoutSeconds: number
 }
 
@@ -55,7 +54,6 @@ export function testsConfig(data: Record<string, unknown>): TestsConfig {
       run: (l.run as string | undefined) ?? null,
       coverage: (l.coverage as string | undefined) ?? null,
       cwd: (l.cwd as string | undefined) ?? '.',
-      repeat: (l.repeat as number | undefined) ?? 1,
       timeoutSeconds: (l.timeoutSeconds as number | undefined) ?? 120,
     })),
     rules: (tests.rules ?? []).map((r) => ({

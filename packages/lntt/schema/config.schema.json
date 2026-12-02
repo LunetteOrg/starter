@@ -1199,7 +1199,7 @@
         "run": {
           "type": "string",
           "minLength": 1,
-          "description": "The command that runs test files of this level, from `cwd`; {files} is replaced by the files, relative to `cwd`, shell-quoted. Exit 0 when they pass. Read by lntt check tests mutate."
+          "description": "The command that runs test files of this level, from `cwd`; {files} is replaced by the files, relative to `cwd`, shell-quoted. Exit 0 when they pass. For whoever runs the level by hand; lntt runs coverage, not run."
         },
         "coverage": {
           "type": "string",
@@ -1211,15 +1211,10 @@
           "minLength": 1,
           "description": "Folder, from the project root, where run and coverage start. Default the root."
         },
-        "repeat": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "How many times in a row a mutation run executes the tests (a browser test that is flaky once passes by luck). Default 1."
-        },
         "timeoutSeconds": {
           "type": "integer",
           "minimum": 1,
-          "description": "How long the command may take for one test file, in a mutation run and in a coverage run; a file that outlasts it in a mutation run is reported as a hang. Default 120."
+          "description": "How long the coverage command may take for one test file in a run of lntt check tests touched. Default 120."
         }
       }
     },

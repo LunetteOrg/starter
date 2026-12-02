@@ -84,7 +84,7 @@ export default await commitlintConfig()
 `lntt sync` writes the managed block of `AGENTS.md` from
 [`agents/block.md`](./agents/block.md), and a stub of each shared skill the package
 ships ([`skills/`](./skills/): `commit-message`, `coordinate`, `decisions`,
-`github-board`, `mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`) into
+`github-board`, `plan-round`, `retrospective`, `review`, `roadmap`) into
 `.agents/skills/` and `.claude/skills/`; commit them. A stub holds the
 skill's frontmatter, for discovery, and the instruction to load its guide:
 
@@ -142,7 +142,6 @@ lntt check decisions board-refs docs/product/pricing.md # the board references o
 lntt check decisions numbers docs/adr/review-agents.md  # every line carrying a figure
 lntt check tests                                        # levels, focus, rules (touched needs --base)
 lntt check tests touched --base main                    # the changed lines and the tests that run them
-lntt check tests mutate src/a.ts:12 --text='a > b' --to='a < b' --test test/a.test.ts   # does it fail?
 lntt check cite docs/adr/review-agents.md:12 a.ts:40    # what is on those lines
 lntt check --json                                       # one JSON line per result
 ```
@@ -200,20 +199,11 @@ project's check.
   its `anchor`; a rule with `assertedBy` is cited, not checked.
 - **touched** (`--base`): per changed source file, the tests that run its changed lines
   (from the `coverage` command of their level, an lcov file at `{out}/lcov.info`) and
-  the lines no test runs; without `coverage`, the tests that import the file. A round of
-  `lntt review` runs no coverage: it gets the tests that import the file.
-- **mutate** `path:line --text=<on that line> --to=<mutated> --test=<test file>`, a tool run
-  by hand (the `mutation-check` skill), never by a review round: applied in a scratch git
-  worktree (the head and the uncommitted files, dependencies shared; the working tree is
-  never written), runs the test files you name with `--test` (once or more, required), one
-  at a time, each with the `run` command of its level (`repeat` times in a row) and its own
-  `timeoutSeconds`. The first test that fails ends the run; one that outlasts
-  `timeoutSeconds` is run again without the mutation, and counts as killed only if that run
-  passes. `PASS` is killed (the failing test and its message), `FAIL` survived (with the
-  files that passed), `NOT RUN` when the text is not once on the line, a `--test` is not a
-  file of the project or sits in no level, the tests fail or hang without the mutation, or
-  a level's `run` has no `{files}`. Write `--text=...` with the `=` when the text starts
-  with `-`.
+  the lines no test runs; without `coverage`, the tests that import the file. Coverage
+  runs in a scratch git worktree (the head and the uncommitted files, dependencies shared;
+  the working tree is never written), each test file in a command of its own for at most
+  its level's `timeoutSeconds`. A round of `lntt review` runs no coverage: it gets the
+  tests that import the file.
 
 `cite` reads the working tree: the text of each line, or `FAIL` when the file or the
 line does not exist.
@@ -491,9 +481,8 @@ A round, on a clean working tree:
    clean at the head). A finding on a line past the end of its file is refuted there,
    with no verifier; the others take the line's text to their verifiers. A file that is
    not there goes to the verifiers: the change may delete it.
-   **No test runs** in a round: a `tests` note that ends with
-   ``mutate: `text` => `mutated` `` is a mutation for the author to run by hand
-   (`lntt check tests mutate`); a finding with one is verified like any other.
+   **No test runs** in a round: a `tests` note says in words which change to a line no
+   test would catch, and is verified like any other finding.
 5. **Verifiers**, all at once: each blocker and warning (`delivery.review.verify`) goes
    to every verifier but the agents that found it, briefed to refute it
    ([`agents/verify.md`](./agents/verify.md)), with the same list in `development`.

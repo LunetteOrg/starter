@@ -207,7 +207,6 @@ export const runRound = <E>(
       }
     }
     const kept = found.filter((f) => carried.some((c) => c.id === f.id)).length
-    // A finding that proposes a mutation is read like any other: the round runs no test.
     const verified = (i: number): boolean =>
       config.verify !== null && (i < kept || config.verify.severities.includes((found[i] as Found).severity))
 

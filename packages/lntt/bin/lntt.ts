@@ -51,9 +51,6 @@
 //     tests focus             .only, a new .skip or todo, a test with no assertion
 //     tests rules             the patterns tests.rules forbids in tests
 //     tests touched           (needs --base) the changed lines and the tests that run them
-//     tests mutate <path:line> --text <on the line> --to <mutated>
-//                             applies the mutation in a scratch worktree, runs the tests that
-//                             import the file: PASS killed (failing test), FAIL survived
 //     body [--pr <n> | -]     the retrospective block of a pull request body (default: the
 //                             current branch's, with gh; -: stdin): FAIL for a missing block, a
 //                             missing, repeated or empty label; alone, lntt check does not run it

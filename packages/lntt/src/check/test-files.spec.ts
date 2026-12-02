@@ -39,7 +39,6 @@ describe('the tests as tests.levels describes them', () => {
       run: 'vitest run {files}',
       coverage: null,
       cwd: '.',
-      repeat: 1,
       timeoutSeconds: 120,
     })
   })

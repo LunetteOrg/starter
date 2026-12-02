@@ -241,9 +241,9 @@ describe('lntt review status', () => {
     }),
   )
 
-  it.effect('a round or a mutation holding the lock is named with its pid; --clear is refused, nothing removed', () =>
+  it.effect('a round or a reply holding the lock is named with its pid; --clear is refused, nothing removed', () =>
     Effect.gen(function* () {
-      for (const holder of ['lntt review', 'lntt check tests mutate']) {
+      for (const holder of ['lntt review', 'lntt review reply']) {
         const w = world({ files: { [state()]: JSON.stringify(stateOf()), [lockPath(GIT_DIR)]: `${LIVE} ${holder}` } })
         const r = yield* w.lntt({})
         assert.match(r.out, new RegExp(`${holder} is running \\(pid ${LIVE}\\)`))

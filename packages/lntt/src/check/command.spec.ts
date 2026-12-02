@@ -10,16 +10,12 @@ import { RETRO_START } from '../pull-request.ts'
 import { PackageDir } from '../sync/project.ts'
 import { filesAt } from '../testing/fixtures.ts'
 import { PACKAGE, PACKAGE_FILES, SYNCED } from '../testing/package.ts'
-import { lockPath } from '../worktree/holder.ts'
-import { Pids } from '../worktree/lock.ts'
 import { type CheckCommand, Checks, ChecksLive, command, queryOf } from './command.ts'
-import { TestRunner } from './mutate.ts'
 import type { Result } from './results.ts'
+import { TestRunner } from './scratch.ts'
 
 const ROOT = '/repo'
 const GIT_DIR = `${ROOT}/.git`
-const SELF = 100
-const LIVE = 200
 
 const CONFIG = JSON.stringify({
   recording: { logs: { adr: { path: 'docs/adr', index: 'docs/adr/README.md' } } },
@@ -48,9 +44,6 @@ function world(
     gitDirOf: () => Effect.succeed(GIT_DIR),
     ...options.git,
   })
-  const pids = Layer.succeed(Pids)(
-    Pids.of({ self: SELF, visible: (pid) => Effect.succeed(pid === LIVE || pid === SELF) }),
-  )
   const runner = Layer.succeed(TestRunner)(TestRunner.of({ run: () => Effect.die('no test runs here') }))
   const files = Layer.mergeAll(fs.layer, Path.layer)
   const layer = Layer.mergeAll(
@@ -58,7 +51,6 @@ function world(
     ProjectConfigFiles.pipe(Layer.provide(files)),
     git,
     Gh.memory(options.gh ?? {}),
-    pids,
     runner,
   )
   // One run of `lntt check`: its exit code (null with a query), its results, stdout and stderr.
@@ -209,27 +201,6 @@ describe('what lntt check cannot do', () => {
       const run = yield* w.lntt({ kind: 'area', area: 'skills', files: [] })
       assert.strictEqual(run.code, 1)
       assert.strictEqual(run.err, 'lntt: error: skills/review/SKILL.md of @lntt/lntt has no frontmatter')
-    }),
-  )
-
-  it.effect('a mutation outside a git repository cannot run, and says so', () =>
-    Effect.gen(function* () {
-      const run = yield* world({
-        git: { gitDirOf: () => Effect.fail(new GitError({ args: ['rev-parse'], output: 'no' })) },
-      }).lntt({ kind: 'mutate', anchor: 'src/app.ts:2', text: '42', to: '43', tests: ['test/app.test.ts'] })
-      assert.strictEqual(run.code, 1)
-      assert.strictEqual(run.err, 'lntt: error: /repo has no git directory: a mutation needs one')
-    }),
-  )
-
-  it.effect('a mutation is refused while a round of lntt review holds the lock, which it keeps', () =>
-    Effect.gen(function* () {
-      const w = world({ texts: { ...PROJECT, '.git/HEAD': 'ref: refs/heads/main\n' } })
-      w.fs.files.set(lockPath(GIT_DIR), { text: `${LIVE} lntt review`, mtime: Date.now() })
-      const run = yield* w.lntt({ kind: 'mutate', anchor: 'src/app.ts:2', text: '42', to: '43', tests: ['t.test.ts'] })
-      assert.strictEqual(run.code, 1)
-      assert.strictEqual(run.err, `lntt: error: lntt review is already running in this worktree (pid ${LIVE})`)
-      assert.strictEqual(w.fs.files.get(lockPath(GIT_DIR))?.text, `${LIVE} lntt review`)
     }),
   )
 })

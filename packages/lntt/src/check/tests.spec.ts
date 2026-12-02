@@ -4,8 +4,8 @@ import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import { Git } from '../platform/git.ts'
 import { filesAt, fixture } from '../testing/fixtures.ts'
-import { TestRunner } from './mutate.ts'
 import type { Result } from './results.ts'
+import { TestRunner } from './scratch.ts'
 import {
   addedLinesOf,
   focus,
@@ -266,14 +266,14 @@ describe('lntt check tests touched', () => {
       ],
     },
   })
-  // `touched` with no coverage, as a review round asks it, over the mutate fixture with `changed`
+  // `touched` with no coverage, as a review round asks it, over the price fixture with `changed`
   // laid over it and the lines of `added`.
   const fromImports = (
     data: Record<string, unknown>,
     changed: Record<string, string>,
     added: Map<string, Set<number>>,
   ) => {
-    const texts = { ...project('mutate').texts, ...changed }
+    const texts = { ...project('price').texts, ...changed }
     return touched({ root: ROOT, data, base: 'HEAD~1', coverage: false }, scope(texts, data, added)).pipe(
       Effect.provide(Layer.mergeAll(Path.layer, filesAt(ROOT, texts).layer, NOTHING_RUNS)),
     )

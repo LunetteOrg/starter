@@ -68,13 +68,18 @@ export function parse(text: string, located: Located): unknown {
 
 // Keys removed with no replacement: the schema no longer has them, and the error for one
 // names it, the release that removed it and what to do, where the generic
-// unknown-property error would only name the property (docs/adr/lntt-command.md).
+// unknown-property error would only name the property (docs/adr/lntt-command.md). An item of an
+// array is `*` in the path.
 const REMOVED_KEYS: Record<string, Record<string, string>> = {
   '/local': {
     hooks:
       "local.hooks was removed in 0.6.5 (local.hooks.typecheck, and local.hooks.format before it): delete it, the typecheck and the formatting are the pre-commit's",
     apps: 'local.apps was removed in 0.6.5, with lntt local app and the run-local skill that read it: delete it',
     infra: 'local.infra was removed in 0.6.5, with the run-local skill that read it: delete it',
+  },
+  // Each level of tests.levels.
+  '/tests/levels/*': {
+    repeat: 'tests.levels[].repeat was removed in 0.6.5, with lntt check tests mutate that read it: delete it',
   },
   // The operator profile (schema/operator.schema.json).
   '/workspace': {
@@ -92,7 +97,9 @@ export function check(validate: ValidateFunction, data: unknown, path: string): 
         : ''
     const removed =
       e.keyword === 'additionalProperties'
-        ? REMOVED_KEYS[e.instancePath]?.[(e.params as { additionalProperty: string }).additionalProperty]
+        ? REMOVED_KEYS[e.instancePath.replace(/\/\d+(?=\/|$)/g, '/*')]?.[
+            (e.params as { additionalProperty: string }).additionalProperty
+          ]
         : undefined
     if (removed !== undefined) return `  ${e.instancePath} ${removed}`
     return `  ${e.instancePath || '/'} ${e.message}${extra}`

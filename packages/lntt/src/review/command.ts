@@ -29,8 +29,8 @@ import { BaseError, localRef, projectBase } from '../base/base.ts'
 import { type CandidateRules, candidateRules } from '../base/names.ts'
 import { type BranchRules, branchRules } from '../branch.ts'
 import { Checks, ChecksLive } from '../check/command.ts'
-import { TestRunnerLive } from '../check/mutate.ts'
 import { citeTarget, citeText, isArea } from '../check/results.ts'
+import { TestRunnerLive } from '../check/scratch.ts'
 import { projectPhase } from '../config/domain/project.ts'
 import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
@@ -522,7 +522,7 @@ export const command = (parsed: ReviewCommand) =>
   Effect.gen(function* () {
     const scope = yield* Scope.Scope
     const git = yield* Git
-    // One round (or reply, or mutation run) at a time per worktree: a second would overwrite the
+    // One round (or reply) at a time per worktree: a second would overwrite the
     // state and the progress of the first, or change the tree it reads (src/worktree/lock.ts).
     const lock = (name: string) =>
       git.gitDir.pipe(

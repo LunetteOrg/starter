@@ -48,26 +48,6 @@ describe('lntt check: usage errors, exit 2, before any configuration is read', (
     assert.strictEqual(await exitOf(['--nope']), 2)
   })
 
-  it('a mutation needs one path:line, --text, --to and at least one --test; those flags are for it only', async () => {
-    const test = '--test=test/price.test.ts'
-    for (const args of [
-      ['src/price.ts', '--text=x', '--to=y', test],
-      ['src/price.ts:7', '--text=x', test],
-      ['--text=x', '--to=y', test],
-      ['src/price.ts:7', '--text=', '--to=y', test],
-      ['src/price.ts:7', '--text=x', '--to=y', '--test='],
-      ['src/price.ts:7', '--text=x', '--to=y', '--test=-x'],
-    ]) {
-      assert.strictEqual(await exitOf(['tests', 'mutate', ...args]), 2, args.join(' '))
-    }
-    assert.strictEqual(
-      await exitOf(['tests', 'mutate', 'src/price.ts:7', '--text=total > 100', '--to=total >= 100']),
-      2,
-    )
-    assert.match(said, /mutate needs --test <test file>/)
-    for (const flag of ['--text=x', '--to=y', test]) assert.strictEqual(await exitOf(['tests', 'focus', flag]), 2, flag)
-  })
-
   it('--pr is for body, as a number, and not with - or template', async () => {
     for (const [args, why] of [
       [['decisions', '--pr=3'], /--pr is for body/],
@@ -83,7 +63,7 @@ describe('lntt check: usage errors, exit 2, before any configuration is read', (
 })
 
 describe('lntt check: the command parsed', () => {
-  it('alone, an area, a check with its files, cite, a mutation, the body of a pull request', async () => {
+  it('alone, an area, a check with its files, cite, the body of a pull request', async () => {
     const cwd = process.cwd()
     assert.deepStrictEqual(await parse([]), { kind: 'all', cwd, json: false })
     assert.deepStrictEqual(await parse(['decisions', 'board-refs', 'a.md', '--base', 'main', '--json']), {
@@ -102,10 +82,6 @@ describe('lntt check: the command parsed', () => {
       json: false,
       query: '.message',
     })
-    assert.deepStrictEqual(
-      await parse(['tests', 'mutate', 'a.ts:3', '--text', 'x', '--to', 'y', '--test', 't1.ts', '--test', 't2.ts']),
-      { kind: 'mutate', anchor: 'a.ts:3', text: 'x', to: 'y', tests: ['t1.ts', 't2.ts'], cwd, json: false },
-    )
     assert.deepStrictEqual((await parse(['body', '--pr', '12'])) as unknown, {
       kind: 'area',
       area: 'body',

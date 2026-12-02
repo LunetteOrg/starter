@@ -162,8 +162,8 @@ describe('lntt check tests touched', () => {
   const COVERAGE =
     'node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={out}/lcov.info {files}'
 
-  function mutateProject(): void {
-    project('mutate')
+  function changeProject(): void {
+    project('price')
     const config = JSON.stringify({
       tests: { levels: [{ name: 'unit', files: ['test/*.test.ts'], run: 'node --test {files}', coverage: COVERAGE }] },
     })
@@ -172,7 +172,7 @@ describe('lntt check tests touched', () => {
   }
 
   test('says which tests run the changed lines, from coverage, and which lines no test runs', () => {
-    mutateProject()
+    changeProject()
     writeFileSync(
       join(repo, 'src/price.ts'),
       `${'export const added = 1\n'}${(execFileSync('cat', [join(repo, 'src/price.ts')], { encoding: 'utf8' }) as string).replace('n + 1', 'n + 2')}`,

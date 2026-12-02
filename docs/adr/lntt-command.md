@@ -24,7 +24,7 @@ command, so a reader who sees `lntt` in a script knows which package provides it
 ```
 lntt path | validate | get | set | operator | sync | guide | refs
 lntt board sync | ready
-lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched | mutate] | body] | check cite
+lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched] | body] | check cite
 lntt branch name | check | rename
 lntt pr block
 lntt retro add
@@ -190,8 +190,7 @@ rests on these criteria:
    `packages/lntt/schema/config.schema.json`), so the contract is the whole file.
 4. **The skills call both groups.** `review` calls `lntt review`, `lntt check cite` and
    `ci:local`; `decisions` calls `lntt check decisions` and is a lens of `lntt review`;
-   `coordinate` calls `lntt worktree start`, the mailbox and `lntt get`; `mutation-check`
-   calls `lntt get` and `lntt check tests mutate` (gates); `retrospective` calls `lntt get`,
+   `coordinate` calls `lntt worktree start`, the mailbox and `lntt get`; `retrospective` calls `lntt get`,
    `lntt pr block` and `lntt check body` (gates) and `lntt retro add` (an agent tool); `github-board` calls `lntt get` and `lntt set`
    (gates) and `lntt board sync` and `lntt board ready` (agent tools); `plan-round` calls
    `lntt get` and `lntt set` (gates) and `lntt board ready` (an agent tool);
@@ -248,9 +247,7 @@ So:
     ([delivery](../process/delivery.md#releasing)).
   - A default changes only when the field's meaning changes with it, and the change is
     written here. `tests.levels[].timeoutSeconds` is the time of one test file (default
-    120), as `lntt check tests mutate` runs each file in a command of its own. A project
-    that wrote the field keeps its value, which bounds one file; the release notes name
-    the change
+    120), as `lntt check tests touched` runs each file's coverage in a command of its own
     ([test checks](./test-checks.md)).
   - An older `lntt` rejects a field it does not know, as `additionalProperties: false`
     does: an unknown field is a typo until proven otherwise. A project writes a new
