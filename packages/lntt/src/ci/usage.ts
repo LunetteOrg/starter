@@ -2,7 +2,7 @@
 // (exit 2). It imports nothing, so the parser loads no Effect for it.
 
 export const USAGE = [
-  'usage: lntt ci local [--event pull_request|push] [--base <branch>] [--job <key>]... [--list] [--strict] [--container] [--no-lock]',
+  'usage: lntt ci local [--event pull_request|push] [--base <branch>] [--job <key>]... [--list] [--strict] [--no-lock]',
   '       lntt ci candidate [--pr <n>] [--event <action>] [--head-ref <ref>] [--labels a,b] [--merged] [--dry-run]',
   '       lntt ci candidate --follow [--dry-run]',
   '       lntt ci candidate --guard [--pr <n>]',

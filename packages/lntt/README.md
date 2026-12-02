@@ -688,7 +688,6 @@ lntt ci local --base feat/12/x     # the pull request into another base
 lntt ci local --event push         # a push to the base
 lntt ci local --job ci.yml/ci      # one job (repeatable)
 lntt ci local --strict             # fail on anything the cloud runs and the run did not
-lntt ci local --container          # each job in act / circleci local execute
 lntt ci local --no-lock            # without waiting for the ci:local lock
 ```
 
@@ -807,8 +806,7 @@ uses it is the project's CI process description.
 - **The timeout.** Each step runs in a process group and a session of its own, with no
   controlling terminal, as on a CI runner: a step that prompts on `/dev/tty` (an ssh
   passphrase, a credential prompt, sudo) fails. One that outlasts
-  `ci.local.timeoutMinutes` (default 30, at most 1440; in container mode, the whole
-  job) gets SIGTERM to its group, then SIGKILL to what is left of it five seconds later, and
+  `ci.local.timeoutMinutes` (default 30, at most 1440) gets SIGTERM to its group, then SIGKILL to what is left of it five seconds later, and
   fails; one that ended on its own before the signal is judged by its exit code. A step that
   passed leaves what it started in the background running, for the job's next steps, as on a
   runner; a step that failed takes its group with it. The following steps
@@ -820,9 +818,6 @@ uses it is the project's CI process description.
 - **An interrupt** (SIGINT, SIGTERM, SIGHUP, SIGQUIT) starts no further step or job,
   stops the running step's group the same way, prints `lntt ci: interrupted (<signal>)`,
   gives the lock back and exits 130, whichever the signal, with no report.
-- **Container mode's limit.** Stopping `act` or `circleci local execute`, on a timeout
-  or an interrupt, does not stop the containers they started: they keep running until
-  they end or are removed by hand (`docker ps`, `docker rm -f`).
 
 ### CircleCI
 
@@ -841,15 +836,6 @@ matched against the files changed since its `base-revision`. Branch filters appl
 the branch the pipeline builds. A job with a `context` is reported as not run unless
 cloud-only; project environment variables are not visible in the configuration and
 are not detected.
-
-### Container mode
-
-`--container` runs each job whole instead of step by step. For GitHub Actions it uses
-`act`, with an event file for the same pull request or push, the fake secrets as `-s`
-and the fake vars as `--var`; `act` reads its runner images from `.actrc`
-(`-P ubuntu-latest=<image>`). For CircleCI it uses `circleci local execute` on the
-processed configuration, with the fake secrets as `-e`. It checks that the executor
-and Docker are on the PATH before starting.
 
 ### Configuration
 
@@ -890,8 +876,7 @@ the token in `PROJECTS_GH_TOKEN` in the workflow, with the organization permissi
 Projects, or the login of `gh` with the `project` scope in a terminal
 (`gh auth refresh -s project`). Without it the board is left as it is, with a `::notice`.
 
-CircleCI projects need the `circleci` CLI; container mode needs Docker and `act` or the
-`circleci` CLI.
+CircleCI projects need the `circleci` CLI.
 
 ## Requirements
 

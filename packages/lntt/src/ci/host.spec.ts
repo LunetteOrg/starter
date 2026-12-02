@@ -76,14 +76,13 @@ describe('runAsks', () => {
     }).pipe(Effect.provide(Layer.mergeAll(fs.layer, spawner({}, ['pnpm']).layer, git)))
   })
 
-  it.effect('processes a CircleCI configuration in its folder, and keeps the result there for local execute', () => {
+  it.effect('processes a CircleCI configuration written in its folder', () => {
     const fs = memoryFileSystem({ dirs: ['/tmp/ci'] })
     const cli = spawner({ out: 'version: 2.1\njobs: {}\n' })
     return Effect.gen(function* () {
       const result = yield* runAsks(processed('.circleci/config.yml', 'version: 2.1', { 'run-ci': true }), input)
-      assert.deepStrictEqual(result, { config: { version: 2.1, jobs: {} }, file: '/tmp/ci/processed-1.yml' })
+      assert.deepStrictEqual(result, { config: { version: 2.1, jobs: {} } })
       assert.strictEqual(fs.text('/tmp/ci/source-1.yml'), 'version: 2.1')
-      assert.strictEqual(fs.text('/tmp/ci/processed-1.yml'), 'version: 2.1\njobs: {}\n')
       // From the repository's root, wherever lntt was started.
       assert.strictEqual(cli.cwds[0], '/repo')
       assert.deepStrictEqual(cli.asked[0], [

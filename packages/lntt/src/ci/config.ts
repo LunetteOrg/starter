@@ -18,7 +18,7 @@ export interface CiConfig {
   actions: Record<string, ActionMapping>
   // Who a run queues behind: every run on the machine, or the runs of this repository.
   lock: LockScope
-  // How long one step (in container mode, one job) may run before it is stopped.
+  // How long one step may run before it is stopped.
   timeoutMinutes: number
 }
 

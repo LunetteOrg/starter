@@ -443,29 +443,6 @@ describe('timeouts', () => {
     })
   })
 
-  it.effect('in container mode the timeout is the whole job, run from the root', () => {
-    const spawner = inMemorySpawner(byCommand)
-    return Effect.gen(function* () {
-      const results = yield* running(
-        [job('ci.yml/a', [{ label: 'x', local: command('true') }])],
-        {
-          container: () => ['act', 'hang'],
-          root: '/repo',
-          timeoutMs: 200,
-          load: Effect.succeed('load 1.0 / 1.0 / 1.0 on 2 cores'),
-        },
-        spawner,
-        200,
-      )
-      assert.deepStrictEqual(
-        [results[0]?.status, results[0]?.reason, results[0]?.timedOut],
-        ['failed', 'timed out after 0.2s — load 1.0 / 1.0 / 1.0 on 2 cores', true],
-      )
-      assert.deepStrictEqual(spawner.seen[0]?.argv, ['act', 'hang'])
-      assert.strictEqual(spawner.seen[0]?.cwd, '/repo')
-    })
-  })
-
   it.effect('a step within the timeout passes, and no load is read', () =>
     Effect.gen(function* () {
       let read = 0
