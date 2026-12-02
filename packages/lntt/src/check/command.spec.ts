@@ -173,6 +173,26 @@ describe('what lntt check cannot do', () => {
     }),
   )
 
+  it.effect('a base whose attributes git cannot read says so, not that there is no repository', () =>
+    Effect.gen(function* () {
+      const listFiles = (_dir: string, list: { attrs?: string } = {}) =>
+        list.attrs === undefined
+          ? Effect.succeed(Object.keys(PROJECT))
+          : Effect.fail(new GitError({ args: ['ls-files'], output: 'fatal: bad --attr-source or GIT_ATTR_SOURCE\n' }))
+      const run = yield* world({ git: { listFiles } }).lntt({
+        kind: 'area',
+        area: 'decisions',
+        files: [],
+        base: 'nowhere',
+      })
+      assert.strictEqual(run.code, 1)
+      assert.include(
+        run.err,
+        `git cannot list the files of ${ROOT} with the attributes of nowhere, which needs a ref of this repository and git 2.40 or later: fatal: bad --attr-source or GIT_ATTR_SOURCE`,
+      )
+    }),
+  )
+
   it.effect('no configuration is a configuration error, in one line', () =>
     Effect.gen(function* () {
       const { '.agents/config.jsonc': _, ...texts } = PROJECT
@@ -360,15 +380,28 @@ describe('the areas lntt review reads', () => {
   it.effect('each lens named after an area gets its results as JSON, touched from the imports', () =>
     Effect.gen(function* () {
       const fs = filesAt(ROOT, PROJECT)
+      // Where each read of git takes the vendored marking from.
+      const marking: string[] = []
       const git = Git.memory({
-        listFiles: (_dir, list = {}) => Effect.succeed(list.others ? [] : Object.keys(PROJECT)),
-        nameStatus: () => Effect.succeed(''),
+        listFiles: (_dir, list = {}) => {
+          marking.push(`listFiles ${list.attrs}`)
+          return Effect.succeed(list.others ? [] : Object.keys(PROJECT))
+        },
+        nameStatus: (_dir, _range, attrs) => {
+          marking.push(`nameStatus ${attrs}`)
+          return Effect.succeed('')
+        },
         addedFrom: () => Effect.succeed(''),
       })
       const runner = Layer.succeed(TestRunner)(TestRunner.of({ run: () => Effect.die('a round runs no test') }))
       const checks = yield* Effect.gen(function* () {
         const checked = yield* Checks
-        return yield* checked.lenses(['decisions', 'tests'], { root: ROOT, data: JSON.parse(CONFIG), base: 'main' })
+        return yield* checked.lenses(['decisions', 'tests'], {
+          root: ROOT,
+          data: JSON.parse(CONFIG),
+          base: 'last',
+          attrs: 'merge-base',
+        })
       }).pipe(Effect.provide(ChecksLive.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git, runner)))))
       assert.deepStrictEqual(Object.keys(checks), ['decisions', 'tests'])
       const decisions = (checks.decisions as string)
@@ -377,6 +410,27 @@ describe('the areas lntt review reads', () => {
         .map((l) => JSON.parse(l) as Result)
       assert.deepStrictEqual(statuses(decisions).slice(0, 2), ['PASS decisions/index', 'PASS decisions/references'])
       assert.match(checks.tests as string, /the configuration has no tests section/)
+      // The round's merge base, not the commit the round reads from.
+      assert.deepStrictEqual([...new Set(marking)], ['listFiles merge-base', 'nameStatus merge-base'])
+    }),
+  )
+})
+
+describe('the vendored marking lntt check reads', () => {
+  it.effect('with --base, from the base; with none, from the working tree', () =>
+    Effect.gen(function* () {
+      const marking: (string | undefined)[] = []
+      const listFiles = (_dir: string, list: { others?: boolean; attrs?: string } = {}) => {
+        marking.push(list.attrs)
+        return Effect.succeed(list.others ? [] : Object.keys(PROJECT))
+      }
+      const { lntt } = world({ git: { listFiles, nameStatus: () => Effect.succeed('') } })
+      yield* lntt({ kind: 'all', base: 'main' })
+      yield* lntt({ kind: 'area', area: 'decisions', files: [], base: 'main' })
+      assert.deepStrictEqual([...new Set(marking)], ['main'])
+      marking.length = 0
+      yield* lntt({ kind: 'all' })
+      assert.deepStrictEqual([...new Set(marking)], [undefined])
     }),
   )
 })

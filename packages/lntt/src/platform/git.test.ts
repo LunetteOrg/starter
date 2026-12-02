@@ -113,6 +113,13 @@ describe('Git on a repository with a vendored folder', () => {
         assert.include(text, '+++ b/src/a.ts')
       }
       assert.deepStrictEqual(yield* git.listFiles(widened.dir, { others: true, attrs: base }), ['src/new.ts'])
+      assert.deepStrictEqual((yield* git.listFiles(widened.dir, { attrs: base })).sort(), [
+        '.gitattributes',
+        'src/a.ts',
+        'src/new.ts',
+        'top.ts',
+      ])
+      assert.deepStrictEqual((yield* git.listFiles(widened.dir)).sort(), ['.gitattributes', 'top.ts'])
       // With the branch's own marking, only the file at the top is left: .gitattributes, which shows
       // the widening.
       assert.deepStrictEqual(yield* git.changed(`${base}..HEAD`), ['.gitattributes'])

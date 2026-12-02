@@ -328,7 +328,7 @@ export const round = Effect.fnUntraced(function* (
     files: files.length,
     optionalGraceMs: config.optionalGraceMinutes * 60_000,
   })
-  const checks = files.length === 0 ? {} : yield* checked.lenses(areas, { root, data, base: range.from })
+  const checks = files.length === 0 ? {} : yield* checked.lenses(areas, { root, data, base: range.from, attrs: base })
   const report = yield* reporting(yield* orcaSubagents(root))
   const began = yield* Clock.currentTimeMillis
   const diff = files.length > 0 ? yield* git.diff(`${range.from}..${head}`, base) : ''

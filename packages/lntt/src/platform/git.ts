@@ -80,8 +80,8 @@ export interface GitOperations extends FollowOperations {
   // The directories git ignores that are left whole, each ending in `/`.
   readonly ignoredDirectories: (dir: string) => Run<string[]>
   // The lines the working tree adds from `base`, with no context, the paths relative to `dir`; the
-  // attributes read from `base`.
-  readonly addedFrom: (dir: string, base: string) => Run<string>
+  // attributes read from `attrs`, else from `base`.
+  readonly addedFrom: (dir: string, base: string, attrs?: string) => Run<string>
   // `git diff --name-status -M <range>`, the paths unquoted; null when the range does not resolve.
   readonly nameStatus: (dir: string, range: string, attrs?: string) => Run<string | null>
   // The tracked files the working tree changes from HEAD, staged or not, deletions included.
@@ -246,11 +246,11 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             run('-C', dir, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'),
             split,
           ),
-        addedFrom: (dir, base) =>
+        addedFrom: (dir, base, attrs = base) =>
           run(
             '-C',
             dir,
-            ...attrSource(base),
+            ...attrSource(attrs),
             '-c',
             'core.quotePath=false',
             'diff',

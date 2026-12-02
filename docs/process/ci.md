@@ -90,10 +90,13 @@ push (a publish, a deploy) always run.
 `.gitattributes` ([review agents](../adr/review-agents.md)): no job builds, tests or checks them.
 The checkouts of `ci.yml`'s `ci` job, `candidate.yml` and `release.yml`, which take the whole
 history, leave the folder out with a sparse checkout and fetch no blob until a command reads it
-(`filter: blob:none`; the repository is public, so a later read fetches it with no credential).
+(`filter: blob:none`; the repository is public, so a later read fetches it with no credential:
+`candidate.yml`'s clone keeps none, and on a private repository its later reads would fail).
 The sparse checkout takes patterns (`/*`, `!/repos/`), not cones: a cone names the folders it
-keeps, and a folder added at the top would stay out of CI until someone listed it. `ci:local`
-runs on the working tree, which has the folder.
+keeps, and a folder added at the top would stay out of CI until someone listed it. The other
+checkouts (`ci.yml`'s `sandbox-tests`, `upstream.yml`) take one commit and read nothing under
+`repos/`: the folder costs them its download only. `ci:local` runs on the working tree, which has
+the folder.
 
 ## The GitHub sandbox
 

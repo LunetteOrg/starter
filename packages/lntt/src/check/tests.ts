@@ -67,18 +67,18 @@ export function addedLinesOf(diff: string, untracked: [string, number][]): Map<s
   return out
 }
 
-// The lines each file gains from `base` to the working tree.
-export const addedLines = Effect.fnUntraced(function* (root: string, base: string) {
+// The lines each file gains from `base` to the working tree, the vendored marking read from `attrs`.
+export const addedLines = Effect.fnUntraced(function* (root: string, base: string, attrs = base) {
   const git = yield* Git
   const diff = yield* git
-    .addedFrom(root, base)
+    .addedFrom(root, base, attrs)
     .pipe(
       Effect.mapError(
         () => new CheckFailed({ message: `git diff ${base} failed in ${root}: is ${base} a ref of this repository?` }),
       ),
     )
   const untracked = yield* git
-    .listFiles(root, { others: true, attrs: base })
+    .listFiles(root, { others: true, attrs })
     .pipe(Effect.mapError((error) => new CheckFailed({ message: error.message })))
   const counted: [string, number][] = []
   for (const f of untracked) {
@@ -598,7 +598,7 @@ export function noTestsSection(check: string | undefined, data: Record<string, u
 export const runTests = Effect.fnUntraced(function* (check: string | undefined, options: CheckOptions, tree: Tree) {
   const skipped = noTestsSection(check, options.data)
   if (skipped) return skipped
-  const added = options.base === undefined ? null : yield* addedLines(options.root, options.base)
+  const added = options.base === undefined ? null : yield* addedLines(options.root, options.base, options.attrs)
   const s = scopeOf(options.data, tree, added)
   const plain: Record<string, () => Result[]> = {
     levels: () => levels(s),

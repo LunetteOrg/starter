@@ -241,7 +241,7 @@ export interface CheckedAreas {
   // test: touched places the lines from the imports, never by coverage.
   readonly lenses: (
     areas: Area[],
-    options: { root: string; data: Record<string, unknown>; base: string },
+    options: { root: string; data: Record<string, unknown>; base: string; attrs: string },
   ) => Effect.Effect<Record<string, string>, CheckFailed>
 }
 
@@ -252,12 +252,14 @@ export const ChecksLive = Layer.effect(Checks)(
   Effect.gen(function* () {
     const services = yield* Effect.context<FileSystem.FileSystem | Path.Path | Git | TestRunner>()
     return Checks.of({
-      lenses: (areas, { root, data, base }) =>
+      lenses: (areas, { root, data, base, attrs }) =>
         Effect.gen(function* () {
-          const tree = yield* lazyTree(root, [], base)
+          const tree = yield* lazyTree(root, [], attrs)
           const out: Record<string, string> = {}
           for (const area of areas) {
-            out[area] = formatJson(yield* runArea(area, undefined, [], { root, data, base, coverage: false }, tree))
+            out[area] = formatJson(
+              yield* runArea(area, undefined, [], { root, data, base, attrs, coverage: false }, tree),
+            )
           }
           return out
         }).pipe(
