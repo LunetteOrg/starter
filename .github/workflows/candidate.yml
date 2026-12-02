@@ -166,6 +166,13 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
+          # Every path but the vendored repositories of repos/ (docs/process/ci.md#the-checkout),
+          # and their blobs fetched only when read.
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/repos/
       - if: steps.credentials.outputs.ready == 'true'
         uses: pnpm/action-setup@v6
       - if: steps.credentials.outputs.ready == 'true'

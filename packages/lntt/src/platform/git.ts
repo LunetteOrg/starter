@@ -58,7 +58,8 @@ export interface GitOperations extends FollowOperations {
   // Whether `a` is an ancestor of `b`: false for any exit of git but 0 (a commit git no longer
   // knows too); a GitError only when git does not start.
   readonly isAncestor: (a: string, b: string) => Run<boolean>
-  // The files a range changes, and its diff.
+  // The files a range changes, and its diff. Here and in what lntt check reads below, a path
+  // .gitattributes marks linguist-vendored is left out: it is not the project's.
   readonly changed: (range: string) => Run<string[]>
   readonly diff: (range: string) => Run<string>
   // The lines a range writes, with no context, prefixes a/ and b/ and the paths from the root
@@ -145,6 +146,13 @@ export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/G
 // push.
 const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
 
+// The project's own paths, as a pathspec: the whole tree less what .gitattributes marks
+// linguist-vendored (a vendored repository, read and never changed: docs/adr/review-agents.md).
+// OWN reads the tree from its top, wherever git runs; OWN_HERE from the directory of a -C.
+const VENDORED = 'attr:linguist-vendored'
+const OWN = ['--', ':/', `:(top,exclude,${VENDORED})`]
+const OWN_HERE = ['--', '.', `:(exclude,${VENDORED})`]
+
 // The paths of a -z listing.
 const split = (out: string) => out.split('\0').filter(Boolean)
 
@@ -190,8 +198,9 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
         mergeBase: (a, b) => run('merge-base', a, b),
         // A commit git no longer knows (a rebase dropped it) is no ancestor either.
         isAncestor: (a, b) => Effect.map(exec(['merge-base', '--is-ancestor', a, b]), ({ code }) => code === 0),
-        changed: (range) => Effect.map(run('diff', '--name-only', range), (out) => out.split('\n').filter(Boolean)),
-        diff: (range) => run('diff', range),
+        changed: (range) =>
+          Effect.map(run('diff', '--name-only', range, ...OWN), (out) => out.split('\n').filter(Boolean)),
+        diff: (range) => run('diff', range, ...OWN),
         written: (range) =>
           run(
             '-c',
@@ -204,12 +213,22 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             '--src-prefix=a/',
             '--dst-prefix=b/',
             range,
+            ...OWN,
           ),
         worktrees: (gitDir) => run('--git-dir', gitDir, 'worktree', 'list', '--porcelain'),
         branchRefs: run('for-each-ref', '--format=%(refname)%09%(upstream:track)', 'refs/heads', 'refs/remotes'),
         listFiles: (dir, options = {}) =>
           Effect.map(
-            run('-C', dir, 'ls-files', '-z', ...(options.others ? [] : ['--cached']), '--others', '--exclude-standard'),
+            run(
+              '-C',
+              dir,
+              'ls-files',
+              '-z',
+              ...(options.others ? [] : ['--cached']),
+              '--others',
+              '--exclude-standard',
+              ...OWN_HERE,
+            ),
             split,
           ),
         ignoredDirectories: (dir) =>
@@ -232,9 +251,10 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             '--src-prefix=a/',
             '--dst-prefix=b/',
             base,
+            ...OWN_HERE,
           ),
         nameStatus: (dir, range) =>
-          ask('-C', dir, '-c', 'core.quotePath=false', 'diff', '--name-status', '-M', '--no-color', range),
+          ask('-C', dir, '-c', 'core.quotePath=false', 'diff', '--name-status', '-M', '--no-color', range, ...OWN_HERE),
         changedFromHead: (dir) =>
           Effect.map(run('-C', dir, 'diff', '-z', '--name-only', '--no-renames', 'HEAD'), split),
         topOf: (dir) => run('-C', dir, 'rev-parse', '--show-toplevel'),

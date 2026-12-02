@@ -84,6 +84,17 @@ registry, the clock); a run on the same tree minutes later tests those again onl
 chance, and a red there is the runner's, not the change's. Jobs that exist only on a
 push (a publish, a deploy) always run.
 
+## The checkout
+
+`repos/` holds repositories vendored for agents to read, marked `linguist-vendored` in
+`.gitattributes` ([review agents](../adr/review-agents.md)): no job builds, tests or checks them.
+The checkouts of `ci.yml`'s `ci` job, `candidate.yml` and `release.yml`, which take the whole
+history, leave the folder out with a sparse checkout and fetch no blob until a command reads it
+(`filter: blob:none`; the repository is public, so a later read fetches it with no credential).
+The sparse checkout takes patterns (`/*`, `!/repos/`), not cones: a cone names the folders it
+keeps, and a folder added at the top would stay out of CI until someone listed it. `ci:local`
+runs on the working tree, which has the folder.
+
 ## The GitHub sandbox
 
 A test is named by what it needs ([the tests table](../adr/lntt-architecture.md#tests)). The

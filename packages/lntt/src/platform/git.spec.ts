@@ -64,7 +64,7 @@ describe('Git on the machine', () => {
     () => {
       const g = git((args) => {
         if (args.includes('ls-files')) return { out: 'a.ts\0dir/b c.ts\0' }
-        if (args.includes('--name-status')) return args.at(-1) === 'nowhere...HEAD' ? { code: 128 } : { out: 'M\ta.ts' }
+        if (args.includes('--name-status')) return args.includes('nowhere...HEAD') ? { code: 128 } : { out: 'M\ta.ts' }
         if (args.includes('--show-toplevel')) return { out: '/top\n' }
         if (args.includes('--absolute-git-dir')) return { out: '/top/.git\n' }
         if (args.includes('--name-only')) return { out: 'x.ts\0' }
@@ -86,8 +86,31 @@ describe('Git on the machine', () => {
         yield* repo.removeWorktree('/top', '/tmp/s/tree')
         yield* repo.pruneWorktrees('/top')
         assert.deepStrictEqual(g.asked, [
-          ['git', '-C', '/p', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-          ['git', '-C', '/p', 'ls-files', '-z', '--others', '--exclude-standard'],
+          [
+            'git',
+            '-C',
+            '/p',
+            'ls-files',
+            '-z',
+            '--cached',
+            '--others',
+            '--exclude-standard',
+            '--',
+            '.',
+            ':(exclude,attr:linguist-vendored)',
+          ],
+          [
+            'git',
+            '-C',
+            '/p',
+            'ls-files',
+            '-z',
+            '--others',
+            '--exclude-standard',
+            '--',
+            '.',
+            ':(exclude,attr:linguist-vendored)',
+          ],
           ['git', '-C', '/p', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
           [
             'git',
@@ -104,8 +127,25 @@ describe('Git on the machine', () => {
             '--src-prefix=a/',
             '--dst-prefix=b/',
             'main',
+            '--',
+            '.',
+            ':(exclude,attr:linguist-vendored)',
           ],
-          ['git', '-C', '/p', '-c', 'core.quotePath=false', 'diff', '--name-status', '-M', '--no-color', 'main...HEAD'],
+          [
+            'git',
+            '-C',
+            '/p',
+            '-c',
+            'core.quotePath=false',
+            'diff',
+            '--name-status',
+            '-M',
+            '--no-color',
+            'main...HEAD',
+            '--',
+            '.',
+            ':(exclude,attr:linguist-vendored)',
+          ],
           [
             'git',
             '-C',
@@ -117,6 +157,9 @@ describe('Git on the machine', () => {
             '-M',
             '--no-color',
             'nowhere...HEAD',
+            '--',
+            '.',
+            ':(exclude,attr:linguist-vendored)',
           ],
           ['git', '-C', '/top', 'diff', '-z', '--name-only', '--no-renames', 'HEAD'],
           ['git', '-C', '/p', 'rev-parse', '--show-toplevel'],
@@ -151,7 +194,7 @@ describe('Git on the machine', () => {
       yield* repo.written('c1..c2')
       assert.deepStrictEqual(g.asked, [
         ['git', 'status', '--porcelain'],
-        ['git', 'diff', '--name-only', 'c1..c2'],
+        ['git', 'diff', '--name-only', 'c1..c2', '--', ':/', ':(top,exclude,attr:linguist-vendored)'],
         [
           'git',
           '-c',
@@ -164,6 +207,9 @@ describe('Git on the machine', () => {
           '--src-prefix=a/',
           '--dst-prefix=b/',
           'c1..c2',
+          '--',
+          ':/',
+          ':(top,exclude,attr:linguist-vendored)',
         ],
       ])
     }).pipe(Effect.provide(g.layer))
@@ -244,7 +290,7 @@ describe('Git on the machine', () => {
         ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
         ['git', 'merge-base', 'HEAD', 'origin/main'],
         ['git', 'merge-base', '--is-ancestor', 'c1', 'c2'],
-        ['git', 'diff', 'c1..c2'],
+        ['git', 'diff', 'c1..c2', '--', ':/', ':(top,exclude,attr:linguist-vendored)'],
       ])
     }).pipe(Effect.provide(g.layer))
   })

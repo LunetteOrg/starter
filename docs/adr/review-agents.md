@@ -51,6 +51,14 @@ same way every time; the `review` skill keeps the judgement.
   end of its file is refuted there, by `lntt check cite`, and costs no verifier; the
   others take the line's text to their verifiers. A file that is not there goes to the
   verifiers: the change may be the one that deletes it.
+- **A vendored path is not the project's:** a path `.gitattributes` marks
+  `linguist-vendored` (a repository copied in to be read, never changed: `repos/` here)
+  is left out of a round's files, its diff and the lines the branch wrote, and out of the
+  files `lntt check` reads (`packages/lntt/src/platform/git.ts`, a pathspec with
+  `attr:linguist-vendored`). A branch that changes such a path sends none of it to a
+  reviewer, and a check never reads it as the project's tests or records. A project marks
+  its vendored folders there, and no key of the configuration repeats the list; a project that
+  marks none has every path read.
 - **Every reviewer starts with no context but its prompt** (the brief, the range, the
   files, the diff, the decision logs, the results of `lntt check` for its lens, on
   stdin) and **can only read**: `claude -p` with Read, Grep and Glob and no MCP server,

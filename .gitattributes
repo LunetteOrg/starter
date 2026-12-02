@@ -1,0 +1,3 @@
+# Repositories vendored to be read, never changed: lntt review and lntt check leave them out
+# (docs/adr/review-agents.md), and GitHub leaves them out of the languages.
+repos/** linguist-vendored
