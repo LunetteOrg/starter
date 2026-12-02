@@ -1,16 +1,13 @@
 // The commands bin/lntt.ts hands to this module (usage: bin/lntt.ts): each is parsed here, where a
 // usage error exits 2 before Effect loads, then run on Effect by its own module.
 
-import { homedir, tmpdir } from 'node:os'
-import { cwd, env, platform, stderr, stdout } from 'node:process'
-import { parseArgs } from 'node:util'
+import { cwd, stderr, stdout } from 'node:process'
 import { exit } from './exit.ts'
-import type { LocalCommand } from './local/command.ts'
 import type { SyncCommand } from './sync/command.ts'
 
 const USAGE = [
   'usage: lntt path | validate | get <key> | set <key> <json> | operator [get <key> | sources]',
-  '       lntt sync | guide [<skill>] | local app <name> | viewer detect|open <url> | browser [<app>] [--json] [--query <jq>]',
+  '       lntt sync | guide [<skill>]',
   '       lntt check [<area> [<check>]] [--base <ref>] [--json] [--query <jq>] | check cite <path:line>...',
   '       lntt refs [--cached] [<text>...]',
   '       lntt board sync [--apply | --check] | board ready [--apply]',
@@ -19,8 +16,7 @@ const USAGE = [
   '       lntt ci local|candidate [...]',
 ].join('\n')
 
-function usage(message?: string): never {
-  if (message) stderr.write(`lntt: ${message}\n`)
+function usage(): never {
   stderr.write(`${USAGE}\n`)
   exit(2)
 }
@@ -28,24 +24,13 @@ function usage(message?: string): never {
 // `lntt <command> [...]`, every command but `ci` (./ci/cli.ts).
 export async function main(args: string[]): Promise<void> {
   const [command, key] = args
-  try {
-    const sync = syncCommand(command, key, args.length)
-    if (sync !== null) {
-      // On Effect (src/sync/command.ts), loaded only for these commands.
-      const { runSync } = await import('./sync/command.ts')
-      return runSync(sync)
-    }
-    const local = localCommand(args)
-    if (local !== null) {
-      // On Effect (src/local/command.ts), loaded only for these commands.
-      const { runLocal } = await import('./local/command.ts')
-      return runLocal(local)
-    }
-    run(command)
-  } catch (e) {
-    if (e instanceof TypeError && 'code' in e && String(e.code).startsWith('ERR_PARSE_ARGS')) usage(e.message)
-    throw e
+  const sync = syncCommand(command, key, args.length)
+  if (sync !== null) {
+    // On Effect (src/sync/command.ts), loaded only for these commands.
+    const { runSync } = await import('./sync/command.ts')
+    return runSync(sync)
   }
+  run(command)
 }
 
 // `lntt sync` or `lntt guide [<skill>]` from its arguments, null for any other command: usage,
@@ -57,38 +42,6 @@ function syncCommand(command: string | undefined, key: string | undefined, count
     return key === undefined ? { kind: 'guide' } : { kind: 'guide', name: key }
   }
   return null
-}
-
-// `lntt local app <name>`, `lntt viewer detect|open <url>` or `lntt browser [<app>] [--json]
-// [--query <jq>]` from its arguments, null for any other command: usage, exit 2, before Effect
-// loads. What it reads from the session is read here.
-function localCommand(args: string[]): LocalCommand | null {
-  const [command, key, raw] = args
-  if (command !== 'local' && command !== 'viewer' && command !== 'browser') return null
-  const session = { cwd: cwd(), home: homedir(), env, platform }
-  if (command === 'local') {
-    if (key !== 'app' || !raw || args.length > 3) usage()
-    return { ...session, kind: 'app', name: raw }
-  }
-  if (command === 'viewer') {
-    if (key === 'detect' && args.length === 2) return { ...session, kind: 'viewer' }
-    if (key === 'open' && raw && args.length === 3) return { ...session, kind: 'viewer', open: raw }
-    return usage()
-  }
-  const { values, positionals } = parseArgs({
-    args: args.slice(1),
-    allowPositionals: true,
-    options: { json: { type: 'boolean', default: false }, query: { type: 'string' } },
-  })
-  if (positionals.length > 1) usage()
-  return {
-    ...session,
-    kind: 'browser',
-    json: values.json,
-    tmp: tmpdir(),
-    ...(positionals[0] === undefined ? {} : { app: positionals[0] }),
-    ...(values.query === undefined ? {} : { query: values.query }),
-  }
 }
 
 function run(command: string | undefined): void {

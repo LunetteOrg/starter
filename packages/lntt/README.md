@@ -626,56 +626,6 @@ file of the branch it names with a line on stderr (the newer wins when the place
 one for that branch), one that cannot be read is set aside as `*.unreadable`. After that the
 old paths are not read.
 
-## Running the apps locally
-
-`local.apps.<name>` describes each app: base `port`, `url`, `commands` (with `start`),
-`env`, `signIn` (a test and/or a document) and seeded `users`, never a password.
-`lntt local app <name>` resolves it for the current checkout: the main checkout
-uses the base port, each linked worktree a stable slot (base + 10 × slot, kept in
-`<git common dir>/lunette/ports.json`, freed when the worktree goes), with `{port}`
-filled in. The `run-local` skill starts from it.
-
-## Showing a page
-
-```sh
-lntt viewer detect        # where the session runs, the chosen viewer, why
-lntt viewer open <url>    # open it there; exit 3 + JSON when only the agent can
-```
-
-The choice: the first of the operator's `workspace.viewers` available in this
-session, else the app the session runs in (Orca opens in the browser of the same
-worktree, in a new tab when the worktree has none), else the system browser. Claude
-desktop (`preview_start`), Chrome (`navigate`) and Playwright without its CLI on the
-PATH (its MCP, `browser_navigate`) are tool calls only the agent can make: `open`
-prints the call.
-
-The app the session runs in is read innermost first: Claude desktop by
-`CLAUDE_CODE_ENTRYPOINT` (`claude-desktop`, `claude-desktop-3p`, `local-agent`), then
-Herdr (`HERDR_ENV=1`; its panes also carry the `ORCA_*` or `WAVETERM_*` of the
-terminal that started its server), then `TERM_PROGRAM` (`Orca`, `waveterm`), then
-`ORCA_WORKTREE_ID` and `WAVETERM_*`.
-
-## Driving a browser
-
-```sh
-lntt browser [<app>] [--json]   # how an agent drives a browser on <app>, in this worktree
-```
-
-It prints, for the app's URL on this worktree's port, which browser to drive and why,
-then one line per operation: `open`, `read` (an accessibility snapshot with element
-refs), `click`, `type`, `screenshot` (to a file), `console` (errors), `requests` and
-`close`, after a `setup` where the driver needs one. `<app>` may be omitted when
-`local.apps` has one app; `--json` prints the same as one object.
-
-The choice: the first of the operator's `workspace.browsers` usable in this session,
-else the app the session runs in (Orca drives the browser of the same worktree,
-Claude desktop its built-in browser), else Playwright through `npx @playwright/cli`,
-in a session named after the app and port and writing its files outside the
-worktree. Orca and Playwright are shell commands; Chrome and Claude desktop are tool
-calls only the agent can make, printed with the call that loads them. Chrome counts
-wherever it is listed, since no shell can tell whether a session has its tools: it goes
-after the browsers that are detected.
-
 ## Issue and pull request references
 
 ```sh

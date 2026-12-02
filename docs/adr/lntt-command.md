@@ -22,7 +22,7 @@ One package, `@lntt/lntt`, with one command, `lntt`. The package is named after 
 command, so a reader who sees `lntt` in a script knows which package provides it.
 
 ```
-lntt path | validate | get | set | operator | sync | guide | local app | viewer | browser | refs
+lntt path | validate | get | set | operator | sync | guide | refs
 lntt board sync | ready
 lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched | mutate] | body] | check cite
 lntt branch name | check | rename
@@ -39,7 +39,7 @@ lntt ci local | candidate | proved
   not yet taken the shape of [lntt-architecture](./lntt-architecture.md), where the entry point
   is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board` and the
   configuration's commands (`path`, `validate`, `get`, `set`, `operator`). For the others,
-  `bin/lntt.ts` dispatches to `src/cli.ts` (`AGENTS.md`, local apps, viewer, browser),
+  `bin/lntt.ts` dispatches to `src/cli.ts` (`sync`, `guide`),
   `src/check-cli.ts`, `src/branch-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
   `src/refs-cli.ts`, `src/hook-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
   `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
@@ -77,8 +77,7 @@ lntt ci local | candidate | proved
   (`lntt worktree start`, whose `issue` is null for a coordinator and which names the `parent`
   of a child, followed by the brief when no agent was started, for the
   person who will start one; `lntt check --json`), a document for an agent (`lntt guide
-  <skill>`: a comment naming the folder its relative links start from, then the guide;
-  `lntt browser`: the driver, then one line per operation),
+  <skill>`: a comment naming the folder its relative links start from, then the guide),
   a summary for an agent (`lntt review`: one line of outcome, one per thing to act on;
   `lntt review status`: each level folded, then the same; the whole result left to `--json`
   or `--query`),
@@ -191,9 +190,8 @@ rests on these criteria:
    adapters' cost lands only in a project that pins a released `@lntt/lntt`: the
    template does not depend on it yet (#60), and this repo runs it from the workspace.
 3. **The configuration is a contract between versions.** The agent tools read
-   `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`), `coordinator`
-   (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`) and `local` (`appOf` in
-   `packages/lntt/src/local.ts`); `lntt worktree start` reads `delivery.candidate`
+   `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`) and `coordinator`
+   (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
    and `delivery.branches` through the gate's branch code; `lntt inbox --wait` and `--follow`
    read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`checkedOutBranches` in
    `packages/lntt/src/messages/mailbox.ts`); `lntt worktree start`,
@@ -243,7 +241,7 @@ So:
   | `lntt branch check`, and `branch name` and `branch rename`, so the name an agent gets is the one the gate accepts | `lntt ask \| inbox \| answer` |
   | `lntt validate \| get \| set \| path`: they hold the schema; `set` writes a tracked file | `lntt guide`: it prints the skills |
   | `lntt sync`: it writes tracked files (the `AGENTS.md` block, the skill stubs, the entries of `.claude/settings.json`) that `lntt check` verifies | `lntt operator`: personal context, read by no gate; `lntt pr block`: the empty retrospective block, for the template and the skill; `lntt retro add`: it writes a comment on GitHub, not the commit; `lntt dump` and `lntt issue`: a report on Lunette, filed upstream on the operator's approval |
-  | the commitlint configuration (the `@lntt/lntt` export, a Promise the project's `commitlint.config.mjs` awaits) | `lntt local app`, `lntt viewer`; `lntt board sync`: it reads and writes GitHub, not the commit, so its `--check` is a verdict on the board's state that a hook or a scheduled job runs, never a pull request's gate; `lntt board ready`, for the same reason |
+  | the commitlint configuration (the `@lntt/lntt` export, a Promise the project's `commitlint.config.mjs` awaits) | `lntt board sync`: it reads and writes GitHub, not the commit, so its `--check` is a verdict on the board's state that a hook or a scheduled job runs, never a pull request's gate; `lntt board ready`, for the same reason |
   | the configuration schema | the plugin's hooks and `lntt refs`; once it exists, `lntt doctor` (#124) |
 
   `commitlintConfig` returning a Promise (0.6.5) is a change of the pinned group that is not an

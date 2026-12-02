@@ -134,10 +134,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   `process.on('exit')` or from a signal handler.
 - **A child that is not `lntt`'s to stop belongs to no scope:** `caffeinate -i -w <pid>`,
   which keeps macOS awake while `lntt review` runs, exits with `lntt`'s process however it
-  ends; the viewer `lntt viewer open` starts detached (Playwright, the system browser) shows
-  the page after `lntt` has exited (`packages/lntt/src/local/machine.ts`). Each is started
-  through the spawner in a process group of its own, in a scope nothing closes, and let go of
-  (`unref`), so it does not keep the process alive; a scope's release would stop it at the end
+  ends. It is started through the spawner in a process group of its own, in a scope nothing
+  closes, and let go of (`unref`), so it does not keep the process alive; a scope's release would stop it at the end
   of a step, before an executable written just before can start. Where there is no
   `caffeinate` to start (not macOS, not installed) the round goes on; any other failure to
   start it fails the round.

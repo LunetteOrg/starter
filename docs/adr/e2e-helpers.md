@@ -105,9 +105,9 @@ import { expect } from '@playwright/test'
    A symlink and its target, or a path with and without a trailing slash, get one port;
    on a case-insensitive file system, two spellings of a path that differ only in case
    get two.
-8. **The e2e port is separate from `lntt`'s local slots.** `lntt` runs an app by hand
-   on `local.apps.<name>.port` plus `STEP` times its worktree slot, slots stored in the
-   git common dir (`packages/lntt/src/local.ts`). The e2e suite starts its own server in
+8. **The e2e port is separate from `lntt`'s worktree slots.** `lntt` gives each worktree
+   a stable slot, stored in the git common dir (`packages/lntt/src/local.ts`), for the
+   ports of the apps a developer runs by hand. The e2e suite starts its own server in
    its global setup, next to the containers it needs, while the developer's dev server
    may be up on the slot port of the same checkout: the two need different ports. The
    e2e port needs no git, no file and no `lntt`, because every Playwright worker

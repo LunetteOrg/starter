@@ -12,13 +12,6 @@
 //   lntt sync                 write the managed block of AGENTS.md and the stubs of the shared
 //                             skills in .agents/skills/ and .claude/skills/
 //   lntt guide [<skill>]      a shared skill's guide, from this package; alone, the skills
-//   lntt local app <name>     an app of local.apps, resolved for this worktree (port, url, commands)
-//   lntt viewer detect        where the session runs and which viewer shows pages, with why
-//   lntt viewer open <url>    open it there; exit 3 with the agent call when only the agent can
-//   lntt browser [<app>] [--json] [--query <jq>]
-//                             how an agent drives a browser on the app of local.apps in this
-//                             worktree: the driver, why, and each operation as a shell
-//                             command or a tool call; <app> may be omitted when there is one
 //
 //   lntt board sync [--apply | --check]
 //                             the GitHub Project and the organization's issue types brought to

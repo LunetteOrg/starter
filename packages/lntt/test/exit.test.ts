@@ -176,14 +176,10 @@ describe('a usage error passes the catch-all of its command', () => {
     ['ci', 'proved'],
     ['dump', 'stray'],
     ['check', 'nope'],
-    ['browser', '--bogus'],
     ['review', 'allow', 'x'],
     ['retro', 'add'],
     ['sync', 'extra'],
     ['guide', 'decisions', 'extra'],
-    ['local', 'app'],
-    ['viewer', 'open'],
-    ['viewer', 'detect', 'extra'],
   ]) {
     test(args.join(' '), () => {
       const r = cli(p, args)
@@ -192,11 +188,6 @@ describe('a usage error passes the catch-all of its command', () => {
       assert.doesNotMatch(r.stderr, /lntt exits|Exit/)
     })
   }
-
-  test('lntt browser names what parseArgs refused, then the usage', () => {
-    const r = cli(p, ['browser', '--bogus'])
-    assert.match(r.stderr, /^lntt: Unknown option '--bogus'[^\n]*\nusage: lntt /)
-  })
 })
 
 // Each command that takes --json, run through a pipe on a document longer than a pipe's
@@ -210,7 +201,6 @@ describe('every --json command through a pipe', () => {
 
   for (const [name, args, read] of [
     ['check cite', ['check', 'cite', 'long.txt:1', '--json'], (d: { message: string }) => d.message.length],
-    ['browser', ['browser', '--json'], (d: { url: string }) => d.url.length - 'http://localhost:5173/'.length],
     // 200 lines of 800, the most a dump keeps (160 KB): a longer line makes its redaction slow.
     [
       'dump',

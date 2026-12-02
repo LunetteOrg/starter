@@ -21,7 +21,6 @@ const run = (args: string[]) => {
 const COMMANDS: [string, string[], string, string][] = [
   ['check cite', ['check', 'cite', 'long.txt:2'], '.message', 'short "line"'],
   ['check, an area', ['check', 'agents-md'], '.area', 'agents-md'],
-  ['browser', ['browser'], '.app', 'web'],
   ['dump', ['dump'], '.sections[0].title', 'lntt'],
   ['review cost', ['review', 'cost'], '.branch', BRANCH],
   ['review status', ['review', 'status'], '.branch', BRANCH],

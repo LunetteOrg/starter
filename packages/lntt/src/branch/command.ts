@@ -25,13 +25,13 @@ import {
 import { ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
+import type { Host } from '../host.ts'
 import { FsLive } from '../platform/fs.ts'
 import { Gh, GhLive } from '../platform/gh.ts'
 import { Git, GitLive } from '../platform/git.ts'
 import { run, SpawnerLive } from '../platform/process.ts'
 import { runCommand } from '../run-command.ts'
 import { readStdin } from '../stdin.ts'
-import type { Host } from '../viewer.ts'
 
 // A command as branch-cli.ts parsed it.
 export type BranchCommand =
