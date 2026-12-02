@@ -174,7 +174,6 @@ describe('a usage error passes the catch-all of its command', () => {
     ['ask', '--bogus'],
     ['worktree', 'start'],
     ['ci', 'proved'],
-    ['dump', 'stray'],
     ['check', 'nope'],
     ['review', 'allow', 'x'],
     ['retro', 'add'],
@@ -201,24 +200,15 @@ describe('every --json command through a pipe', () => {
 
   for (const [name, args, read] of [
     ['check cite', ['check', 'cite', 'long.txt:1', '--json'], (d: { message: string }) => d.message.length],
-    // 200 lines of 800, the most a dump keeps (160 KB): a longer line makes its redaction slow.
-    [
-      'dump',
-      ['dump', '--json', '--', 'node', '-e', "for (let i = 0; i < 200; i++) console.log('d'.repeat(800))"],
-      (d: unknown) => JSON.stringify(d).match(/d{800}/g)?.length,
-    ],
     ['review cost', ['review', 'cost', '--json'], (d: { rounds: unknown[] }) => d.rounds.length],
     ['review status', ['review', 'status', '--json'], (d: { state: { rounds: unknown[] } }) => d.state.rounds.length],
   ] as const) {
     test(name, () => {
-      // A dump holds the configuration: the long URL would make its redaction slow.
-      const q = name === 'dump' ? project() : p
-      const r = cli(q, args as unknown as string[])
-      if (q !== p) q.remove()
+      const r = cli(p, args as unknown as string[])
       assert.ok(r.stdout.length > 65_536, `${name} prints more than a pipe takes: ${r.stdout.length}`)
       // One document, indented or not, or one per line (lntt check).
       const first = r.stdout.startsWith('{\n') ? JSON.parse(r.stdout) : JSON.parse(r.stdout.split('\n')[0] as string)
-      const expected = name === 'dump' ? 200 : name.startsWith('review') ? p.rounds : LONG
+      const expected = name.startsWith('review') ? p.rounds : LONG
       assert.equal((read as (d: unknown) => unknown)(first), expected)
     })
   }
