@@ -84,8 +84,7 @@ export default await commitlintConfig()
 `lntt sync` writes the managed block of `AGENTS.md` from
 [`agents/block.md`](./agents/block.md), and a stub of each shared skill the package
 ships ([`skills/`](./skills/): `commit-message`, `coordinate`, `decisions`,
-`github-board`, `mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`,
-`run-local`) into
+`github-board`, `mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`) into
 `.agents/skills/` and `.claude/skills/`; commit them. A stub holds the
 skill's frontmatter, for discovery, and the instruction to load its guide:
 

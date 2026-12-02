@@ -49,7 +49,7 @@ it never guesses.
 ### The shared skills come with `lntt`; a project holds their stubs
 
 The shared skills (`commit-message`, `coordinate`, `decisions`, `github-board`,
-`mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`, `run-local`) ship
+`mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`) ship
 inside `@lntt/lntt`, in `packages/lntt/skills/`.
 `lntt guide <skill>` prints a skill's guide from the installed package, with the folder
 its relative links start from, so a skill and the `lntt` it calls are always one
