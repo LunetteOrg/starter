@@ -123,7 +123,9 @@ host, with no messaging command of Orca or Herdr:
   streams a background command's lines. Both follow the children that can write to the
   mailbox: the markers of `started/` addressed to it whose branch is checked out in a
   worktree that exists (a branch still on the name Orca gave it counts under its
-  conventional name), or that are younger than a minute, a start in progress. With none, `--wait` and `--follow` exit 3 (`no child
+  conventional name), whose worktree, the folder the child was started in, still exists
+  whatever branch it holds now (a child that checks out a stacked branch there keeps
+  writing), or that are younger than a minute, a start in progress. With none, `--wait` and `--follow` exit 3 (`no child
   reports to the orchestrator`), at start and when the last one goes; a message already
   there, or one that arrives in the last poll, is printed first. `--wait` needs no
   `--timeout`; with one, it ends with exit 1 at the deadline. A marker that is neither live nor
