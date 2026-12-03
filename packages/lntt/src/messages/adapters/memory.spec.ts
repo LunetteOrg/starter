@@ -53,6 +53,22 @@ describe('MailboxMemory', () => {
     }).pipe(Effect.provide(MailboxMemory(ROOT, state)))
   })
 
+  it.effect('an id is a message’s name, with or without .md; one named in two roles is ambiguous', () => {
+    const state = mailboxState()
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(AT)
+      const mailbox = yield* Mailbox
+      const message = yield* mailbox.send('orchestrator', 'Ready?', { topic: 'ready' })
+      assert.deepStrictEqual(yield* mailbox.sent(`${message.id}.md`), message)
+      assert.strictEqual(
+        (yield* Effect.flip(mailbox.sent(`../${message.id}`))).message,
+        `no message ../${message.id} in ${ROOT}`,
+      )
+      yield* mailbox.send('child', 'Ready?', { topic: 'ready', issue: 7 })
+      assert.match((yield* Effect.flip(mailbox.answer(message.id, 'yes'))).message, /names more than one message: /)
+    }).pipe(Effect.provide(MailboxMemory(ROOT, state)))
+  })
+
   it.effect('a marker recorded replaces the earlier one, with when it was written; forgotten, it is gone', () => {
     const state = mailboxState()
     return Effect.gen(function* () {
