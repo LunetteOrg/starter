@@ -246,6 +246,9 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             run('-C', dir, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'),
             split,
           ),
+        // With --attr-source, git 2.54 and 2.56.1 crash now and then (exit 133, 134, 139) comparing the
+        // working tree beside a large vendored folder, repos/effect every time, when they read the
+        // index with several threads; with one, never.
         addedFrom: (dir, base, attrs = base) =>
           run(
             '-C',
@@ -253,6 +256,8 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             ...attrSource(attrs),
             '-c',
             'core.quotePath=false',
+            '-c',
+            'core.preloadIndex=false',
             'diff',
             '-U0',
             '--no-renames',
