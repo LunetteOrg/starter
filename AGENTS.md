@@ -40,9 +40,17 @@ that ships them. The layout and the commands are in the [README](./README.md).
   same pull request.**
 - **Releases are published by CI, never by hand** ([delivery](./docs/process/delivery.md)).
 - **Code on Effect** (`packages/lntt`, [Effect in `lntt`](./docs/adr/effect-in-lntt.md)): before
-  writing it, read Effect's guide for agents at the installed version,
-  `packages/lntt/node_modules/effect/AGENTS.md` (Effect's `LLMS.md`). Look up idiomatic usage,
-  module structure and APIs in `packages/lntt/node_modules/effect/src` and
-  `packages/lntt/node_modules/@effect/platform-node-shared/src` rather than guessing: the search
-  tools skip `node_modules`, so name these paths. Import Effect's modules by path
+  writing it, read `repos/effect/LLMS.md` (below), and look up idiomatic usage, module structure,
+  APIs and their tests in `repos/effect` rather than guessing. Import Effect's modules by path
   (`effect/Effect`), never from the `effect` index.
+
+## Vendored repositories
+
+`repos/` holds other projects' repositories, vendored with `git subtree --squash` for agents to
+read: read-only, never imported from, never edited. `lntt review`, `lntt check` and the repo's
+tooling leave them out.
+
+- **`repos/effect`**: Effect's repository at the tag of the version `@lntt/lntt` pins, the source
+  of truth for Effect's patterns. `effect` is in `packages/effect` (`src/`, `test/`),
+  `@effect/platform-node-shared` in `packages/platform/node-shared`. A bump of `effect` moves the
+  vendored tag in the same pull request ([how](./docs/process/delivery.md#vendored-repositories)).

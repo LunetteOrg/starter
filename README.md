@@ -21,6 +21,8 @@ packages/
 docs/
   adr/                  # decisions about the templates system
   process/              # how work is done in this repo
+repos/
+  effect/               # Effect's repository, vendored for agents to read (AGENTS.md)
 .agents/config.jsonc    # this repo's own project configuration
 ```
 

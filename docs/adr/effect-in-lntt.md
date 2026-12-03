@@ -161,7 +161,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   such a query (`lntt check --query`) runs the rest under the runner and gives that step to
   `runCommand` as `after`: the teardown runs it on the command's success, once `runMain` has
   removed its handlers of SIGINT and SIGTERM (`runMain` in
-  `packages/lntt/node_modules/@effect/platform-node-shared/src/NodeRuntime.ts` removes them in
+  `repos/effect/packages/platform/node-shared/src/NodeRuntime.ts` removes them in
   the fiber's observer, before it calls the teardown), and its code is the exit code. Every
   other command on Effect runs under the runner, one that holds no resource too (`lntt
   branch`, `lntt pr`): one way to run, its expected failures reported at the edge, and 130 for
@@ -234,10 +234,25 @@ that record's kinds and levels of tests.
 
 ### What an agent reads about Effect
 
-`AGENTS.md` sends an agent that writes Effect code to the installed version: the guide
-`node_modules/effect/AGENTS.md` (the `LLMS.md` of Effect's repository), and the sources in
-`node_modules/effect/src` and `node_modules/@effect/platform-node-shared/src`. An
-agent's search tools skip `node_modules`, a folder git ignores, so the paths are named.
+Effect's repository is vendored in `repos/effect` with `git subtree --squash`, as the Effect team
+recommends for agents, at the tag of the version `@lntt/lntt` pins (`effect@<version>`): the code,
+the tests and the guide an agent reads (`repos/effect/LLMS.md`) are those of the code `lntt` runs,
+and `@effect/platform-node-shared` is a package of the same repository at the same tag.
+`AGENTS.md` sends an agent that writes Effect code there. The folder is read, never changed nor
+imported from: `.gitattributes` marks it `linguist-vendored`, so `lntt review` and `lntt check`
+leave it out ([review agents](./review-agents.md)); Biome, `tsc`, pnpm and vitest list what they
+read and do not list it; CI does not check it out ([CI](../process/ci.md#the-checkout)).
+
+- **The vendored version follows the pin, in the pull request that moves it:** a bump of `effect`
+  moves `repos/effect` to the new tag with `git subtree pull --squash`
+  ([how](../process/delivery.md#vendored-repositories)), and
+  `packages/lntt/src/vendored-effect.spec.ts` fails while the vendored packages and the pins
+  differ.
+- **The squash keeps the `git-subtree-*` lines.** `git subtree pull` finds the last vendored tag
+  by the `git-subtree-dir` and `git-subtree-split` lines of a commit's message; the pull request
+  reaches the candidate squashed, and GitHub's default squash message lists the messages of its
+  commits, the squash of the tag with its two lines included. Without them, the pull stops
+  (`can't squash-merge: 'repos/effect' was never added`) and changes nothing.
 
 ### What a project inherits
 
@@ -272,6 +287,8 @@ are not exported.
 - 59 MB more in every project's `node_modules`, and Effect's major versions to follow:
   a major bump of `effect` is a change of `lntt` like any other, released in a version
   of `@lntt/lntt`.
+- `repos/effect` adds 3,137 files (56 MB) to every working tree and about 10 MB to a clone
+  (measured on `effect@4.1.4`), and a bump of `effect` carries a commit of that size.
 - An interrupted command exits 130 for SIGTERM too: a caller can no longer tell the two
   signals apart by the code.
 - `@effect/vitest` follows vitest's major versions: the repo moves to a new vitest
@@ -281,8 +298,6 @@ are not exported.
 
 - A version of `effect` whose start cost, measured as above, passes 50 ms for the
   modules a command uses.
-- Effect's source vendored in the repo with `git subtree`, as the Effect team recommends
-  for agents (#319): `AGENTS.md` sends the agents there instead of `node_modules`.
 - A service `lntt` writes itself (git, gh) appears in `@effect/platform-node-shared`: it
   replaces `lntt`'s own.
 
@@ -317,3 +332,10 @@ are not exported.
 - **The whole package at once.** One change that rewrites every command can be reviewed
   only as a whole, and keeps the package out of a release until it is all done: a
   module moves with its tests beside it, in a change of its own.
+- **`repos/effect` at `main`**, as the Effect team's post writes it. `main` holds commits no
+  released version has, so an agent would read APIs the installed `effect` lacks.
+- **The installed package as the agents' reference** (`node_modules/effect`). It ships `src/`
+  and the guide but no tests, and an agent's search tools skip `node_modules`.
+- **A bump as a removal and a new `git subtree add`.** It needs no line in a commit's message,
+  but it takes three commits for one move and leaves no link from the new tag to the old one;
+  `git subtree pull` writes the move as the diff between the two tags.
