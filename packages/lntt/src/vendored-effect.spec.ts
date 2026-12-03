@@ -18,20 +18,19 @@ function version(manifest: URL): string {
   return version
 }
 
-// The pins are exact versions (4.1.4, not ^4.1.4): a tag is one version.
+// The pins are exact versions (4.1.4 or 4.2.0-beta.1, not ^4.1.4): a tag is one version.
 function pin(dependencies: Record<string, string>, name: string): string {
   const value = dependencies[name] ?? ''
-  assert.match(value, /^\d+\.\d+\.\d+$/, `@lntt/lntt pins ${name} at ${value}, not an exact version`)
+  assert.match(value, /^\d+\.\d+\.\d+(-[\w.]+)?$/, `@lntt/lntt pins ${name} at ${value}, not an exact version`)
   return value
 }
 
 describe('the vendored Effect', () => {
-  it('is the version @lntt/lntt pins for effect and @effect/platform-node-shared', () => {
-    const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-    assert.strictEqual(version(new URL('effect/package.json', VENDORED)), pin(dependencies, 'effect'))
-    assert.strictEqual(
-      version(new URL('platform/node-shared/package.json', VENDORED)),
-      pin(dependencies, '@effect/platform-node-shared'),
-    )
+  const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  it.each([
+    ['effect', 'effect/package.json'],
+    ['@effect/platform-node-shared', 'platform/node-shared/package.json'],
+  ])('%s is the version @lntt/lntt pins', (name, manifest) => {
+    assert.strictEqual(version(new URL(manifest, VENDORED)), pin(dependencies, name))
   })
 })

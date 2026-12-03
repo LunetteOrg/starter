@@ -241,14 +241,14 @@ and `@effect/platform-node-shared` is a package of the same repository at the sa
 `AGENTS.md` sends an agent that writes Effect code there. The folder is read, never changed nor
 imported from: `.gitattributes` marks it `linguist-vendored`, so `lntt review` and `lntt check`
 leave it out ([review agents](./review-agents.md)); Biome, `tsc`, pnpm and vitest list what they
-read and do not list it; CI checks out only the two `package.json` the spec below reads
-([CI](../process/ci.md#the-checkout)).
+read and do not list it; of the folder, CI checks out only the two `package.json` the spec below
+reads ([CI](../process/ci.md#the-checkout)).
 
 - **The vendored version follows the pin, in the pull request that moves it:** a bump of `effect`
   moves `repos/effect` to the new tag with `git subtree pull --squash`
   ([how](../process/delivery.md#vendored-repositories)), and
   `packages/lntt/src/vendored-effect.spec.ts` fails while the vendored packages and the pins
-  differ.
+  differ, or a pin is a range instead of one version.
 - **The squash into the candidate keeps the `git-subtree-*` lines**, which `git subtree pull`
   reads to find the last vendored tag ([how](../process/delivery.md#vendored-repositories)).
   Without them the pull stops and changes nothing.
