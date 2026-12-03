@@ -7,7 +7,7 @@ import {
   retrospectiveBlock,
   retrospectiveRules,
   upstreamItems,
-} from './pull-request.ts'
+} from './retrospective.ts'
 
 const DEFAULTS = retrospectiveRules({})
 

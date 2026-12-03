@@ -15,10 +15,11 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-// The commands that read the retrospective block; the block's logic is src/pull-request.spec.ts.
+// lntt check body, which reads the retrospective block; the block's logic is
+// src/pull-request/domain/retrospective.spec.ts, lntt pr block's end-to-end test/pull-request/.
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
 
-describe('lntt pr block and lntt check body', () => {
+describe('lntt check body', () => {
   let tmp: string
   let stubs: string
   let repo: string
@@ -57,20 +58,6 @@ describe('lntt pr block and lntt check body', () => {
 
   afterEach(() => {
     rmSync(tmp, { recursive: true, force: true })
-  })
-
-  test('lntt pr block prints the empty block of the configuration', () => {
-    const r = lntt(['pr', 'block'])
-    assert.equal(r.status, 0, r.stderr)
-    assert.equal(
-      r.stdout,
-      '## 🔁 Retro\n<!-- retro:start -->\n- **Friction:**\n- **Review cost:**\n<!-- retro:end -->\n',
-    )
-  })
-
-  test('lntt pr: a usage error exits 2', () => {
-    assert.equal(lntt(['pr', 'block', 'more']).status, 2)
-    assert.equal(lntt(['pr', 'check']).status, 2)
   })
 
   test('- reads the body on stdin: PASS when filled, a FAIL per problem', () => {

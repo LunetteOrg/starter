@@ -25,7 +25,7 @@ import { sameName } from '../board/domain/names.ts'
 import { holdsLine, NotOnBoard } from '../board/domain/ready.ts'
 import { Gh, type GhOperations } from '../platform/gh.ts'
 import { Git, type GitResult } from '../platform/git.ts'
-import { retroComment } from '../pull-request.ts'
+import { retroComment } from '../pull-request/domain/retrospective.ts'
 import {
   announceComment,
   BOARD_MUTATION,

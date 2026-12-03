@@ -5,15 +5,15 @@
 // every squash. docs/process/delivery.md has the flow.
 //
 // Plain logic, no node: module and no Effect: lntt check body reads isCandidate here. The
-// append runs on Effect over the Gh service (src/retro/command.ts).
+// append is ../app/add.ts.
 
-import { candidateNumber } from './base/names.ts'
-import type { CandidateConfig } from './ci/candidate.ts'
+import { candidateNumber } from '../../base/names.ts'
 
 // How many writes an append gets when reading it back does not find it.
 export const ATTEMPTS = 3
 
-export function isCandidate(config: CandidateConfig | null, headRef: string): boolean {
+// Whether `headRef` is a candidate of delivery.candidate (`config`, null for a project with none).
+export function isCandidate(config: { prefix: string } | null, headRef: string): boolean {
   return config !== null && candidateNumber(config.prefix, headRef) !== null
 }
 

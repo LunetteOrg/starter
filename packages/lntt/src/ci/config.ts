@@ -6,7 +6,7 @@
 import { automatedEntries } from '../automated.ts'
 import { readyRules } from '../board/domain/ready.ts'
 import { CANDIDATE_STATUS } from '../config/domain/defaults.ts'
-import { retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
+import { retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
 import type { CandidateConfig } from './candidate.ts'
 import type { LockScope } from './lock-rules.ts'
 
