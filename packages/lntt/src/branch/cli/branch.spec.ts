@@ -59,6 +59,7 @@ describe('lntt branch', () => {
         ['name', '--issue', '0'],
         ['name', '--type', 'docs'],
         ['name', '--type', '', '--slug', 'x'],
+        ['name', '--issue', ''],
         ['name'],
       ]) {
         assert.ok(usageError((yield* lntt(args)).error), args.join(' '))
@@ -91,6 +92,10 @@ describe('lntt branch', () => {
       assert.match((wrong.error as { message: string }).message, /^lntt branch: wip does not follow type\/issue\/slug/)
       const pushed = yield* lntt(['check', '--pre-push'], { stdin: `refs/heads/x ${SHA} refs/heads/wip ${SHA}\n` })
       assert.match((pushed.error as { message: string }).message, /^lntt branch: wip does not follow/)
+      const fine = yield* lntt(['check', '--pre-push', '--branch', 'wip'], {
+        stdin: `refs/heads/x ${SHA} refs/heads/feat/1/ok ${SHA}\n`,
+      })
+      assert.strictEqual(fine.error, null)
     }),
   )
 

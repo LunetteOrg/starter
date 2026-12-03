@@ -78,7 +78,7 @@ src/
     app/                  the use cases: Effect programs that ask only for ports
     cli/                  the area's Command (effect/cli)
     live.ts               the area's live layers: its adapters, composed
-  platform/               adapters shared across areas: process, git, gh, fs
+  platform/               adapters shared across areas: process, git, gh, fs, stdin
 ```
 
 | Folder | May import |

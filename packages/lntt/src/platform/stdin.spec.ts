@@ -49,6 +49,8 @@ describe('StdinLive', () => {
       )
       const out = yield* read(failing)
       assert.ok(out._tag === 'Failure' && /EAGAIN/.test(out.failure.message))
+      const halfway = yield* read(Stream.concat(Stream.make(bytes('feat/1/a')), failing))
+      assert.ok(halfway._tag === 'Failure' && /EAGAIN/.test(halfway.failure.message), 'no partial text')
     }),
   )
 })
