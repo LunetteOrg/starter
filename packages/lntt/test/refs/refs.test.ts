@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 let tmp: string
 let stubs: string
@@ -78,7 +78,7 @@ afterEach(() => {
 })
 
 // The main paths of lntt refs, through the CLI as a process with git and a gh on PATH; the lookups
-// and the cache are tested in src/refs.spec.ts and src/refs/resolve.spec.ts.
+// and the cache are tested in src/refs/ (the use case, its adapters, the library's resolveRefs).
 describe('lntt refs', () => {
   test('references as arguments: each with its title and URL, or why it has none', () => {
     const out = json(lntt(['#1', 'o/r#9']))
@@ -159,6 +159,7 @@ describe('lntt refs', () => {
   test('an unknown option is a usage error', () => {
     const r = lntt(['--nope'])
     assert.equal(r.status, 2)
-    assert.match(r.stderr, /usage: lntt refs/)
+    assert.match(r.stderr, /USAGE\n {2}lntt refs /)
+    assert.match(r.stderr, /Unrecognized flag: --nope/)
   })
 })

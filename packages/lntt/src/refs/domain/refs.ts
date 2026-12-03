@@ -1,12 +1,12 @@
 // What a number in a text means: each `#N`, `repo#N` or `owner/repo#N` read as an
 // issue or pull request of a repository, with its title and URL from `gh`, cached in
 // <git dir>/lntt-issue-titles.json for a day. The plugin's issue-titles hook shows what
-// this finds; any agent can ask it before writing (`lntt refs`, src/refs-cli.ts).
+// this finds; any agent can ask it before writing (`lntt refs`, ../cli/refs.ts).
 // Nothing here loads src/index.ts: the hook waits for it.
 //
 // Plain logic, no node: module and no Effect: the mentions of a text, what is safe to show,
-// and the cache as text. The lookups run on Effect over git, gh, the file system and the
-// clock (src/refs/resolve.ts); resolveRefs below is its Promise form, for the library.
+// and the cache as text. The lookups are ../app/resolve.ts, over the ports RefTitles and
+// RefCache.
 
 export const DAY = 24 * 60 * 60 * 1000
 // How long each gh call may take: past it, the call counts as failed.
@@ -202,18 +202,4 @@ export function whyRefused(stderr: string): Why {
   if (/HTTP (404|410)\b/.test(stderr)) return 'unknown'
   if (/gh auth login|HTTP 401/i.test(stderr)) return 'off'
   return 'failed'
-}
-
-// The references of a text with their titles, the Promise form of src/refs/resolve.ts for the
-// library: git and gh run through `run`, the cache is a file on this machine, `now` the clock.
-// It loads Effect when called.
-export async function resolveRefs(
-  text: string,
-  { run, now, cached = false }: { run: RefsRun; now: () => number; cached?: boolean },
-): Promise<Refs> {
-  const [Effect, { resolveRefs: resolve, overRun }] = await Promise.all([
-    import('effect/Effect'),
-    import('./refs/resolve.ts'),
-  ])
-  return Effect.runPromise(resolve(text, { cached, now: Effect.sync(now) }).pipe(Effect.provide(overRun(run))))
 }
