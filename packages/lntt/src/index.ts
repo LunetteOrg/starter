@@ -10,7 +10,7 @@ export {
   fromToolName,
   slugify,
   typeFor,
-} from './branch.ts'
+} from './branch/domain/convention.ts'
 export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './claude-settings.ts'
 export { commitlintConfig } from './commitlint.ts'
 export { ConfigError, type Format, type Located, NoConfigError } from './config/domain/files.ts'

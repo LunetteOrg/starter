@@ -1,16 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  chmodSync,
-  closeSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
@@ -63,79 +53,6 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true })
-})
-
-describe('lntt branch name', () => {
-  test('from the issue: its type, its number, a slug of its title', () => {
-    stub('gh', ISSUE_77)
-    const r = lntt(['branch', 'name', '--issue', '77'])
-    assert.equal(r.status, 0, r.stderr)
-    assert.equal(r.stdout.trim(), 'feat/77/branch-names-follow-type')
-  })
-
-  test('without an issue: type and slug are required', () => {
-    assert.equal(
-      lntt(['branch', 'name', '--type', 'docs', '--slug', 'version-numbering']).stdout.trim(),
-      'docs/no-issue/version-numbering',
-    )
-    assert.equal(lntt(['branch', 'name', '--type', 'docs']).status, 2)
-  })
-})
-
-describe('lntt branch check --pre-push', () => {
-  const ZERO = '0000000000000000000000000000000000000000'
-  const SHA = '1111111111111111111111111111111111111111'
-  const push = (input: string) =>
-    spawnSync(process.execPath, [BIN, 'branch', 'check', '--pre-push'], { cwd: repo, encoding: 'utf8', input })
-
-  test('checks the branches being pushed, not the one checked out', () => {
-    const r = push(`refs/heads/main ${SHA} refs/heads/wip ${ZERO}\n`)
-    assert.equal(r.status, 1)
-    assert.match(r.stderr, /wip/)
-    assert.equal(push(`refs/heads/x ${SHA} refs/heads/feat/1/ok ${ZERO}\n`).status, 0)
-  })
-
-  test('a stdin it cannot read is one line and exit 1', () => {
-    // A directory as stdin: a read of it fails with EISDIR.
-    const directory = openSync(tmp, 'r')
-    const r = spawnSync(process.execPath, [BIN, 'branch', 'check', '--pre-push'], {
-      cwd: repo,
-      encoding: 'utf8',
-      stdio: [directory, 'pipe', 'pipe'],
-    })
-    closeSync(directory)
-    assert.equal(r.status, 1, r.stderr)
-    assert.match(r.stderr, /^lntt branch: cannot read the pushed refs from stdin: EISDIR\b/)
-    assert.equal(r.stderr.trim().split('\n').length, 1)
-  })
-})
-
-describe('lntt branch check', () => {
-  test('passes on the convention, fails elsewhere with the expected name', () => {
-    git('switch', '-q', '-c', 'feat/77/branch-names')
-    assert.equal(lntt(['branch', 'check']).status, 0)
-    const r = lntt(['branch', 'check', '--branch', 'ilmeskio/feat-77-branch-names'])
-    assert.equal(r.status, 1)
-    assert.match(r.stderr, /rename it: git branch -m feat\/77\/branch-names/)
-  })
-})
-
-describe('lntt branch rename', () => {
-  test('reads the convention back from a flattened name', () => {
-    git('switch', '-q', '-c', 'ilmeskio/chore-98-orca-yaml')
-    const r = lntt(['branch', 'rename'])
-    assert.equal(r.status, 0, r.stderr)
-    assert.equal(git('branch', '--show-current'), 'chore/98/orca-yaml')
-  })
-
-  test('in Orca, builds the name from the linked issue', () => {
-    git('switch', '-q', '-c', 'ilmeskio/probe-a')
-    stub('gh', ISSUE_77)
-    stub('orca', JSON.stringify({ ok: true, result: { worktree: { linkedIssue: 77 } } }))
-    const r = lntt(['branch', 'rename'], { TERM_PROGRAM: 'Orca', ORCA_WORKTREE_ID: 'r::/p' })
-    assert.equal(r.status, 0, r.stderr)
-    assert.equal(git('branch', '--show-current'), 'feat/77/branch-names-follow-type')
-  })
 })
 
 describe('lntt worktree start', () => {
@@ -288,36 +205,5 @@ describe('lntt worktree start: the base', () => {
     assert.equal(r.status, 0, r.stderr)
     assert.equal(worktreeHead(), c.main)
     assert.match(r.stderr, /the open candidate is unknown/)
-  })
-})
-
-describe('lntt branch check on a detached HEAD', () => {
-  let c: Clone
-
-  beforeEach(() => {
-    c = clone(join(tmp, 'c'), { '.agents/config.jsonc': '{}' })
-    repo = c.repo
-  })
-
-  test("at a candidate's head: the candidate's name, which passes", () => {
-    c.git('switch', '-q', '--detach', 'origin/candidate/13')
-    const r = lntt(['branch', 'check'])
-    assert.equal(r.status, 0, r.stderr)
-  })
-
-  test("at the head of a candidate under the configured prefix: that candidate's name", () => {
-    writeFileSync(join(repo, '.agents/config.jsonc'), JSON.stringify({ delivery: { candidate: { prefix: 'rc/' } } }))
-    c.git('update-ref', 'refs/remotes/origin/rc/2', 'origin/candidate/13')
-    c.git('update-ref', '-d', 'refs/remotes/origin/candidate/13')
-    c.git('switch', '-q', '--detach', 'refs/remotes/origin/rc/2')
-    const r = lntt(['branch', 'check'])
-    assert.equal(r.status, 0, r.stderr)
-  })
-
-  test('anywhere else: fails, and says HEAD is detached', () => {
-    c.git('switch', '-q', '--detach', 'origin/main')
-    const r = lntt(['branch', 'check'])
-    assert.equal(r.status, 1)
-    assert.match(r.stderr, /HEAD is detached/)
   })
 })

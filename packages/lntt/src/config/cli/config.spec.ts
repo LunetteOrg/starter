@@ -2,16 +2,13 @@ import { assert, describe, it } from '@effect/vitest'
 import * as CliError from 'effect/cli/CliError'
 import * as Command from 'effect/cli/Command'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { ChildProcessSpawner } from 'effect/process'
-import * as Stdio from 'effect/Stdio'
-import * as Terminal from 'effect/Terminal'
 import * as TestConsole from 'effect/testing/TestConsole'
 import schema from '../../../schema/config.schema.json' with { type: 'json' }
 import { Git, GitError } from '../../platform/git.ts'
 import { WorkingDir } from '../../ports/working-dir.ts'
+import { CliTest } from '../../testing/cli.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import { ProjectConfigFiles } from '../adapters/files.ts'
 import { OperatorProfileFiles } from '../adapters/operator-files.ts'
@@ -20,24 +17,6 @@ import { ConfigLayer, config as commands } from './config.ts'
 // The configuration's commands over Command.runWith, on the file-system adapters over a file
 // system in memory given through ConfigLayer, in the WorkingDir /project: what each prints and
 // its exit code as src/main.ts gives it (2 for a usage error, 1 with the message for a failure).
-
-// What effect/cli asks of the machine to parse and print, none of it reached by these commands.
-const CliTest = Layer.mergeAll(
-  FileSystem.layerNoop({}),
-  Path.layer,
-  Stdio.layerTest({}),
-  Layer.succeed(Terminal.Terminal)(
-    Terminal.make({
-      columns: Effect.succeed(80),
-      rows: Effect.succeed(24),
-      size: Effect.die('unused'),
-      readInput: Effect.die('unused'),
-      readLine: Effect.die('unused'),
-      display: () => Effect.void,
-    }),
-  ),
-  Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(() => Effect.die('unused'))),
-)
 
 const lnttCommand = Command.make('lntt').pipe(Command.withSubcommands([...commands]))
 

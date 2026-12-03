@@ -2,14 +2,10 @@ import { assert, describe, it } from '@effect/vitest'
 import * as CliError from 'effect/cli/CliError'
 import * as Command from 'effect/cli/Command'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import * as Path from 'effect/Path'
-import { ChildProcessSpawner } from 'effect/process'
-import * as Stdio from 'effect/Stdio'
-import * as Terminal from 'effect/Terminal'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
+import { CliTest } from '../../testing/cli.ts'
 import { BoardStoreMemory } from '../adapters/memory.ts'
 import type { BoardState } from '../domain/plan.ts'
 import type { ProjectIssue } from '../domain/ready.ts'
@@ -18,24 +14,6 @@ import { BoardLayer, board } from './board.ts'
 // lntt board's Command over Command.runWith: which use case its arguments run, and in which mode,
 // on a board in memory given through BoardLayer; a usage error is a CliError, and a failure of the
 // board is labelled with its command. What the use cases do is in ../app/.
-
-// What effect/cli asks of the machine to parse and print, none of it reached by these commands.
-const CliTest = Layer.mergeAll(
-  FileSystem.layerNoop({}),
-  Path.layer,
-  Stdio.layerTest({}),
-  Layer.succeed(Terminal.Terminal)(
-    Terminal.make({
-      columns: Effect.succeed(80),
-      rows: Effect.succeed(24),
-      size: Effect.die('unused'),
-      readInput: Effect.die('unused'),
-      readLine: Effect.die('unused'),
-      display: () => Effect.void,
-    }),
-  ),
-  Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(() => Effect.die('unused'))),
-)
 
 const STATE: BoardState = {
   projectId: 'PVT_1',

@@ -8,7 +8,7 @@ import {
   pushedBranches,
   slugify,
   typeFor,
-} from './branch.ts'
+} from './convention.ts'
 
 const rules = branchRules({})
 
