@@ -33,7 +33,7 @@ places a skill reads:
   of another list) and for what every reader would fail on if the schema required it
   (a key the skills need, so a section written in steps still loads).
   Sections are named after fixed process areas (`recording`, `board`, `ci`,
-  `delivery`, `cycle`, `spaces`, `team`, `local`, how the project runs on a developer's machine); a section is added when a skill needs it. A short reason for a value is a comment next to it. A section that a
+  `delivery`, `cycle`, `spaces`, `team`, `local`, how the project runs on a developer's machine, with no key until `local.ports` (#366)); a section is added when a skill needs it. A short reason for a value is a comment next to it. A section that a
   platform serves names it (`board.provider`), keeps that platform's own keys under its
   name (`board.github`) and the concepts every platform shares beside it; a skill of
   that platform, its adapter, does the reads and writes (`github-board` for `github`),
@@ -314,7 +314,8 @@ found later appears in an open pane, and the list outlives a reload of the plugi
 - A cloud session adds no `directory` marketplace: it has the skills and the settings
   hooks, not the band or the titles.
 - A project that upgrades `@lntt/lntt` and does not run `lntt sync` keeps the `Stop` line
-  of 0.6.4, which says at every `Stop` what to run, until it does.
+  of 0.6.4 until it does: the line finds no `lntt hook` and says, once per session, to
+  upgrade `@lntt/lntt`; the release notes of 0.6.5 say to run `lntt sync` instead.
 - Claude Code keeps one registered `lunette` marketplace per machine: each Lunette
   project's session start points it at that project's path, and every session loads
   its own project's copy (observed with Claude Code 2.1.312, two projects in one

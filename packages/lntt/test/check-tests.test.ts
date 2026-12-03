@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
@@ -162,14 +162,27 @@ describe('lntt check tests touched', () => {
   const COVERAGE =
     'node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={out}/lcov.info {files}'
 
-  function changeProject(): void {
+  function changeProject(level: Record<string, unknown> = {}): void {
     project('price')
     const config = JSON.stringify({
-      tests: { levels: [{ name: 'unit', files: ['test/*.test.ts'], run: 'node --test {files}', coverage: COVERAGE }] },
+      tests: {
+        levels: [{ name: 'unit', files: ['test/*.test.ts'], run: 'node --test {files}', coverage: COVERAGE, ...level }],
+      },
     })
     writeFileSync(join(repo, '.agents/config.jsonc'), config)
     git('commit', '-qam', 'coverage')
   }
+
+  // A committed change to next() (line 11), the line no committed test runs.
+  function changeNext(): void {
+    writeFileSync(
+      join(repo, 'src/price.ts'),
+      readFileSync(join(repo, 'src/price.ts'), 'utf8').replace('n + 1', 'n + 2'),
+    )
+    git('commit', '-qam', 'change')
+  }
+
+  const worktrees = () => git('worktree', 'list').split('\n').length
 
   test('says which tests run the changed lines, from coverage, and which lines no test runs', () => {
     changeProject()
@@ -187,4 +200,83 @@ describe('lntt check tests touched', () => {
     assert.match(price?.message ?? '', /lines 1: test\/price\.test\.ts/)
     assert.match(price?.message ?? '', /lines 12: no test runs them/)
   })
+
+  test('coverage runs the uncommitted work: a new test file runs the line, and the working tree is left as it was', () => {
+    changeProject()
+    changeNext()
+    const fresh =
+      "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { next } from '../src/price.ts'\ntest('next adds two', () => {\n  assert.equal(next(1), 3)\n})\n"
+    writeFileSync(join(repo, 'test/next.test.ts'), fresh)
+    const r = results(['check', 'tests', 'touched', '--base', 'HEAD~1'])
+    assert.equal(r.status, 0)
+    assert.match(r.results.find((x) => x.path === 'src/price.ts')?.message ?? '', /lines 11: test\/next\.test\.ts/)
+    assert.equal(git('status', '--porcelain'), '?? test/next.test.ts')
+    assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
+  })
+
+  test('a scratch worktree an earlier run left registered is gone after the next run', () => {
+    changeProject()
+    changeNext()
+    const stale = join(realpathSync(tmpdir()), `lntt-scratch-stale-${process.pid}`)
+    git('worktree', 'add', '--detach', '-q', join(stale, 'tree'), 'HEAD')
+    rmSync(stale, { recursive: true, force: true })
+    assert.equal(worktrees(), 2, 'registered, its folder gone')
+    assert.equal(results(['check', 'tests', 'touched', '--base', 'HEAD~1']).status, 0)
+    assert.equal(worktrees(), 1)
+  })
+
+  test('a test file that outlasts its level timeoutSeconds is stopped, and its tests come from imports', () => {
+    changeProject({ coverage: 'sleep 60 # {files} {out}', timeoutSeconds: 1 })
+    changeNext()
+    const started = Date.now()
+    const r = results(['check', 'tests', 'touched', '--base', 'HEAD~1'])
+    assert.ok(Date.now() - started < 30_000, 'each file stops at its one second')
+    assert.equal(r.status, 0)
+    assert.match(
+      r.results.find((x) => x.path === 'src/price.ts')?.message ?? '',
+      /lines 11: tests that import it, from imports \(no coverage for their level\): test\/price\.test\.ts/,
+    )
+  })
+
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const until = async (what: string, ok: () => boolean) => {
+    for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 50))
+    assert.ok(ok(), what)
+  }
+
+  // Every command on Effect exits 130 on an interrupt, whichever the signal (src/run-command.ts).
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    test(`${signal} stops the run: exit 130, no scratch worktree, no test left running`, async () => {
+      const pidfile = join(tmpdir(), `lntt-pid-${process.pid}-${signal}`)
+      rmSync(pidfile, { force: true })
+      changeProject({ coverage: `echo $$ > '${pidfile}'; exec sleep 60 # {files} {out}` })
+      changeNext()
+      const child = spawn(process.execPath, [BIN, 'check', 'tests', 'touched', '--base', 'HEAD~1'], {
+        cwd: repo,
+        stdio: 'ignore',
+        env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(repo) },
+      })
+      const closed = new Promise<number | null>((resolve) => child.on('close', resolve))
+      await until('the tests started', () => existsSync(pidfile) && readFileSync(pidfile, 'utf8').trim() !== '')
+      const tests = Number(readFileSync(pidfile, 'utf8').trim())
+      const scratch = git('worktree', 'list', '--porcelain')
+        .split('\n')
+        .find((l) => l.startsWith('worktree ') && l.endsWith('/tree'))
+        ?.slice('worktree '.length)
+      assert.ok(scratch, 'the scratch worktree is registered while the tests run')
+      child.kill(signal)
+      assert.equal(await closed, 130)
+      assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
+      assert.equal(existsSync(dirname(scratch as string)), false, 'the scratch folder is gone')
+      await until('the tests are stopped', () => !alive(tests))
+      rmSync(pidfile, { force: true })
+    })
+  }
 })

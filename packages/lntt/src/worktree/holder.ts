@@ -12,7 +12,7 @@ export const FRESH_MS = 15_000
 export const GUARD_MS = 10_000
 // A pid answers for a holder that is gone once the system reuses it for another process, so
 // a lock untouched this long is dead whatever its pid does. A holder blocked in a long
-// synchronous step (the mutations of a round) does not touch the lock, which is why the
+// synchronous step of a round does not touch the lock, which is why the
 // limit is far past any round.
 export const MAX_HOLD_MS = 12 * 60 * 60 * 1000
 // A file just created by an older lntt is empty for an instant: held this long.

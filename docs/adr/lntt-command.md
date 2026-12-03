@@ -272,10 +272,12 @@ So:
       before it): delete it, the typecheck and the formatting are the pre-commit's`), not
       the generic unknown-property error. The key goes in `REMOVED`
       of `released-configs.test.ts`, and the release notes name it as a breaking change.
-    - A removed command that the settings lines of an earlier `lntt sync` still call
-      goes in the release that removes it, and the release notes name it with what to do:
-      run `lntt sync`, which removes the line. Until then the line fails as an unknown
-      command. `lntt hook typecheck`, which the Stop line of 0.6.4 calls, goes in 0.6.5.
+    - A removed command that the settings lines of an earlier `lntt sync` still call is
+      removed with no stub, and the release notes name it with what to do: run
+      `lntt sync`, which removes the line. Until then the line prints its own fallback:
+      the Stop line of 0.6.4 (`lntt hook typecheck`, removed in 0.6.5) reads the usage
+      error as an `lntt` too old and says, once per session, to upgrade `@lntt/lntt`; the
+      release notes say that message is answered by `lntt sync`, not by an upgrade.
 - **When the split's trigger fires**, the agent tools leave `@lntt/lntt` for a second
   command at its latest version, shipped with the plugin and through `npx`. The pinned
   group stays where it is. The skills become full files beside the agent tools and the
@@ -325,6 +327,19 @@ So:
 
 ## Discarded directions
 
+- **Commands that start and look at the project's apps** (`lntt local app`, `lntt viewer`,
+  `lntt browser`, the `run-local` skill, with `local.apps`, `local.infra`,
+  `workspace.viewers` and `workspace.browsers`). No project used them, and each followed
+  hosts (browsers, viewers, dev servers) that change faster than a project bumps
+  `lntt`; a project starts its apps with its own scripts.
+- **`lntt ci local --container`**, the jobs in their image through a local runner. No
+  project ran it; the remote CI checks what differs on the runner
+  ([CI](../process/ci.md#what-differs-on-the-runner)).
+- **`lntt dump` and `lntt issue`.** No skill or project used them; the retrospective
+  lists the upstream items apart and the operator reports them.
+- **A removed command that a settings line calls answering for one more release**, with
+  what to do and exit 0. It costs a command, its tests and a second removal, for a line
+  one `lntt sync` clears.
 - **JMESPath for `--query`.** It has a formal spec and a pure-JS library, but it only
   queries, and agents know it less than jq.
 - **A path syntax of `lntt`'s own.** One more grammar to learn and to maintain.

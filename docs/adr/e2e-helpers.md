@@ -107,7 +107,8 @@ import { expect } from '@playwright/test'
    get two.
 8. **The e2e port is separate from `lntt`'s worktree slots.** `lntt` gives each worktree
    a stable slot, stored in the git common dir (`packages/lntt/src/local.ts`), for the
-   ports of the apps a developer runs by hand. The e2e suite starts its own server in
+   ports a developer's own servers take on that worktree; no command reads it in 0.6.5,
+   and `local.ports` (#366) gives it its reader. The e2e suite starts its own server in
    its global setup, next to the containers it needs, while the developer's dev server
    may be up on the slot port of the same checkout: the two need different ports. The
    e2e port needs no git, no file and no `lntt`, because every Playwright worker
