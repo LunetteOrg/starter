@@ -1,7 +1,7 @@
 // runShell against real processes, in a temp dir: the exit code as the shell gives it, a command
 // stopped past its timeout, and a folder that is not there.
 
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, assert, describe, it } from '@effect/vitest'
@@ -14,10 +14,16 @@ const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-run-shell-')))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('a test command on the machine', () => {
-  it.effect('runs in its folder and gives its exit code and its output', () =>
+  it.effect('runs in its folder, in the environment of the tests, and gives its exit code and its output', () =>
     Effect.gen(function* () {
-      const run = yield* runShell('pwd; echo out >&2; exit 3', dir, Duration.seconds(10), process.env)
-      assert.deepStrictEqual(run, { code: 3, output: `${dir}\nout\n`, timedOut: false })
+      const env = { ...process.env, LNTT_PROBE: 'kept', NODE_TEST_CONTEXT: 'child-v8' }
+      const run = yield* runShell(
+        'pwd; printf "%s|%s|%s\\n" "$LNTT_PROBE" "$NODE_TEST_CONTEXT" "$NO_COLOR" >&2; exit 3',
+        dir,
+        Duration.seconds(10),
+        env,
+      )
+      assert.deepStrictEqual(run, { code: 3, output: `${dir}\nkept||1\n`, timedOut: false })
     }).pipe(Effect.provide(SpawnerLive)),
   )
 
@@ -25,9 +31,14 @@ describe('a test command on the machine', () => {
   it.live('past its timeout it is stopped: no code, timed out', () =>
     Effect.gen(function* () {
       const started = Date.now()
-      const run = yield* runShell('sleep 30', dir, Duration.millis(300), process.env)
+      const pidfile = join(dir, 'sleep.pid')
+      // The shell stays, and the sleep is its child: the group is stopped, not one pid.
+      const run = yield* runShell(`sleep 30 & echo $! > '${pidfile}'; wait`, dir, Duration.millis(300), process.env)
       assert.deepStrictEqual(run, { code: null, output: '', timedOut: true })
       assert.isBelow(Date.now() - started, 10_000)
+      const sleep = Number(readFileSync(pidfile, 'utf8').trim())
+      yield* Effect.sleep(Duration.millis(200))
+      assert.throws(() => process.kill(sleep, 0), /ESRCH/, 'the child of the shell is stopped too')
     }).pipe(Effect.provide(SpawnerLive)),
   )
 

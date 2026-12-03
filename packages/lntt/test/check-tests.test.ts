@@ -201,16 +201,28 @@ describe('lntt check tests touched', () => {
     assert.match(price?.message ?? '', /lines 12: no test runs them/)
   })
 
-  test('coverage runs the uncommitted work: a new test file runs the line, and the working tree is left as it was', () => {
+  test('coverage runs the uncommitted work: a new test file runs the line, a deleted one runs nothing', () => {
     changeProject()
+    writeFileSync(
+      join(repo, 'src/price.ts'),
+      readFileSync(join(repo, 'src/price.ts'), 'utf8').replace("'big'", "'large'"),
+    )
     changeNext()
+    rmSync(join(repo, 'test/price.test.ts'))
     const fresh =
       "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { next } from '../src/price.ts'\ntest('next adds two', () => {\n  assert.equal(next(1), 3)\n})\n"
     writeFileSync(join(repo, 'test/next.test.ts'), fresh)
     const r = results(['check', 'tests', 'touched', '--base', 'HEAD~1'])
     assert.equal(r.status, 0)
-    assert.match(r.results.find((x) => x.path === 'src/price.ts')?.message ?? '', /lines 11: test\/next\.test\.ts/)
-    assert.equal(git('status', '--porcelain'), '?? test/next.test.ts')
+    const message = r.results.find((x) => x.path === 'src/price.ts')?.message ?? ''
+    assert.match(message, /lines 11: test\/next\.test\.ts/)
+    // line 7 only the deleted test/price.test.ts ran
+    assert.match(message, /lines 7: no test runs them/)
+    assert.equal(
+      git('status', '--porcelain'),
+      'D test/price.test.ts\n?? test/next.test.ts',
+      'the working tree is left as it was',
+    )
     assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
   })
 
@@ -256,7 +268,8 @@ describe('lntt check tests touched', () => {
     test(`${signal} stops the run: exit 130, no scratch worktree, no test left running`, async () => {
       const pidfile = join(tmpdir(), `lntt-pid-${process.pid}-${signal}`)
       rmSync(pidfile, { force: true })
-      changeProject({ coverage: `echo $$ > '${pidfile}'; exec sleep 60 # {files} {out}` })
+      // The shell stays, and the sleep is its child: the group is stopped, not one pid.
+      changeProject({ coverage: `sleep 60 & echo $! > '${pidfile}'; wait # {files} {out}` })
       changeNext()
       const child = spawn(process.execPath, [BIN, 'check', 'tests', 'touched', '--base', 'HEAD~1'], {
         cwd: repo,
@@ -264,19 +277,23 @@ describe('lntt check tests touched', () => {
         env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(repo) },
       })
       const closed = new Promise<number | null>((resolve) => child.on('close', resolve))
-      await until('the tests started', () => existsSync(pidfile) && readFileSync(pidfile, 'utf8').trim() !== '')
-      const tests = Number(readFileSync(pidfile, 'utf8').trim())
-      const scratch = git('worktree', 'list', '--porcelain')
-        .split('\n')
-        .find((l) => l.startsWith('worktree ') && l.endsWith('/tree'))
-        ?.slice('worktree '.length)
-      assert.ok(scratch, 'the scratch worktree is registered while the tests run')
-      child.kill(signal)
-      assert.equal(await closed, 130)
-      assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
-      assert.equal(existsSync(dirname(scratch as string)), false, 'the scratch folder is gone')
-      await until('the tests are stopped', () => !alive(tests))
-      rmSync(pidfile, { force: true })
+      try {
+        await until('the tests started', () => existsSync(pidfile) && readFileSync(pidfile, 'utf8').trim() !== '')
+        const tests = Number(readFileSync(pidfile, 'utf8').trim())
+        const scratch = git('worktree', 'list', '--porcelain')
+          .split('\n')
+          .find((l) => l.startsWith('worktree ') && l.includes('/lntt-scratch-'))
+          ?.slice('worktree '.length)
+        assert.ok(scratch, 'the scratch worktree is registered while the tests run')
+        child.kill(signal)
+        assert.equal(await closed, 130)
+        assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
+        assert.equal(existsSync(dirname(scratch as string)), false, 'the scratch folder is gone')
+        await until('the tests are stopped', () => !alive(tests))
+      } finally {
+        child.kill('SIGKILL')
+        rmSync(pidfile, { force: true })
+      }
     })
   }
 })
