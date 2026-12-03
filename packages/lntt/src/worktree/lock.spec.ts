@@ -92,7 +92,7 @@ describe('lockWorktree', () => {
   it.effect('is refused while a live process holds it, naming its command and pid; the holder keeps it', () => {
     const fs = inMemory()
     return Effect.gen(function* () {
-      for (const command of ['lntt review', 'lntt check tests mutate']) {
+      for (const command of ['lntt review', 'lntt review reply']) {
         yield* fs.held(`${LIVE} ${command}`)
         const refused = yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt something')))
         assert.strictEqual(refused, `${command} is already running in this worktree (pid ${LIVE})`)
@@ -128,8 +128,8 @@ describe('lockWorktree', () => {
       yield* fs.held(`${GONE} lntt review`, OLD)
       yield* Effect.scoped(
         Effect.gen(function* () {
-          yield* lockWorktree(GIT_DIR, 'lntt check tests mutate')
-          assert.strictEqual(fs.text(), `${SELF} lntt check tests mutate`)
+          yield* lockWorktree(GIT_DIR, 'lntt review reply')
+          assert.strictEqual(fs.text(), `${SELF} lntt review reply`)
         }),
       )
     }).pipe(Effect.provide(fs.layer))
@@ -139,7 +139,7 @@ describe('lockWorktree', () => {
     const fs = inMemory()
     return Effect.gen(function* () {
       yield* fs.held(`${GONE} lntt review`, 1000)
-      const refused = yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt check tests mutate')))
+      const refused = yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt review reply')))
       assert.strictEqual(refused, `lntt review is already running in this worktree (pid ${GONE})`)
     }).pipe(Effect.provide(fs.layer))
   })

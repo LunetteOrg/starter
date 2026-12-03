@@ -38,7 +38,6 @@ export function localInput(
     job?: string[] | undefined
     list: boolean
     strict: boolean
-    container: boolean
     'no-lock': boolean
   }
   try {
@@ -50,7 +49,6 @@ export function localInput(
         job: { type: 'string', multiple: true },
         list: { type: 'boolean', default: false },
         strict: { type: 'boolean', default: false },
-        container: { type: 'boolean', default: false },
         'no-lock': { type: 'boolean', default: false },
       },
     }).values
@@ -66,7 +64,6 @@ export function localInput(
     ...(values.job ? { only: values.job } : {}),
     list: values.list,
     strict: values.strict,
-    container: values.container,
     lock: !values['no-lock'],
     lockDir: lockDir(environment, home),
     ...(poll ? { poll } : {}),

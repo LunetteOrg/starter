@@ -1100,26 +1100,22 @@ describe('the lock of a worktree, held by a live process', () => {
     assert.equal(existsSync(lock()), false, 'the lock goes with the reply')
   })
 
-  test('a round is refused while lntt check tests mutate holds it, naming the command and its pid', () => {
-    const mutation = spawn('sleep', ['30'], { stdio: 'ignore' })
+  test('a round is refused while lntt review reply holds it, naming the command and its pid', () => {
+    const reply = spawn('sleep', ['30'], { stdio: 'ignore' })
     try {
-      writeFileSync(lock(), `${mutation.pid} lntt check tests mutate`)
+      writeFileSync(lock(), `${reply.pid} lntt review reply`)
       const r = lntt(['--base', 'main'])
       assert.equal(r.code, 1)
       assert.match(
         r.err,
         new RegExp(
-          `^lntt review: error: lntt check tests mutate is already running in this worktree \\(pid ${mutation.pid}\\)$`,
+          `^lntt review: error: lntt review reply is already running in this worktree \\(pid ${reply.pid}\\)$`,
           'm',
         ),
       )
-      assert.equal(
-        readFileSync(lock(), 'utf8'),
-        `${mutation.pid} lntt check tests mutate`,
-        'the mutation keeps its lock',
-      )
+      assert.equal(readFileSync(lock(), 'utf8'), `${reply.pid} lntt review reply`, 'the reply keeps its lock')
     } finally {
-      mutation.kill('SIGKILL')
+      reply.kill('SIGKILL')
     }
   })
 

@@ -1,13 +1,13 @@
 // `lntt check tests`: what can be computed about a change's tests without judgement.
 // `levels` (each test file at exactly one level, opening what its level needs, and the
 // pyramid), `focus` (.only, .skip, a new todo, a test with no assertion), `rules` (the
-// patterns the project forbids), `touched` (the lines the diff changes and the tests
-// that run them) and `mutate` (does a mutation make a test fail: a tool run by hand).
+// patterns the project forbids) and `touched` (the lines the diff changes and the tests
+// that run them).
 
 //
 // On Effect: the checks read the project as read (Tree, src/check/tree.ts) and stay plain; the
 // diff from a base comes from Git, and `touched`'s coverage runs each test file in the scratch
-// worktree through TestRunner (src/check/mutate.ts). src/check/tests.spec.ts runs them in memory.
+// worktree through TestRunner (src/check/scratch.ts). src/check/tests.spec.ts runs them in memory.
 
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -16,8 +16,8 @@ import * as Path from 'effect/Path'
 import { Git } from '../platform/git.ts'
 import { CheckFailed, readText } from './areas.ts'
 import { matchesGlob } from './glob.ts'
-import { scratch, TestRunner } from './mutate.ts'
 import type { CheckOptions, Result } from './results.ts'
+import { scratch, TestRunner } from './scratch.ts'
 import {
   type Candidate,
   candidates,
@@ -33,7 +33,7 @@ import type { Tree } from './tree.ts'
 
 type Paths = Path.Path
 
-export const TESTS_CHECKS = ['levels', 'focus', 'rules', 'touched', 'mutate'] as const
+export const TESTS_CHECKS = ['levels', 'focus', 'rules', 'touched'] as const
 
 function result(check: string, status: Result['status'], path: string | null, line: number | null, message: string) {
   return { area: 'tests', check, status, path, line, message } satisfies Result
@@ -594,7 +594,7 @@ export function noTestsSection(check: string | undefined, data: Record<string, u
   return [result('levels', 'NOT RUN', null, null, 'the configuration has no tests section')]
 }
 
-// `lntt check tests`, or one of its checks but `mutate`, over the project as read.
+// `lntt check tests`, or one of its checks, over the project as read.
 export const runTests = Effect.fnUntraced(function* (check: string | undefined, options: CheckOptions, tree: Tree) {
   const skipped = noTestsSection(check, options.data)
   if (skipped) return skipped

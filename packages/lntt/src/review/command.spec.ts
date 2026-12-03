@@ -1132,15 +1132,12 @@ describe('lntt review, its lock and its errors', () => {
     return Effect.gen(function* () {
       yield* w.round()
       const progress = w.fs.text(PROGRESS)
-      yield* w.fs.put(lockPath(GIT_DIR), '999 lntt check tests mutate')
+      yield* w.fs.put(lockPath(GIT_DIR), '999 lntt review reply')
       // The holder is alive: Pids sees only SELF, so a fresh lock gives it the doubt.
       const r = yield* w.round()
       assert.strictEqual(r.code, 1)
-      assert.match(
-        r.err,
-        /^lntt review: error: lntt check tests mutate is already running in this worktree \(pid 999\)$/m,
-      )
-      assert.strictEqual(w.fs.text(lockPath(GIT_DIR)), '999 lntt check tests mutate')
+      assert.match(r.err, /^lntt review: error: lntt review reply is already running in this worktree \(pid 999\)$/m)
+      assert.strictEqual(w.fs.text(lockPath(GIT_DIR)), '999 lntt review reply')
       assert.strictEqual(w.fs.text(PROGRESS), `${progress}`, "the holder's progress file is left alone")
     })
   })

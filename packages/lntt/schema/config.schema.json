@@ -356,7 +356,7 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 1440,
-              "description": "How long one step (in container mode, one job) may run before its process group is stopped and it fails with the machine's load printed next to it. Default 30, at most 1440 (a day). The whole run of a lock's holder stops at the lock's maximum hold time of 120 minutes."
+              "description": "How long one step may run before its process group is stopped and it fails with the machine's load printed next to it. Default 30, at most 1440 (a day). The whole run of a lock's holder stops at the lock's maximum hold time of 120 minutes."
             }
           }
         },
@@ -769,7 +769,7 @@
             },
             "upstream": {
               "type": "object",
-              "description": "The repository friction that comes from Lunette itself is reported to: its items start with [upstream:<it>] (another repository's with [upstream:<owner/name>]), and lntt issue files the reports there on the operator's approval; nothing is sent when it is the project's own repository. lntt issue needs it; a scaffolded project has it.",
+              "description": "The repository friction that comes from Lunette itself is reported to: its items start with [upstream:<it>] (another repository's with [upstream:<owner/name>]), and the retrospective harvest lists them apart, for the operator to report; when it is the project's own repository, the harvest handles them as proposals. A scaffolded project has it.",
               "additionalProperties": false,
               "required": ["repository"],
               "properties": {
@@ -922,135 +922,9 @@
     },
     "local": {
       "type": "object",
-      "description": "How the apps are started and reached locally, read by the run-local skill and lntt local.",
+      "description": "How the project runs on a developer's machine.",
       "additionalProperties": false,
-      "properties": {
-        "infra": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "Shared services (database, storage).",
-          "properties": {
-            "up": {
-              "type": "string",
-              "description": "Starts them when they do not answer."
-            },
-            "check": {
-              "type": "string",
-              "description": "Exits 0 when they already answer; then they are reused, never restarted."
-            }
-          }
-        },
-        "apps": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[a-z][a-z0-9-]*$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["port", "url", "commands"],
-            "properties": {
-              "description": {
-                "type": "string",
-                "description": "What the app is, in one line."
-              },
-              "port": {
-                "type": "integer",
-                "minimum": 1024,
-                "maximum": 65000,
-                "description": "Base port: the main checkout uses it, each linked worktree gets base + 10 × its slot."
-              },
-              "url": {
-                "type": "string",
-                "description": "Where the app answers; {port} is replaced by the worktree's port.",
-                "pattern": "^https?://"
-              },
-              "readyPath": {
-                "type": "string",
-                "description": "Path polled until it answers, after start. Default /.",
-                "pattern": "^/"
-              },
-              "commands": {
-                "type": "object",
-                "description": "Commands for this app by name (start, migrate, logs, …); start is required.",
-                "required": ["start"],
-                "propertyNames": {
-                  "pattern": "^[a-z][a-z0-9-]*$"
-                },
-                "additionalProperties": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["run"],
-                  "properties": {
-                    "run": {
-                      "type": "string",
-                      "description": "The command, run from the repository root; {port} is replaced by the worktree's port."
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "properties": {
-                  "start": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["run"],
-                    "properties": {
-                      "run": {
-                        "type": "string",
-                        "description": "The command, run from the repository root; {port} is replaced by the worktree's port."
-                      },
-                      "description": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              },
-              "env": {
-                "type": "object",
-                "description": "Variables set when a command runs; {port} is replaced.",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              },
-              "signIn": {
-                "type": "object",
-                "additionalProperties": false,
-                "description": "How to sign in: a test that does it, and a description for what a test cannot say.",
-                "properties": {
-                  "test": {
-                    "type": "string",
-                    "description": "Path of a test or setup file that signs in."
-                  },
-                  "doc": {
-                    "type": "string",
-                    "description": "Path (and anchor) of the prose, usually in docs/process/local.md."
-                  }
-                }
-              },
-              "users": {
-                "type": "object",
-                "description": "Seeded users, by name. Never a password: how to sign in is in signIn.",
-                "additionalProperties": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["login"],
-                  "properties": {
-                    "login": {
-                      "type": "string"
-                    },
-                    "role": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      "properties": {}
     },
     "coordinator": {
       "type": "object",
@@ -1325,7 +1199,7 @@
         "run": {
           "type": "string",
           "minLength": 1,
-          "description": "The command that runs test files of this level, from `cwd`; {files} is replaced by the files, relative to `cwd`, shell-quoted. Exit 0 when they pass. Read by lntt check tests mutate."
+          "description": "The command that runs test files of this level, from `cwd`; {files} is replaced by the files, relative to `cwd`, shell-quoted. Exit 0 when they pass. For whoever runs the level by hand; lntt runs coverage, not run."
         },
         "coverage": {
           "type": "string",
@@ -1337,15 +1211,10 @@
           "minLength": 1,
           "description": "Folder, from the project root, where run and coverage start. Default the root."
         },
-        "repeat": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "How many times in a row a mutation run executes the tests (a browser test that is flaky once passes by luck). Default 1."
-        },
         "timeoutSeconds": {
           "type": "integer",
           "minimum": 1,
-          "description": "How long the command may take for one test file, in a mutation run and in a coverage run; a file that outlasts it in a mutation run is reported as a hang. Default 120."
+          "description": "How long the coverage command may take for one test file in a run of lntt check tests touched. Default 120."
         }
       }
     },

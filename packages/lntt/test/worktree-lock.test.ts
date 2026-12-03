@@ -1,5 +1,5 @@
 // The worktree's lock on the real machine: lockWorktree, a resource of a scope, over Node's file
-// system and the pids of running processes, as lntt review and lntt check tests mutate hold it.
+// system and the pids of running processes, as lntt review holds it.
 // The rules of who holds the lock, the takeover and the scoped release are tested in memory beside
 // the module (src/worktree/lock.spec.ts).
 
@@ -67,12 +67,12 @@ afterEach(() => {
 
 describe('the lock of a worktree on Node', () => {
   test('is taken with the pid and the command, alone in the git directory, and goes with the scope', async () => {
-    const seen = await hold('lntt check tests mutate', () => ({
+    const seen = await hold('lntt review reply', () => ({
       text: readFileSync(lockPath(gitDir), 'utf8'),
       files: readdirSync(gitDir),
     }))
     assert.deepEqual(seen, {
-      text: `${process.pid} lntt check tests mutate`,
+      text: `${process.pid} lntt review reply`,
       files: ['lntt-review.lock'],
     })
     assert.equal(existsSync(lockPath(gitDir)), false)
@@ -81,7 +81,7 @@ describe('the lock of a worktree on Node', () => {
   test('is refused while a live process holds it, naming its command and pid', async () => {
     const pid = live()
     held(`${pid} lntt review`)
-    assert.equal(await hold('lntt check tests mutate'), `lntt review is already running in this worktree (pid ${pid})`)
+    assert.equal(await hold('lntt review reply'), `lntt review is already running in this worktree (pid ${pid})`)
     assert.equal(readFileSync(lockPath(gitDir), 'utf8'), `${pid} lntt review`, 'the holder keeps its lock')
     assert.deepEqual(await holder(), { pid, command: 'lntt review' })
   })
@@ -90,8 +90,8 @@ describe('the lock of a worktree on Node', () => {
     held('999999 lntt review', OLD)
     assert.equal(await holder(), null)
     assert.equal(
-      await hold('lntt check tests mutate', () => readFileSync(lockPath(gitDir), 'utf8')),
-      `${process.pid} lntt check tests mutate`,
+      await hold('lntt review reply', () => readFileSync(lockPath(gitDir), 'utf8')),
+      `${process.pid} lntt review reply`,
     )
   })
 
@@ -101,7 +101,7 @@ describe('the lock of a worktree on Node', () => {
     // pid 1 belongs to root: signalling it fails with EPERM, ESRCH only for a pid that is gone.
     // Run as root, the signal succeeds and the test would not reach EPERM: skipped there.
     held('1 lntt review', OLD)
-    assert.match(String(await hold('lntt check tests mutate')), /lntt review is already running .*\(pid 1\)/)
+    assert.match(String(await hold('lntt review reply')), /lntt review is already running .*\(pid 1\)/)
   })
 
   test('a lock naming this very process is not held by another', async () => {

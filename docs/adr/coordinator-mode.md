@@ -33,10 +33,9 @@ two.
   orchestrator then starts the children itself, with `--theme` for the context and the
   Size, and they report to the orchestrator. When the theme ends it
   leaves the theme's own friction in a comment on the candidate pull request (the
-  `retrospective` skill), and drafts a report from each cluster of items marked
-  `[upstream:<owner/name>]`: one for Lunette's repository is sent with `lntt issue` only
-  once the operator approves it, one for another repository is printed for the operator
-  to file by hand ([delivery](../process/delivery.md#the-retrospective)).
+  `retrospective` skill), and lists the items marked `[upstream:<owner/name>]` apart, by
+  repository, for the operator, who decides how to report them
+  ([delivery](../process/delivery.md#the-retrospective)).
 - **Child:** one per issue, in its own worktree and branch, started from the base `lntt`
   resolves ([worktree tooling](./worktree-tooling.md#decision): the open candidate, else
   the default branch, from origin) or, when it depends on a sibling, from the sibling's

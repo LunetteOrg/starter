@@ -1,13 +1,12 @@
 // `lntt check` on Effect (docs/adr/effect-in-lntt.md): every configured area, one area, one of its
-// checks, a mutation, or what is on lines (`cite`). src/check-cli.ts parses the arguments, exit 2
+// checks, or what is on lines (`cite`). src/check-cli.ts parses the arguments, exit 2
 // before Effect loads, and loads this module when the command runs.
 //
 // The logic reaches the machine only through services: git (Git), GitHub (Gh), the working tree
-// (FileSystem, Path), the tests a mutation runs (TestRunner), the worktree's lock (lockWorktree)
-// and the terminal (Console).
-// A mutation holds the worktree's lock and its scratch worktree as resources of the command's
-// scope: an interrupt releases them, then the command exits 130. src/check/command.spec.ts runs it
-// on in-memory layers.
+// (FileSystem, Path), the tests `tests touched` runs for coverage (TestRunner) and the terminal
+// (Console). The scratch worktree of a coverage run is a resource of the command's scope: an
+// interrupt releases it, then the command exits 130. src/check/command.spec.ts runs it on in-memory
+// layers.
 //
 // lntt review reads the areas a lens is named after through Checks, the service this module gives.
 
@@ -22,8 +21,9 @@ import { candidateConfigOf } from '../ci/config.ts'
 import { ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, printed } from '../exit.ts'
+import { FsLive } from '../platform/fs.ts'
 import { Gh, type GhError, GhLive } from '../platform/gh.ts'
-import { Git, GitLive } from '../platform/git.ts'
+import { type Git, GitLive } from '../platform/git.ts'
 import { SpawnerLive } from '../platform/process.ts'
 import { WorkingDir } from '../ports/working-dir.ts'
 import { retroComment } from '../pull-request.ts'
@@ -31,11 +31,9 @@ import { type Query, runQuery } from '../query.ts'
 import { isCandidate } from '../retro.ts'
 import { runCommand } from '../run-command.ts'
 import { agentsBlockHeld, installedSkills, settingsOf, workflowResults } from '../sync/project.ts'
-import { lockWorktree, WorktreeLockLive } from '../worktree/lock.ts'
 import { agentsMdResults, bodyArea, CheckFailed, pluginResults, readText, skillsResults } from './areas.ts'
 import { checkDecisions, decisionBoardRefs, decisionFigures, givenPaths, NO_RECORDING } from './decisions.ts'
 import { projectTree } from './files.ts'
-import { mutateAll, type TestRunner, TestRunnerLive } from './mutate.ts'
 import {
   ANCHOR_LINE,
   AREAS,
@@ -49,6 +47,7 @@ import {
   formatText,
   type Result,
 } from './results.ts'
+import { type TestRunner, TestRunnerLive } from './scratch.ts'
 import { noTestsSection, runTests } from './tests.ts'
 import type { Tree } from './tree.ts'
 
@@ -64,7 +63,6 @@ export type CheckCommand = {
   // `files`: the files a check of the decisions takes. `body`: the body read from stdin (`-`),
   // or the pull request to read it from (`pr`, the current branch's when absent).
   | { kind: 'area'; area: Area; check?: string; files: string[]; body?: { stdin: string } | { pr?: number } }
-  | { kind: 'mutate'; anchor: string; text: string; to: string; tests: string[] }
 )
 
 // One area, or one of its checks: `structure`, `board-refs` and `numbers` for the decisions,
@@ -160,18 +158,6 @@ export const results = Effect.fnUntraced(function* (parsed: CheckCommand) {
     data: loaded.data,
     ...(parsed.base === undefined ? {} : { base: parsed.base }),
   }
-  if (parsed.kind === 'mutate') {
-    // A mutation rewrites files of the tree a round of lntt review reads, and its runs weigh on the
-    // machine: it holds the worktree's lock, the one a round holds (src/worktree/lock.ts).
-    const gitDir = yield* (yield* Git)
-      .gitDirOf(root)
-      .pipe(Effect.mapError(() => new CheckFailed({ message: `${root} has no git directory: a mutation needs one` })))
-    yield* lockWorktree(gitDir, 'lntt check tests mutate')
-    const [, file, line] = ANCHOR_LINE.exec(parsed.anchor) as unknown as [string, string, string]
-    return yield* mutateAll(root, loaded.data, [
-      { path: file, line: Number(line), text: parsed.text, to: parsed.to, tests: parsed.tests },
-    ])
-  }
   if (parsed.kind === 'all') {
     const tree = yield* lazyTree(root)
     const all: Result[] = []
@@ -211,7 +197,6 @@ export const command = (parsed: CheckCommand) =>
     }),
     Effect.catchTags({
       CheckFailed: (error) => fail(`lntt: error: ${error.message}`),
-      LockedError: (error) => fail(`lntt: error: ${error.message}`),
       ConfigInvalid: (error) => fail(`lntt: ${error.message}`),
       NoConfig: (error) => fail(`lntt: ${error.message}`),
       PlatformError: (error) => fail(`lntt: error: ${error.message}`),
@@ -220,7 +205,7 @@ export const command = (parsed: CheckCommand) =>
 
 // The services on the machine.
 const Live = Layer.mergeAll(GitLive, GhLive, TestRunnerLive, ProjectConfigLive).pipe(
-  Layer.provideMerge(Layer.mergeAll(SpawnerLive, WorktreeLockLive, Path.layer)),
+  Layer.provideMerge(Layer.mergeAll(SpawnerLive, FsLive)),
 )
 
 // Runs a command as the process's main program (src/run-command.ts): its exit code; with a query,

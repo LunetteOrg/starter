@@ -19,12 +19,11 @@ import { exit } from '../exit.ts'
 import { FsLive } from '../platform/fs.ts'
 import { GhLive } from '../platform/gh.ts'
 import { Git, GitLive } from '../platform/git.ts'
-import { SpawnerLive, which } from '../platform/process.ts'
+import { SpawnerLive } from '../platform/process.ts'
 import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
 import { circleciJobs } from './circleci.ts'
 import { candidateConfigOf, ciConfigOf } from './config.ts'
-import { containerArgs, eventPayload, neededTools } from './container.ts'
 import { type EventName, type EventOptions, localEvent } from './event.ts'
 import { githubJobs } from './github.ts'
 import { runAsks } from './host.ts'
@@ -44,7 +43,6 @@ export interface LocalInput {
   only?: string[]
   list: boolean
   strict: boolean
-  container: boolean
   // false with --no-lock.
   lock: boolean
   // Read at the edge: the lock's folder, how often a waiter looks at it, the Node version.
@@ -56,8 +54,7 @@ export interface LocalInput {
 // A job --job names that the configuration does not have.
 export class UsageError extends Data.TaggedError('UsageError')<{ message: string }> {}
 
-// What keeps the run from starting: a working tree with uncommitted changes, container mode's tools
-// missing from the PATH.
+// What keeps the run from starting: a working tree with uncommitted changes.
 export class NotRun extends Data.TaggedError('NotRun')<{ message: string }> {}
 
 const say = (line: string) => Console.error(line)
@@ -110,12 +107,6 @@ const run = Effect.fnUntraced(function* (input: LocalInput, root: string) {
       message: `the working tree has uncommitted changes; ci:local checks the commit about to be pushed:\n${dirty}`,
     })
   }
-  if (input.container) {
-    const missing = yield* Effect.filter(neededTools(jobs, only), (command) => Effect.map(which(command), (on) => !on))
-    if (missing.length > 0)
-      return yield* new NotRun({ message: `container mode needs ${missing.join(', ')} on the PATH` })
-    yield* fs.writeFileString(`${dir}/event.json`, eventPayload(event))
-  }
   const lock = input.lock
     ? yield* ciLock({
         dir: input.lockDir,
@@ -127,9 +118,7 @@ const run = Effect.fnUntraced(function* (input: LocalInput, root: string) {
     : null
   const results = yield* runJobs(jobs, {
     log: (line) => Console.log(line),
-    root,
     ...(only ? { only } : {}),
-    ...(input.container ? { container: containerArgs(config, () => `${dir}/event.json`) } : {}),
     timeoutMs: config.timeoutMinutes * 60_000,
     ...(lock ? { deadline: holdDeadline(lock.owner), onGroup: lock.setGroup } : {}),
   })

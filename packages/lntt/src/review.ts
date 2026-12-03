@@ -130,9 +130,6 @@ export interface Finding {
   line: number | null
   what: string
   action: string
-  // The tests reviewer's suggestion to the author: break this text on the line and see
-  // whether a test fails, by hand (lntt check tests mutate). The round never runs it.
-  mutation?: { text: string; to: string }
   // Marked `[pre-existing]` after the severity: a line the change did not touch, which the
   // change does not contradict. lntt keeps the mark only on a line the branch left untouched.
   preexisting?: true
@@ -160,7 +157,7 @@ interface Line {
   // The first place, or null; the others it names follow it.
   anchor: string | null
   also: string[]
-  // Everything after the anchor: `what — action`, and a mutation.
+  // Everything after the anchor: `what — action`.
   whole: string
 }
 
@@ -192,9 +189,6 @@ function readLine(raw: string): Line | null {
   return { severity, preexisting, anchor: tokens[0] as string, also: tokens.slice(1), whole }
 }
 
-// A mutation closes a finding line: ``mutate: `text` => `mutated` `` (an arrow works as
-// well); the mutated text is empty when the text is to be deleted.
-const MUTATION = /\s*;?\s*mutate:\s*`([^`]+)`\s*(?:=>|→)\s*`([^`]*)`\s*\.?\s*$/
 // The action is what follows the last separator, when there is one more; otherwise the
 // whole text is the finding and the action stays empty.
 const LAST_SEPARATOR = /^(.+)\s+(?:—|–|-)\s+(.+)$/
@@ -242,10 +236,8 @@ export function parseFindings(text: string): Finding[] {
     const line = readLine(raw)
     if (!line) continue
     const { severity, anchor, whole } = line
-    const mutation = MUTATION.exec(whole)
-    const rest = mutation ? whole.slice(0, mutation.index) : whole
-    const split = LAST_SEPARATOR.exec(rest)
-    const said = split ? (split[1] as string) : rest
+    const split = LAST_SEPARATOR.exec(whole)
+    const said = split ? (split[1] as string) : whole
     const what = line.also.length > 0 ? `${said.trim()} (also ${line.also.join(', ')})` : said
     const action = split ? (split[2] as string) : ''
     // A range, a column or a list of lines (`a.ts:12-15`, `:12:5`, `:12,14`) names its first.
@@ -256,7 +248,6 @@ export function parseFindings(text: string): Finding[] {
       line: at?.[2] ? Number(at[2]) : null,
       what: what.trim(),
       action: action.trim(),
-      ...(mutation ? { mutation: { text: mutation[1] as string, to: mutation[2] as string } } : {}),
       ...(line.preexisting ? { preexisting: true as const } : {}),
     })
   }
@@ -292,11 +283,7 @@ export function mergeFindings(reviewed: Reviewed[], after = 0): Found[] {
   let loose = 0
   for (const r of reviewed) {
     for (const f of r.findings) {
-      // Two mutations of one line are two findings: each is a different test to write.
-      const key =
-        f.path === null
-          ? `loose ${loose++}`
-          : `${f.path}:${f.line ?? ''}${f.mutation ? `|${f.mutation.text}|${f.mutation.to}` : ''}`
+      const key = f.path === null ? `loose ${loose++}` : `${f.path}:${f.line ?? ''}`
       const by = { lens: r.lens, agent: agentLabel(r.agent), session: r.session }
       const seen = byAnchor.get(key)
       if (!seen) {

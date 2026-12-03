@@ -305,7 +305,6 @@ function* workflowJobs(root: string, file: string, event: Event, config: CiConfi
       state,
       notes: [...(trigger.runs && trigger.reason ? [trigger.reason] : []), ...jobNotes(job)],
       steps,
-      container: ['act', event.name, '-W', `.github/workflows/${file}`, '-j', id],
     })
   }
   return jobs

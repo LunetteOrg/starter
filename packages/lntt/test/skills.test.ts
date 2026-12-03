@@ -268,62 +268,6 @@ describe('the board skills', () => {
   })
 })
 
-describe('the mutation-check skill', () => {
-  // The body after the frontmatter, so the description cannot satisfy what a section must say.
-  const body = () =>
-    readFileSync(join(SKILLS, 'mutation-check', 'SKILL.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '')
-  const guide = () => body().replace(/\s+/g, ' ')
-  const section = (n: number) =>
-    (
-      body()
-        .split(/^## /m)
-        .find((s) => s.startsWith(`${n}. `)) ?? ''
-    ).replace(/\s+/g, ' ')
-  // The kinds of mutation the tests lens proposes: the author and the reviewer try the same ones.
-  const KINDS = [
-    'a polarity flipped',
-    'an argument dropped',
-    'a guard or early return removed',
-    'the optimistic constant returned',
-    'the call removed',
-  ]
-
-  test('ships in the package beside the other shared skills', () => {
-    assert.ok(sharedSkills().includes('mutation-check'))
-  })
-
-  test('runs each mutation with lntt check tests mutate, and stops and proposes the levels when they are missing', () => {
-    assert.match(section(3), /lntt check tests mutate <path:line> --text='[^']+' --to='[^']+'/)
-    assert.match(section(1), /\*\*No `tests\.levels`:\*\* stop/)
-    assert.match(section(3), /`--to=''` to delete/)
-    assert.match(section(3), /single quote goes between double quotes/)
-    assert.match(section(3), /Write `--text=\.\.\.` with the `=` when the text starts with `-`/)
-  })
-
-  test('is a tool run by hand, when a test is in doubt or a review note proposes a mutation, never required', () => {
-    assert.match(guide(), /a tool the author runs by hand, never required/)
-    assert.match(guide(), /a test the author doubts/)
-    assert.match(guide(), /a note of the `tests` lens/)
-    assert.doesNotMatch(guide(), /before the first review round/)
-    assert.match(section(2), /For each test in doubt/)
-  })
-
-  test('proposes the kinds of mutation the tests lens proposes', () => {
-    const brief = readFileSync(resolve(HERE, '../agents/review/tests.md'), 'utf8').replace(/\s+/g, ' ')
-    for (const kind of KINDS) {
-      assert.ok(brief.includes(kind), `the tests lens: ${kind}`)
-      assert.ok(guide().includes(kind), `mutation-check: ${kind}`)
-    }
-  })
-
-  test('states the rule, and asks for no mutation in the pull request body', () => {
-    assert.ok(guide().includes('A test fails for the right reason, not only passes'))
-    assert.match(section(5), /^5\. Report /)
-    assert.match(section(5), /Nothing in the process or in `lntt check body` asks for one/)
-    assert.doesNotMatch(section(5), /one line per test that guards a line/)
-  })
-})
-
 describe('the open decisions of a child', () => {
   const text = (name: string) => readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ')
 

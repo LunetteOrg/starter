@@ -59,7 +59,6 @@ const input = (fields: Partial<LocalInput> = {}): LocalInput => ({
   event: 'pull_request',
   list: false,
   strict: false,
-  container: false,
   lock: true,
   lockDir: LOCKS,
   node: 'v24.0.0',
@@ -323,38 +322,6 @@ jobs:
       assert.match((yield* output).out, /pnpm test .*\n\s+→ runs on the host/)
       yield* command(input({ list: true, base: 'candidate/1' }), ROOT)
       assert.match((yield* output).out, /pnpm test .*\n\s+→ skipped: the condition is false for this event/)
-    }).pipe(Effect.provide(w.layer))
-  })
-})
-
-describe('container mode', () => {
-  it.effect('needs its executors and Docker on the PATH, else one line, exit 1', () => {
-    const w = world({ onPath: ['docker'] })
-    return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input({ container: true }), ROOT), 1)
-      assert.strictEqual((yield* output).err, 'lntt ci: container mode needs act on the PATH')
-      assert.deepStrictEqual(w.ran, [])
-    }).pipe(Effect.provide(w.layer))
-  })
-
-  it.effect('runs each job whole through act, with the event file in the command’s folder', () => {
-    const w = world({ onPath: ['act', 'docker'] })
-    return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input({ container: true }), ROOT), 0)
-      assert.deepStrictEqual(w.ran[0]?.argv, [
-        'act',
-        'pull_request',
-        '-W',
-        '.github/workflows/ci.yml',
-        '-j',
-        'ci',
-        '-e',
-        '/tmp/ci/event.json',
-      ])
-      assert.deepStrictEqual(JSON.parse(w.fs.text('/tmp/ci/event.json') ?? '{}'), {
-        action: 'synchronize',
-        pull_request: { draft: false, base: { ref: 'main' }, head: { ref: 'feat/x' } },
-      })
     }).pipe(Effect.provide(w.layer))
   })
 })

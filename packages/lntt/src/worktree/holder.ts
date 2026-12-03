@@ -1,7 +1,7 @@
 // The rules of who holds a worktree's lock (src/worktree/lock.ts takes it on Effect), as plain
 // functions: no Effect and no node: here, so a command that only reads the holder loads neither.
 // One lock per worktree, shared by every command that reads or rewrites the worktree while it runs:
-// `lntt review` (a round, a reply, `allow`) and `lntt check tests mutate`. The file sits in the
+// `lntt review` (a round, a reply, `allow`). The file sits in the
 // worktree's git directory and holds `<pid> <command>`.
 
 // A holder touches its lock this often, and a lock touched within FRESH_MS counts as held
@@ -12,8 +12,8 @@ export const FRESH_MS = 15_000
 export const GUARD_MS = 10_000
 // A pid answers for a holder that is gone once the system reuses it for another process, so
 // a lock untouched this long is dead whatever its pid does. A holder blocked in a long
-// synchronous step (the mutations of a round) does not touch the lock, which is why the
-// limit is far past any round or mutation run.
+// synchronous step of a round does not touch the lock, which is why the
+// limit is far past any round.
 export const MAX_HOLD_MS = 12 * 60 * 60 * 1000
 // A file just created by an older lntt is empty for an instant: held this long.
 export const EMPTY_MS = 2_000

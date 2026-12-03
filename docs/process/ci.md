@@ -188,19 +188,12 @@ token was rejected by CircleCI", and `lntt` reports that the stored login is not
 `circleci auth logout` (the anonymous call works for public orbs) or log in again. The
 CLI runs from the repository root, where a `mise.toml` pins its version.
 
-## Container mode
+## What differs on the runner
 
-`pnpm ci:local --container` runs each job whole in `act` (GitHub Actions) or
-`circleci local execute` (CircleCI) instead of on the host. It is optional, and the
-default stays native: it needs Docker and gigabytes of images, and its runner images
-are not the cloud's. A timeout or an interrupt stops the executor, not the containers
-it started ([`lntt ci`](../../packages/lntt/README.md#parallel-runs-and-timeouts)).
-
-Known to work, on macOS with Docker Desktop: a one-step job in each executor, with a
-fake secret. A full job needs a runner image that has what its steps call (`git` for
-`pnpm test` here), which the slim images lack. **Unproven:** a full job green in either
-executor, the larger `act` images, a job with services, a dynamic CircleCI
-configuration.
+`pnpm ci:local` runs every job on the host, step by step. What differs on the cloud's
+runner (its image, a job's `container:` or services, which the report names) is
+checked by the remote CI, which runs on every pull request and candidate: it is the gate
+for that difference.
 
 ## Automated pull requests
 

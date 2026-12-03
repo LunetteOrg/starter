@@ -52,10 +52,7 @@ export interface RunOptions {
   // Run only these job keys; the others are reported as not selected.
   only?: string[]
   onJob?: (key: string) => Effect.Effect<void>
-  // Container mode: the job runs whole through this command, from `root`, instead of step by step.
-  container?: (job: Job) => string[] | null
-  root?: string
-  // How long one step (in container mode, one job) may run; none without it.
+  // How long one step may run; none without it.
   timeoutMs?: number
   // When the whole run stops (ms since the epoch), and why: the running command is stopped as on
   // a timeout, and what is left is skipped with the reason.
@@ -305,13 +302,6 @@ export const runJobs = Effect.fnUntraced(function* (jobs: Job[], options: RunOpt
     }
     if (options.onJob) yield* options.onJob(job.key)
     yield* options.log(`● ${job.key}`)
-    const container = options.container?.(job)
-    if (container) {
-      yield* options.log(`  ▶ ${container.join(' ')}`)
-      const outcome = yield* exec(container, options.root, {}, options, state)
-      yield* record(outcome.status === 'passed' ? 'passed' : 'failed', outcome.reason, [], outcome.timedOut)
-      continue
-    }
     const steps = yield* runSteps(job.steps, options, state)
     const timedOut = steps.filter((s) => s.timedOut).map((s) => s.label)
     yield* record(

@@ -5,15 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import {
-  type Ask,
-  type Checked,
-  mergeFindings,
-  parseFindings,
-  reviewConfig,
-  roundRange,
-  runRound,
-} from '../src/index.ts'
+import type { Checked } from '../src/index.ts'
 import { type PromptValues, renderReviewPrompt as renderReview } from '../src/review.ts'
 import { TEMPLATES } from '../src/testing/templates.ts'
 
@@ -24,98 +16,15 @@ const renderReviewPrompt = (lens: string, values: Omit<PromptValues, 'templates'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const BIN = resolve(HERE, '../bin/lntt.ts')
 
-describe('a mutation a reviewer proposes', () => {
-  test('closes a finding line: the text on the line, an arrow, the mutated text', () => {
-    const [a, b, c] = parseFindings(
-      [
-        '- [note] src/a.ts:4 — no test fails when the guard goes — test the empty input; mutate: `if (!x) return` => `` ',
-        '- [note] src/a.ts:9 — the sign is untested — assert a negative; mutate: `a > b` → `a < b`.',
-        '- [note] src/a.ts:12 — plain finding — no mutation',
-      ].join('\n'),
-    )
-    assert.deepEqual(a?.mutation, { text: 'if (!x) return', to: '' })
-    assert.equal(a?.what, 'no test fails when the guard goes')
-    assert.equal(a?.action, 'test the empty input')
-    assert.deepEqual(b?.mutation, { text: 'a > b', to: 'a < b' })
-    assert.equal(b?.action, 'assert a negative')
-    assert.equal(c?.mutation, undefined)
-  })
-
-  test('two mutations of one line are two findings', () => {
-    const agent = { kind: 'claude' as const, model: 'sonnet' }
-    const findings = parseFindings(
-      '- [note] a.ts:1 — one; mutate: `a` => `b`\n- [note] a.ts:1 — two; mutate: `c` => `d`\n- [note] a.ts:1 — three; mutate: `a` => `b`',
-    )
-    const merged = mergeFindings([{ lens: 'tests', agent, session: null, findings }])
-    assert.equal(merged.length, 2)
-    assert.equal(merged.find((f) => f.mutation?.text === 'a')?.foundBy.length, 2)
-  })
-
-  test('the tests brief asks for a note with the mutation, for the author to run by hand, in the form the parser reads', () => {
+describe('the tests lens', () => {
+  test('asks for a note in words on what a test would not catch, with nothing to run', () => {
     const prompt = renderReviewPrompt('tests', { base: 'b', head: 'h', files: ['a.test.ts'], diff: '', records: '' })
-    assert.match(prompt, /- \[note\] path:line — .*; mutate: `text on the line` => `mutated text`\n/)
-    assert.match(prompt, /by hand/)
-    // nothing in the brief promises a run that decides the finding
-    assert.doesNotMatch(prompt, /`lntt` does|survives confirms|killed\s+refutes/)
-    const [parsed] = parseFindings(
-      '- [note] src/a.ts:3 — no test fails when it flips — add one; mutate: `text on the line` => `mutated text`',
-    )
-    assert.deepEqual(parsed?.mutation, { text: 'text on the line', to: 'mutated text' })
+    assert.match(prompt, /- \[note\] path:line — no test fails when <the change to the line> — <the test to add>\n/)
+    assert.doesNotMatch(prompt, /mutate:|tests mutate|by hand/)
   })
 })
 
-describe('a finding with a mutation in a round', () => {
-  test('is verified by reading at its severity, like any other: nothing runs it', async () => {
-    const config = reviewConfig({
-      delivery: {
-        review: {
-          reviewers: {
-            decisions: { with: [] },
-            code: { with: [] },
-            tests: { with: [{ kind: 'claude', model: 'sonnet' }] },
-          },
-          verify: { with: [{ kind: 'claude', model: 'opus' }], severities: ['blocker', 'warning'] },
-        },
-      },
-    })
-    const review = [
-      '- [warning] a.ts:1 — survives — add a test; mutate: `x > 1` => `x >= 1`',
-      '- [note] a.ts:2 — may survive — try it; mutate: `y` => `z`',
-      '- [warning] a.ts:4 — no mutation — look',
-    ].join('\n')
-    const verified: string[] = []
-    const ask: Ask = async (jobs) =>
-      jobs.map((job) => {
-        if (job.label?.startsWith('verify')) verified.push(job.label.split(' ')[1] as string)
-        const text = job.label?.startsWith('verify') ? 'confirmed\nread it' : review
-        return { ok: true as const, reply: { text, session: 's', cost: null, tokens: null } }
-      })
-    const r = await runRound(
-      config,
-      {
-        base: 'mb',
-        head: 'h2',
-        files: ['a.test.ts'],
-        diff: 'DIFF',
-        records: 'R',
-        range: roundRange(null, 'b', 'h2', 'mb', () => true),
-      },
-      ask,
-    )
-    assert.deepEqual(verified.sort(), ['f1', 'f2'])
-    assert.deepEqual(
-      r.findings.map((f) => [f.line, f.verdict, f.proofs.map((p) => p.by)]),
-      [
-        [1, 'confirmed', ['claude opus']],
-        [4, 'confirmed', ['claude opus']],
-        [2, 'unverified', []],
-      ],
-    )
-    assert.deepEqual(r.findings.find((f) => f.line === 2)?.mutation, { text: 'y', to: 'z' })
-  })
-})
-
-// Through lntt review: a fake claude proposes mutations; the project's test commands and git's
+// Through lntt review: a fake claude proposes findings on the tests; the project's test commands and git's
 // post-checkout hook (which `git worktree add` runs) write to a log that must stay empty.
 const FAKE_CLAUDE = `#!/usr/bin/env node
 import fs from 'node:fs'
@@ -136,7 +45,7 @@ describe('lntt review runs no test', () => {
 
   beforeEach(() => {
     repo = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-review-no-test-')))
-    cpSync(join(HERE, 'fixtures/tests/mutate'), repo, { recursive: true })
+    cpSync(join(HERE, 'fixtures/tests/price'), repo, { recursive: true })
     mkdirSync(join(repo, '.fakebin'))
     mkdirSync(join(repo, '.tmp'))
     writeFileSync(join(repo, '.fakebin/claude'), FAKE_CLAUDE)
@@ -192,10 +101,10 @@ describe('lntt review runs no test', () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
-  test('a round whose tests lens proposes a mutation starts no test process and adds no worktree; touched comes from the imports', () => {
+  test('a round of the tests lens starts no test process and adds no worktree; touched comes from the imports', () => {
     const review = [
-      '- [warning] src/price.ts:8 — the boundary is untested — assert 100; mutate: `total > 100` => `total >= 100`',
-      "- [note] src/price.ts:8 — the label may survive a swap — try it by hand; mutate: `'big' : 'small'` => `'small' : 'big'`",
+      '- [warning] src/price.ts:8 — the boundary is untested — assert 100',
+      '- [note] src/price.ts:4 — no test fails when the discount goes — assert a member total',
     ].join('\\n')
     const r = spawnSync(process.execPath, [BIN, 'review'], {
       cwd: repo,
@@ -226,10 +135,10 @@ describe('lntt review runs no test', () => {
       }).stdout,
     ).state as { findings: Checked[] }
     assert.deepEqual(
-      findings.map((f) => [f.severity, f.verdict, f.proofs.map((p) => p.by), f.mutation?.to]),
+      findings.map((f) => [f.severity, f.verdict, f.proofs.map((p) => p.by)]),
       [
-        ['warning', 'confirmed', ['claude opus'], 'total >= 100'],
-        ['note', 'unverified', [], "'small' : 'big'"],
+        ['warning', 'confirmed', ['claude opus']],
+        ['note', 'unverified', []],
       ],
     )
     assert.equal(git('status', '--porcelain'), '')
