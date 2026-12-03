@@ -23,6 +23,7 @@ import { board } from './board/cli/board.ts'
 import { branch } from './branch/cli/branch.ts'
 import { config } from './config/cli/config.ts'
 import { exit } from './exit.ts'
+import { messages } from './messages/cli/messages.ts'
 import { FsLive } from './platform/fs.ts'
 import { SpawnerLive } from './platform/process.ts'
 import { pr } from './pull-request/cli/pr.ts'
@@ -32,7 +33,7 @@ import { runCommand } from './run-command.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, pr, refs, retro]),
+  Command.withSubcommands([board, branch, ...config, ...messages, pr, refs, retro]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,
@@ -65,17 +66,20 @@ const Presenter = CliOutput.layerPresenter({
 // where it prints.
 const CliLive = Layer.mergeAll(NodeTerminal.layer, NodeStdio.layer, FsLive, SpawnerLive, Presenter)
 
-// The exit code of a command's failure: 2 for a usage error, which effect/cli has already printed;
-// 1 for an expected failure of an area, its message on stderr. The code leaves as exit.ts's Exit,
-// which run-command.ts's teardown turns into the process's exit code.
-export const withExitCodes = <A, R>(command: Effect.Effect<A, CliError.CliError | { readonly message: string }, R>) =>
+// The exit code of a command's failure: 2 for a usage error, which effect/cli or the command has
+// already printed; for an expected failure of an area, its message on stderr and the exit code it
+// carries, 1 when it carries none (`lntt inbox` with no child left to wait for carries 3). The code
+// leaves as exit.ts's Exit, which run-command.ts's teardown turns into the process's exit code.
+export const withExitCodes = <A, R>(
+  command: Effect.Effect<A, CliError.CliError | { readonly message: string; readonly exitCode?: number }, R>,
+) =>
   command.pipe(
     Effect.catch((error) =>
       CliError.isCliError(error)
         ? Effect.sync(() => exit(2))
         : Effect.andThen(
             Console.error(error.message),
-            Effect.sync(() => exit(1)),
+            Effect.sync(() => exit(error.exitCode ?? 1)),
           ),
     ),
   )

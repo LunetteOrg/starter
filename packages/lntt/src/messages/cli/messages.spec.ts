@@ -1,28 +1,95 @@
-import { assert, describe, it } from '@effect/vitest'
+import { assert, beforeAll, describe, it } from '@effect/vitest'
+import * as ConfigProvider from 'effect/ConfigProvider'
+import * as CliError from 'effect/cli/CliError'
+import * as Command from 'effect/cli/Command'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfigMemory } from '../config/adapters/memory.ts'
-import { Git } from '../platform/git.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { command, type MessagesCommand } from './command.ts'
-import { Mailbox } from './mailbox.ts'
+import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
+import { Git } from '../../platform/git.ts'
+import { StdinMemory } from '../../platform/stdin.ts'
+import { CliTest } from '../../testing/cli.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import { MailboxFilesAt } from '../adapters/files.ts'
+import { CheckedOutGit } from '../adapters/git.ts'
+import type { Address } from '../domain/rules.ts'
+import { answer, ask, inbox, MessagesLayer } from './messages.ts'
 
 const GIT = '/repo/.git'
 const DIR = `${GIT}/lntt-messages`
 const HOUR = 3_600_000
 
+// A command as it is given, the times in milliseconds: the arguments lntt takes for it.
+type Given =
+  | {
+      kind: 'ask'
+      to: string
+      question: string
+      topic?: string
+      issue?: number
+      theme?: string
+      intervalMs: number
+      timeoutMs?: number
+    }
+  | { kind: 'wait'; id: string; intervalMs: number; timeoutMs?: number }
+  | {
+      kind: 'inbox'
+      role: string
+      address: Address
+      wait: boolean
+      follow: boolean
+      intervalMs: number
+      timeoutMs?: number
+    }
+  | { kind: 'answer'; id: string; text: string }
+
+const seconds = (ms: number) => String(ms / 1000)
+
+function argsOf(given: Given) {
+  const times = (g: { intervalMs: number; timeoutMs?: number }) => [
+    '--interval',
+    seconds(g.intervalMs),
+    ...(g.timeoutMs === undefined ? [] : ['--timeout', seconds(g.timeoutMs)]),
+  ]
+  if (given.kind === 'answer') return [answer, [given.id, given.text]] as const
+  if (given.kind === 'wait') return [ask, ['--wait', given.id, ...times(given)]] as const
+  if (given.kind === 'inbox') {
+    return [
+      inbox,
+      [
+        '--as',
+        given.role,
+        ...(given.address.issue === undefined ? [] : ['--issue', String(given.address.issue)]),
+        ...(given.address.theme === undefined ? [] : ['--theme', given.address.theme]),
+        ...(given.wait ? ['--wait'] : []),
+        ...(given.follow ? ['--follow'] : []),
+        ...times(given),
+      ],
+    ] as const
+  }
+  return [
+    ask,
+    [
+      '--to',
+      given.to,
+      ...(given.topic === undefined ? [] : ['--topic', given.topic]),
+      ...(given.issue === undefined ? [] : ['--issue', String(given.issue)]),
+      ...(given.theme === undefined ? [] : ['--theme', given.theme]),
+      ...times(given),
+      given.question,
+    ],
+  ] as const
+}
+
 // A repository whose main checkout is /repo and whose linked worktree /w/other has `other` checked
 // out (the branch git names, as `worktrees` lists it), the mailbox in its git common directory.
-function world() {
+function world(options: { invalid?: string } = {}) {
   const fs = memoryFileSystem({ dirs: ['/repo', '/w/other', GIT] })
   const git = { branches: { '/repo': 'main', '/w/other': 'other' } as Record<string, string>, listed: 0 }
-  const layer = Layer.mergeAll(
+  const machine = Layer.mergeAll(
     fs.layer,
-    Mailbox.at(DIR),
-    ProjectConfigMemory({ data: {} }).layer,
     Git.memory({
       worktrees: () =>
         Effect.sync(() => {
@@ -32,6 +99,12 @@ function world() {
             .join('\n\n')
         }),
     }),
+  )
+  const layer = Layer.mergeAll(
+    MailboxFilesAt(DIR).pipe(Layer.provide(machine)),
+    CheckedOutGit.pipe(Layer.provide(machine)),
+    ProjectConfigMemory({ data: {}, invalid: options.invalid ?? null }).layer,
+    StdinMemory('', 'stdin is not read here'),
   )
   // A child that reports to a role, with a marker written long ago, as a started child's is: a
   // marker younger than a minute is a start in progress, live and never cleared.
@@ -49,24 +122,41 @@ function world() {
   const remove = () => {
     delete git.branches['/w/other']
   }
-  // One run of `lntt ask`, `inbox` or `answer`: its exit code, stdout and stderr.
-  const lntt = (parsed: MessagesCommand) =>
+  // One run of `lntt ask`, `inbox` or `answer` through its Command, from what it was given: its exit
+  // code (2 a usage error, else the code its failure carries, 1 by default), stdout and stderr (the
+  // lines it printed, then its failure's message). No variable of the environment is read.
+  const lntt = (parsed: Given) =>
     Effect.gen(function* () {
-      const code = yield* command(parsed)
+      const [command, args] = argsOf(parsed)
+      const run = Command.runWith(command as typeof ask, { version: 'test' })
+      const failure = yield* Effect.flip(run(args)).pipe(Effect.option)
+      const error = failure._tag === 'Some' ? failure.value : null
+      const code =
+        error === null ? 0 : CliError.isCliError(error) ? 2 : ((error as { exitCode?: number }).exitCode ?? 1)
+      const said = error === null || CliError.isCliError(error) ? [] : [(error as { message: string }).message]
       return {
         code,
         out: (yield* TestConsole.logLines).join('\n'),
-        err: (yield* TestConsole.errorLines).join('\n'),
+        err: [...(yield* TestConsole.errorLines), ...said].join('\n'),
       }
-    }).pipe(Effect.provide(Layer.fresh(TestConsole.layer)))
-  const ask = (question: string, options: Partial<Extract<MessagesCommand, { kind: 'ask' }>> = {}) =>
+    }).pipe(
+      Effect.provideService(MessagesLayer, layer),
+      Effect.provide(
+        Layer.mergeAll(
+          CliTest,
+          Layer.fresh(TestConsole.layer),
+          ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+        ),
+      ),
+    )
+  const question = (question: string, options: Partial<Extract<Given, { kind: 'ask' }>> = {}) =>
     lntt({ kind: 'ask', to: 'orchestrator', question, intervalMs: 50, timeoutMs: 100, ...options })
-  const inbox = (role: string, options: Partial<Extract<MessagesCommand, { kind: 'inbox' }>> = {}) =>
+  const read = (role: string, options: Partial<Extract<Given, { kind: 'inbox' }>> = {}) =>
     lntt({ kind: 'inbox', role, address: {}, wait: false, follow: false, intervalMs: 50, ...options })
-  const answer = (id: string, text: string) => lntt({ kind: 'answer', id, text })
+  const reply = (id: string, text: string) => lntt({ kind: 'answer', id, text })
   // A command in the background, and its outcome once it ends.
   const background = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.forkChild(effect)
-  return { fs, git, layer, marker, markers, remove, lntt, ask, inbox, answer, background }
+  return { fs, git, layer, marker, markers, remove, lntt, ask: question, inbox: read, answer: reply, background }
 }
 
 // A question left unanswered: its timeout passes on the TestClock.
@@ -82,6 +172,12 @@ const lines = (out: string) =>
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { id: string; to: string; topic: string; path: string; question: string })
+
+// The use cases the handlers load with import(), loaded before the clock is moved: an import()
+// resolves on the event loop, which the TestClock does not drive.
+beforeAll(async () => {
+  await Promise.all([import('../app/ask.ts'), import('../app/inbox.ts'), import('../app/answer.ts')])
+})
 
 describe('lntt ask / inbox / answer', () => {
   it.effect('a child asks the orchestrator about its issue: the issue tags the topic, inbox and answer find it', () => {
@@ -403,12 +499,10 @@ describe('lntt inbox follows the children that report to it', () => {
   })
 
   it.effect('a configuration that does not validate is an error of the wait', () => {
-    const w = world()
+    const w = world({ invalid: 'bad' })
     return Effect.gen(function* () {
       yield* w.marker('other')
-      const r = yield* w
-        .inbox('orchestrator', { wait: true })
-        .pipe(Effect.provide(ProjectConfigMemory({ data: {}, invalid: 'bad' }).layer))
+      const r = yield* w.inbox('orchestrator', { wait: true })
       assert.deepStrictEqual([r.code, r.err], [1, 'lntt inbox: bad'])
     }).pipe(Effect.provide(w.layer))
   })

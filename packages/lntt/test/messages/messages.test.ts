@@ -16,8 +16,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { cleanEnv, lateWriter } from '../late-writer.ts'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 let tmp: string
 let repo: string
@@ -241,6 +242,17 @@ describe('lntt inbox follows the children that report to it', () => {
     assert.deepEqual(markers(), [])
   })
 
+  test('a child that checked out another branch in the worktree it was started in still writes', () => {
+    // Started on feat/7/x in `worktree`, where it then checked out `other` (a stacked branch).
+    marker('feat/7/x', 'orchestrator', { worktree })
+    const waiting = lntt(['inbox', '--as', 'orchestrator', '--wait', '--timeout', '0.2', '--interval', '0.05'])
+    assert.equal(waiting.status, 1, waiting.stderr)
+    assert.match(waiting.stderr, /no message to the orchestrator in 0\.2 s/)
+    assert.deepEqual(markers(), ['feat%2F7%2Fx.json'])
+    removeWorktree()
+    assert.equal(lntt(['inbox', '--as', 'orchestrator', '--wait', '--interval', '5']).status, 3)
+  })
+
   test('a mailbox outside a git directory cannot tell who is alive: exit 1 with the reason', () => {
     const outside = join(tmp, 'plain')
     mkdirSync(join(outside, 'started'), { recursive: true })
@@ -271,5 +283,45 @@ describe('lntt inbox follows the children that report to it', () => {
         .map((l) => JSON.parse(l).question),
       ['Early'],
     )
+  })
+})
+
+// A command that reads stdin waits for a writer that starts late and reads to its end.
+describe('lntt ask and lntt answer reads stdin to its end from a writer that starts late', () => {
+  let tmp: string
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-stdin-')))
+  })
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+  test('lntt ask --to orchestrator -', async () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: tmp, stdio: 'ignore' })
+    git('init', '-q', '-b', 'main')
+    git('commit', '-q', '--allow-empty', '-m', 'init')
+    const question = 'A question\na€€€ over lines, written late\n'
+    const r = await lateWriter(
+      ['ask', '--to', 'orchestrator', '--timeout', '0.1', '--interval', '0.05', '-'],
+      tmp,
+      question,
+      cleanEnv,
+    )
+    assert.match(r.stderr, /no answer to .* in 0\.1 s/)
+    const box = join(tmp, '.git/lntt-messages/to-orchestrator')
+    const [file] = readdirSync(box)
+    assert.equal(readFileSync(join(box, file as string), 'utf8'), question)
+  })
+  test('lntt answer <id> -', async () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: tmp, stdio: 'ignore' })
+    git('init', '-q', '-b', 'main')
+    git('commit', '-q', '--allow-empty', '-m', 'init')
+    const box = join(tmp, '.git/lntt-messages/to-orchestrator')
+    mkdirSync(box, { recursive: true })
+    writeFileSync(join(box, '20261015-090000-late.md'), 'Which one?\n')
+    const reply = 'Level 2, a€€€ and more\n'
+    const r = await lateWriter(['answer', '20261015-090000-late', '-'], tmp, reply, cleanEnv)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(readFileSync(join(box, '20261015-090000-late.answer.md'), 'utf8'), reply)
   })
 })

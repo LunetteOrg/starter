@@ -1,12 +1,12 @@
-// The rules of the agents' mailbox (src/messages/mailbox.ts), as plain functions: where a message
-// lives, its name, the marker of who a branch reports to, the worktrees git lists. No Effect and no
-// node: here, so `lntt ask`'s parser (src/messages-cli.ts) loads none of it before it runs.
+// The rules of the agents' mailbox, as plain functions: where a message lives, its name, the marker
+// of who a branch reports to, the worktrees git lists. No Effect and no node: here. The files are
+// ../adapters/files.ts (the Mailbox port), the commands ../app/.
 //
 //   <git common dir>/lntt-messages/to-<role>/<YYYYMMDD-HHMMSS>-<topic>.md          the question
 //   <git common dir>/lntt-messages/to-<role>/<YYYYMMDD-HHMMSS>-<topic>.answer.md   the answer
 //   <git common dir>/lntt-messages/started/<branch, URL-encoded>.json               who a branch reports to
 
-import { slugify } from '../branch/domain/convention.ts'
+import { slugify } from '../../branch/domain/convention.ts'
 
 export const ROLES = ['orchestrator', 'coordinator', 'child'] as const
 export type Role = (typeof ROLES)[number]
@@ -37,12 +37,16 @@ export interface Address {
 
 // Who a branch started by `lntt worktree start` reports to: its coordinator (by theme) or the
 // orchestrator (with its issue). `lntt review` reads it at the limit to send what is open there.
-// A coordinator's own branch reports to the orchestrator, on no issue.
+// A coordinator's own branch reports to the orchestrator, on no issue. `worktree`: the folder the
+// branch was started in, written once the worktree exists; the child stays alive there whatever
+// branch it checks out next (a stacked one). A marker written before it was recorded has none,
+// and is alive only on its branch.
 export interface Started {
   branch: string
   issue: number | null
   to: 'coordinator' | 'orchestrator'
   theme?: string
+  worktree?: string
 }
 
 // The mailbox a marker writes to: the orchestrator's, or a coordinator's (of one theme, or of any
@@ -166,6 +170,7 @@ export function markerOf(text: string, branch: string): Started | null {
     if (marker.branch !== branch || !['coordinator', 'orchestrator'].includes(marker.to)) return null
     if (marker.to === 'coordinator' && (typeof marker.theme !== 'string' || !SLUG.test(marker.theme))) return null
     if (marker.issue !== null && !Number.isInteger(marker.issue)) return null
+    if (marker.worktree !== undefined && (typeof marker.worktree !== 'string' || marker.worktree === '')) return null
     return marker
   } catch {
     return null
@@ -176,16 +181,28 @@ export function markerOf(text: string, branch: string): Started | null {
 export const writesTo = (marker: Started, target: Target) =>
   marker.to === target.to && (target.theme === undefined || marker.theme === target.theme)
 
-// The worktrees `git worktree list --porcelain` lists, with the branch each has checked out.
-export function worktreesOf(listing: string): { path: string; branch: string }[] {
-  const found: { path: string; branch: string }[] = []
+// The worktrees `git worktree list --porcelain` lists, with the branch each has checked out (null
+// for a detached HEAD).
+export interface Worktree {
+  path: string
+  branch: string | null
+}
+
+export function worktreesOf(listing: string): Worktree[] {
+  const found: Worktree[] = []
   for (const block of listing.split(/\n\s*\n/)) {
     const path = /^worktree (.+)$/m.exec(block)?.[1]
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]
-    if (path !== undefined && branch !== undefined) found.push({ path, branch })
+    if (path !== undefined) found.push({ path, branch: branch ?? null })
   }
   return found
 }
+
+// Whether a marker's child is alive among the worktrees that exist: its branch is checked out
+// (under its own name, or one that answers to it), or the folder it was started in is still a
+// worktree.
+export const isAlive = (marker: Started, branches: Set<string>, paths: Set<string>) =>
+  branches.has(marker.branch) || (marker.worktree !== undefined && paths.has(marker.worktree))
 
 // The message the limit of `lntt review` sent for a branch: its topic, and its first line names
 // the branch.
