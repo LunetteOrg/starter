@@ -167,12 +167,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           # Every path but the vendored repositories of repos/ (docs/process/ci.md#the-checkout),
-          # and their blobs fetched only when read.
+          # and their blobs fetched only when read: the versions of Effect a spec compares stay.
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/repos/
+            /repos/effect/packages/effect/package.json
+            /repos/effect/packages/platform/node-shared/package.json
       - if: steps.credentials.outputs.ready == 'true'
         uses: pnpm/action-setup@v6
       - if: steps.credentials.outputs.ready == 'true'

@@ -93,7 +93,10 @@ history, leave the folder out with a sparse checkout and fetch no blob until a c
 (`filter: blob:none`; the repository is public, so a later read fetches it with no credential:
 `candidate.yml`'s clone keeps none, and on a private repository its later reads would fail).
 The sparse checkout takes patterns (`/*`, `!/repos/`), not cones: a cone names the folders it
-keeps, and a folder added at the top would stay out of CI until someone listed it. The other
+keeps, and a folder added at the top would stay out of CI until someone listed it. Two files of
+the folder stay, by two more patterns: the `package.json` of `repos/effect/packages/effect` and of
+`repos/effect/packages/platform/node-shared`, the vendored versions
+`packages/lntt/src/vendored-effect.spec.ts` compares with the ones `@lntt/lntt` pins. The other
 checkouts (`ci.yml`'s `sandbox-tests`, `upstream.yml`) take one commit and read nothing under
 `repos/`: the folder costs them its download only. `ci:local` runs on the working tree, which has
 the folder.
