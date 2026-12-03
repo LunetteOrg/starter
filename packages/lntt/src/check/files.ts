@@ -33,7 +33,7 @@ export const listedFiles = Effect.fnUntraced(function* (root: string, attrs?: st
           message:
             attrs === undefined
               ? `git cannot list the files of ${root}: lntt check reads a git repository`
-              : `git cannot list the files of ${root} with the attributes of ${attrs}, which needs a ref of this repository and git 2.40 or later: ${error.output.trim().split('\n')[0]}`,
+              : `git cannot list the files of ${root} with the attributes of ${attrs} (a ref of this repository, read by git 2.40 or later): ${error.output.trim().split('\n')[0]}`,
         }),
     ),
   )

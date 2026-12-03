@@ -188,7 +188,7 @@ describe('what lntt check cannot do', () => {
       assert.strictEqual(run.code, 1)
       assert.include(
         run.err,
-        `git cannot list the files of ${ROOT} with the attributes of nowhere, which needs a ref of this repository and git 2.40 or later: fatal: bad --attr-source or GIT_ATTR_SOURCE`,
+        `git cannot list the files of ${ROOT} with the attributes of nowhere (a ref of this repository, read by git 2.40 or later): fatal: bad --attr-source or GIT_ATTR_SOURCE`,
       )
     }),
   )

@@ -120,6 +120,10 @@ describe('Git on a repository with a vendored folder', () => {
         'top.ts',
       ])
       assert.deepStrictEqual((yield* git.listFiles(widened.dir)).sort(), ['.gitattributes', 'top.ts'])
+      // The added lines take the marking from `attrs` when it names another tree than the base.
+      const added = yield* git.addedFrom(widened.dir, base, 'HEAD')
+      assert.include(added, '+++ b/.gitattributes')
+      assert.notInclude(added, 'src/a.ts')
       // With the branch's own marking, only the file at the top is left: .gitattributes, which shows
       // the widening.
       assert.deepStrictEqual(yield* git.changed(`${base}..HEAD`), ['.gitattributes'])

@@ -7,6 +7,7 @@ import { filesAt, fixture } from '../testing/fixtures.ts'
 import { TestRunner } from './mutate.ts'
 import type { Result } from './results.ts'
 import {
+  addedLines,
   addedLinesOf,
   focus,
   levels,
@@ -355,6 +356,32 @@ describe('what the checks read', () => {
       ],
     )
   })
+
+  it.effect('the added lines read the vendored marking from attrs, else from the base', () =>
+    Effect.gen(function* () {
+      const asked: string[] = []
+      const git = Git.memory({
+        addedFrom: (_dir, base, attrs) => {
+          asked.push(`addedFrom ${base} ${attrs}`)
+          return Effect.succeed('')
+        },
+        listFiles: (_dir, list = {}) => {
+          asked.push(`listFiles ${list.attrs}`)
+          return Effect.succeed([])
+        },
+      })
+      const run = (attrs?: string) =>
+        addedLines(ROOT, 'last', attrs).pipe(Effect.provide(Layer.mergeAll(git, filesAt(ROOT, {}).layer, Path.layer)))
+      yield* run('merge-base')
+      yield* run()
+      assert.deepStrictEqual(asked, [
+        'addedFrom last merge-base',
+        'listFiles merge-base',
+        'addedFrom last last',
+        'listFiles last',
+      ])
+    }),
+  )
 
   it('an lcov report gives the lines run of each file, a relative path read from the base', () => {
     const lcov = 'SF:/abs/a.ts\nDA:1,1\nDA:2,0\nend_of_record\nSF:src/b.ts\nDA:3,4\nend_of_record\n'
