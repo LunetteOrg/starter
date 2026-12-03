@@ -27,7 +27,7 @@ const digest = (text: string) =>
 
 const none = (ref: string, why: Why): Resolved => ({ ref, title: null, url: null, why })
 
-export const resolveRefs = Effect.fnUntraced(function* (
+export const findRefs = Effect.fnUntraced(function* (
   text: string,
   { cached = false, now = Clock.currentTimeMillis }: { cached?: boolean; now?: Effect.Effect<number> } = {},
 ) {
@@ -75,4 +75,4 @@ export const resolveRefs = Effect.fnUntraced(function* (
 
 // What `lntt refs` prints: one JSON line. It always succeeds: a reference with no title says why.
 export const printRefs = (text: string, options: { cached: boolean }) =>
-  Effect.flatMap(resolveRefs(text, options), (refs) => Console.log(JSON.stringify(refs)))
+  Effect.flatMap(findRefs(text, options), (refs) => Console.log(JSON.stringify(refs)))

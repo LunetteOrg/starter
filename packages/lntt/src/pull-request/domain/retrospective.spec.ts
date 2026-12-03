@@ -260,7 +260,7 @@ describe('the upstream marker', () => {
 })
 
 // The retrospective block's labels, the append and the comment that holds it: what lntt retro add
-// writes (src/retro/command.ts).
+// writes (src/retro/app/add.ts).
 const RULES = retrospectiveRules({})
 const EMPTY = retrospectiveBlock(RULES)
 

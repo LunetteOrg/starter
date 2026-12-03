@@ -135,7 +135,7 @@ export interface Cached {
 }
 // The cache: `{ "owner/repo#n": { title, url, at }, "repository": { name, at, remotes } }`.
 // The repository's key holds no `#`, so it never reads as a reference; `remotes` is the
-// sha256 of what gh resolved it from (src/refs/resolve.ts): a URL may hold a credential,
+// sha256 of what gh resolved it from (../app/resolve.ts): a URL may hold a credential,
 // which the cache never copies.
 export interface Cache {
   repository: { name: string; at: number; remotes: string } | null

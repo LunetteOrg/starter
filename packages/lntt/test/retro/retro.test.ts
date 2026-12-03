@@ -15,8 +15,8 @@ const EMPTY = retrospectiveBlock(retrospectiveRules({}))
 const lines = (...comments: Comment[]) => comments.map((c) => JSON.stringify(c)).join('\n')
 
 // lntt check body on a candidate, and the main paths of lntt retro add, through the CLI as a process
-// with a gh on PATH; the rest of lntt retro add is in src/retro/command.spec.ts, the block's labels
-// and its append in src/pull-request.spec.ts.
+// with a gh on PATH; the rest of lntt retro add is in src/retro/ (app/add.spec.ts, cli/retro.spec.ts),
+// the block's labels and its append in src/pull-request/domain/retrospective.spec.ts.
 describe('lntt retro add and lntt check body on a candidate', () => {
   let tmp: string
   let stubs: string

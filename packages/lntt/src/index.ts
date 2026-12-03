@@ -103,10 +103,10 @@ export async function resolveRefs(
   text: string,
   { run, now, cached = false }: { run: RefsRun; now: () => number; cached?: boolean },
 ): Promise<Refs> {
-  const [Effect, { resolveRefs: resolve }, { refsOverRun }] = await Promise.all([
+  const [Effect, { findRefs }, { refsOverRun }] = await Promise.all([
     import('effect/Effect'),
     import('./refs/app/resolve.ts'),
     import('./refs/live.ts'),
   ])
-  return Effect.runPromise(resolve(text, { cached, now: Effect.sync(now) }).pipe(Effect.provide(refsOverRun(run))))
+  return Effect.runPromise(findRefs(text, { cached, now: Effect.sync(now) }).pipe(Effect.provide(refsOverRun(run))))
 }
