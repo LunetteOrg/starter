@@ -37,8 +37,17 @@ describe('a test command on the machine', () => {
       assert.deepStrictEqual(run, { code: null, output: '', timedOut: true })
       assert.isBelow(Date.now() - started, 10_000)
       const sleep = Number(readFileSync(pidfile, 'utf8').trim())
-      yield* Effect.sleep(Duration.millis(200))
-      assert.throws(() => process.kill(sleep, 0), /ESRCH/, 'the child of the shell is stopped too')
+      const alive = () => {
+        try {
+          process.kill(sleep, 0)
+          return true
+        } catch {
+          return false
+        }
+      }
+      // Polled up to a deadline: on a loaded machine the stopped child is reaped late.
+      for (let i = 0; i < 100 && alive(); i++) yield* Effect.sleep(Duration.millis(50))
+      assert.isFalse(alive(), 'the child of the shell is stopped too')
     }).pipe(Effect.provide(SpawnerLive)),
   )
 

@@ -201,26 +201,35 @@ describe('lntt check tests touched', () => {
     assert.match(price?.message ?? '', /lines 12: no test runs them/)
   })
 
-  test('coverage runs the uncommitted work: a new test file runs the line, a deleted one runs nothing', () => {
+  test('coverage runs the uncommitted work: an edited test file runs the line, a deleted one runs nothing', () => {
     changeProject()
+    const nextTest = (body: string) =>
+      writeFileSync(
+        join(repo, 'test/next.test.ts'),
+        `import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { next } from '../src/price.ts'\ntest('next', () => {\n  ${body}\n})\n`,
+      )
+    // Committed, the test of next() does not call it.
+    nextTest('assert.equal(typeof next, "function")')
+    git('add', 'test/next.test.ts')
     writeFileSync(
       join(repo, 'src/price.ts'),
       readFileSync(join(repo, 'src/price.ts'), 'utf8').replace("'big'", "'large'"),
     )
     changeNext()
+    // Uncommitted: the test calls next(), and the test of line 7 is deleted.
+    nextTest('assert.equal(next(1), 3)')
     rmSync(join(repo, 'test/price.test.ts'))
-    const fresh =
-      "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { next } from '../src/price.ts'\ntest('next adds two', () => {\n  assert.equal(next(1), 3)\n})\n"
-    writeFileSync(join(repo, 'test/next.test.ts'), fresh)
     const r = results(['check', 'tests', 'touched', '--base', 'HEAD~1'])
     assert.equal(r.status, 0)
     const message = r.results.find((x) => x.path === 'src/price.ts')?.message ?? ''
     assert.match(message, /lines 11: test\/next\.test\.ts/)
     // line 7 only the deleted test/price.test.ts ran
     assert.match(message, /lines 7: no test runs them/)
-    assert.equal(
-      git('status', '--porcelain'),
-      'D test/price.test.ts\n?? test/next.test.ts',
+    assert.deepStrictEqual(
+      git('status', '--porcelain')
+        .split('\n')
+        .map((l) => l.trim()),
+      ['M test/next.test.ts', 'D test/price.test.ts'],
       'the working tree is left as it was',
     )
     assert.equal(worktrees(), 1, 'no scratch worktree is left registered')
@@ -292,6 +301,9 @@ describe('lntt check tests touched', () => {
         await until('the tests are stopped', () => !alive(tests))
       } finally {
         child.kill('SIGKILL')
+        // The sleep too, if an assertion failed before the group was stopped.
+        const sleep = existsSync(pidfile) ? Number(readFileSync(pidfile, 'utf8').trim()) : 0
+        if (sleep > 0 && alive(sleep)) process.kill(sleep, 'SIGKILL')
         rmSync(pidfile, { force: true })
       }
     })

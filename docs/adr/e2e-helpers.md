@@ -106,7 +106,7 @@ import { expect } from '@playwright/test'
    on a case-insensitive file system, two spellings of a path that differ only in case
    get two.
 8. **The e2e port is separate from `lntt`'s worktree slots.** `lntt` gives each worktree
-   a stable slot, stored in the git common dir (`packages/lntt/src/local.ts`), for the
+   a stable slot, stored in the git common dir (`packages/lntt/src/local/machine.ts`), for the
    ports a developer's own servers take on that worktree, read by `local.ports` (#366). The e2e suite starts its own server in
    its global setup, next to the containers it needs, while the developer's dev server
    may be up on the slot port of the same checkout: the two need different ports. The
