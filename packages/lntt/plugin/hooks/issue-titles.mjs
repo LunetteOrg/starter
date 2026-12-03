@@ -47,7 +47,7 @@ export function entry(title, url) {
   return { title: t, url }
 }
 
-// A reference as lntt's refs.ts names one: `owner/repo#N` in lower case, each name of
+// A reference as lntt's refs/domain/refs.ts names one: `owner/repo#N` in lower case, each name of
 // letters, digits, `_`, `.` and `-`, starting with a letter or digit. A ref of any other
 // shape is lntt's text that is no reference (a terminal sequence among it): ignored.
 const KEY = /^[\p{L}\p{N}][\p{L}\p{N}_.-]*\/[\p{L}\p{N}][\p{L}\p{N}_.-]*#[1-9]\d*$/u

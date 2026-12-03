@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { FAILURES, issueTitles, KEPT, KEYS_PER_RUN, LNTT_TIMEOUT_MS, SETTLE_MS } from './issue-titles-hook.js'
-import { LOOKUPS_AT_ONCE } from '../../src/refs.ts'
+import { LOOKUPS_AT_ONCE } from '../../src/refs/domain/refs.ts'
 import { register } from './register.js'
 
 const TOP = '/repo'

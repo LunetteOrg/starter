@@ -6,7 +6,7 @@
 //   <git common dir>/lntt-messages/to-<role>/<YYYYMMDD-HHMMSS>-<topic>.answer.md   the answer
 //   <git common dir>/lntt-messages/started/<branch, URL-encoded>.json               who a branch reports to
 
-import { slugify } from '../branch.ts'
+import { slugify } from '../branch/domain/convention.ts'
 
 export const ROLES = ['orchestrator', 'coordinator', 'child'] as const
 export type Role = (typeof ROLES)[number]
