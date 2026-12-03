@@ -427,6 +427,25 @@ with `claude plugin validate`, which refuses a hooks module the engine would not
 The issue titles are drawn under the block of a message that cites them
 ([how and why](../adr/agent-layer.md#what-a-number-means-is-shown-on-screen-not-asked-of-the-agent)).
 
+## Vendored repositories
+
+A repository vendored in `repos/` follows the version the repo pins
+([Effect in `lntt`](../adr/effect-in-lntt.md#what-an-agent-reads-about-effect)). It is added once,
+and moved to a new tag in the pull request that bumps the pin:
+
+```sh
+git subtree add --prefix=repos/effect https://github.com/Effect-TS/effect.git effect@<version> --squash \
+  -m "chore: vendor Effect <version> in repos/effect"
+git subtree pull --prefix=repos/effect https://github.com/Effect-TS/effect.git effect@<new> --squash \
+  -m "chore: move the vendored Effect to <new>"
+```
+
+Each writes two commits, a squash of the tag and a merge, which no hook checks; `git subtree`
+fetches the public repository over HTTPS, with no credential. The squash commit's message carries
+the `git-subtree-dir` and `git-subtree-split` lines the next pull reads: the pull request is
+squashed into the candidate with GitHub's default message, which lists its commits' messages, those
+lines included, and they are never edited out.
+
 ## Releasing
 
 npm publishing happens in CI only, never from a machine, with the one exception of a
