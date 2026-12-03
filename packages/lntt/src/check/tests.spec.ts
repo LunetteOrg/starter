@@ -357,16 +357,16 @@ describe('what the checks read', () => {
     )
   })
 
-  it.effect('the added lines read the vendored marking from attrs, else from the base', () =>
+  it.effect('the added lines read the vendored marking from attrs, else from the base, new files included', () =>
     Effect.gen(function* () {
       const asked: string[] = []
       const git = Git.memory({
-        addedFrom: (_dir, base, attrs) => {
-          asked.push(`addedFrom ${base} ${attrs}`)
+        addedFrom: (dir, base, attrs) => {
+          asked.push(`addedFrom ${dir} ${base} ${attrs}`)
           return Effect.succeed('')
         },
-        listFiles: (_dir, list = {}) => {
-          asked.push(`listFiles ${list.attrs}`)
+        listFiles: (dir, list = {}) => {
+          asked.push(`listFiles ${dir} others=${list.others} ${list.attrs}`)
           return Effect.succeed([])
         },
       })
@@ -374,11 +374,12 @@ describe('what the checks read', () => {
         addedLines(ROOT, 'last', attrs).pipe(Effect.provide(Layer.mergeAll(git, filesAt(ROOT, {}).layer, Path.layer)))
       yield* run('merge-base')
       yield* run()
+      // The untracked files count as added only when listFiles is asked for them (others).
       assert.deepStrictEqual(asked, [
-        'addedFrom last merge-base',
-        'listFiles merge-base',
-        'addedFrom last last',
-        'listFiles last',
+        `addedFrom ${ROOT} last merge-base`,
+        `listFiles ${ROOT} others=true merge-base`,
+        `addedFrom ${ROOT} last last`,
+        `listFiles ${ROOT} others=true last`,
       ])
     }),
   )
