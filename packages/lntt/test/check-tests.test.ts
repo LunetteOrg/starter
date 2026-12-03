@@ -303,8 +303,12 @@ describe('lntt check tests touched', () => {
         child.kill('SIGKILL')
         // The sleep too, if an assertion failed before the group was stopped.
         const sleep = existsSync(pidfile) ? Number(readFileSync(pidfile, 'utf8').trim()) : 0
-        if (sleep > 0 && alive(sleep)) process.kill(sleep, 'SIGKILL')
         rmSync(pidfile, { force: true })
+        try {
+          if (sleep > 0) process.kill(sleep, 'SIGKILL')
+        } catch {
+          // gone already (ESRCH): nothing to stop, and the assertion's error stays the one reported
+        }
       }
     })
   }
