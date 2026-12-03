@@ -67,7 +67,7 @@ export const syncProject = Effect.fnUntraced(function* (root: string, data: Reco
 })
 
 // The project of the working directory, from its configuration file (<root>/.agents/config.*).
-export const sync = Effect.fnUntraced(function* (cwd: string) {
+export const syncFromConfig = Effect.fnUntraced(function* (cwd: string) {
   const loaded = yield* (yield* ProjectConfig).file.pipe(Effect.provideService(WorkingDir, cwd))
   const root = loaded.path.slice(0, loaded.path.lastIndexOf('/', loaded.path.lastIndexOf('/') - 1)) || '/'
   yield* syncProject(root, loaded.data)

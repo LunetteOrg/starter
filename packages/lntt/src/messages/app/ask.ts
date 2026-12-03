@@ -36,7 +36,7 @@ const every = (wait: Wait) => `polling every ${wait.intervalMs / 1000} s`
 
 // Writes the question, then polls for its answer; stdout is the answer. The wait is the point of
 // the command: a caller that must not block runs it in the background.
-export const ask = Effect.fnUntraced(function* (
+export const askQuestion = Effect.fnUntraced(function* (
   to: string,
   question: string,
   options: { topic?: string } & Address,

@@ -22,9 +22,9 @@ import { candidateConfigOf } from '../ci/config.ts'
 import { ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
-import { MailboxFiles } from '../messages/adapters/files.ts'
 import { waitForAnswer } from '../messages/app/ask.ts'
 import type { Started as Marker } from '../messages/domain/rules.ts'
+import { messagesLive } from '../messages/live.ts'
 import { Mailbox } from '../messages/ports/mailbox.ts'
 import { Gh, GhLive } from '../platform/gh.ts'
 import { Git, GitLive } from '../platform/git.ts'
@@ -316,8 +316,16 @@ const start = Effect.fnUntraced(function* (parsed: StartCommand) {
       ),
     )
     // The worktree exists: the marker learns its folder, where the child stays alive whatever
-    // branch it checks out next (docs/adr/coordinator-mode.md).
-    if (started.path !== null) yield* recordMarker({ ...reports, worktree: started.path })
+    // branch it checks out next (docs/adr/coordinator-mode.md). Its real path, as git lists the
+    // worktrees and names the one it runs in: a host's path through a symlink (/tmp on macOS) would
+    // match neither.
+    if (started.path !== null) {
+      const path = started.path
+      const folder = yield* Effect.flatMap(FileSystem.FileSystem, (fs) => fs.realPath(path)).pipe(
+        Effect.orElseSucceed(() => path),
+      )
+      yield* recordMarker({ ...reports, worktree: folder })
+    }
     yield* Console.log(JSON.stringify(started))
     // Nobody was asked to start an agent: the command and the brief are for the person who will.
     if (job.agent === null) {
@@ -348,7 +356,7 @@ export const command = (parsed: StartCommand) => {
 
 // The services on the machine; `messagesDir` is LNTT_MESSAGES_DIR.
 const live = (messagesDir: string | undefined) =>
-  MailboxFiles(messagesDir).pipe(
+  messagesLive(messagesDir).pipe(
     Layer.provideMerge(Layer.mergeAll(GitLive, GhLive, ProjectConfigLive)),
     Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, Path.layer)),
   )

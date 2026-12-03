@@ -14,6 +14,13 @@ export type Role = (typeof ROLES)[number]
 // The poll of the files in use when the mailbox was written by hand.
 export const POLL_MS = 20_000
 
+// How often a wait looks, from LNTT_POLL_SECONDS (undefined when it is not set): its seconds when
+// they are a positive number, else POLL_MS.
+export function pollMs(variable: string | undefined): number {
+  const seconds = Number(variable)
+  return seconds > 0 ? seconds * 1000 : POLL_MS
+}
+
 // A marker is written just before its worktree is created: one younger than this is a start in
 // progress, live and never cleared, whatever git lists.
 export const START_GRACE_MS = 60_000

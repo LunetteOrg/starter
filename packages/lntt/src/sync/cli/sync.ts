@@ -52,7 +52,7 @@ export const sync = Command.make('sync', {}, () =>
     Effect.gen(function* () {
       // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
       const app = yield* Effect.promise(() => import('../app/sync.ts'))
-      return yield* app.sync(yield* WorkingDir)
+      return yield* app.syncFromConfig(yield* WorkingDir)
     }),
   ),
 ).pipe(
@@ -75,7 +75,7 @@ export const guide = Command.make(
       Effect.gen(function* () {
         // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
         const app = yield* Effect.promise(() => import('../app/guide.ts'))
-        return yield* app.guide(Option.getOrUndefined(skill))
+        return yield* app.printGuide(Option.getOrUndefined(skill))
       }),
     ),
 ).pipe(Command.withDescription("a shared skill's guide, from this package; alone, the shared skills"))

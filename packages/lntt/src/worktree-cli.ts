@@ -7,15 +7,12 @@ import { readFileSync } from 'node:fs'
 import { env, stderr } from 'node:process'
 import { parseArgs } from 'node:util'
 import { exit } from './exit.ts'
-import { POLL_MS } from './messages/domain/rules.ts'
+import { pollMs } from './messages/domain/rules.ts'
 import type { StartCommand } from './worktree/start.ts'
 import { type Agent, type WorktreeHost, worktreeHost } from './worktree.ts'
 
 // 20 seconds, or LNTT_POLL_SECONDS: how often the gate looks at its answer, as lntt ask does.
-function pollInterval(): number {
-  const seconds = Number(env.LNTT_POLL_SECONDS)
-  return seconds > 0 ? seconds * 1000 : POLL_MS
-}
+const pollInterval = () => pollMs(env.LNTT_POLL_SECONDS)
 
 const USAGE = [
   'usage: lntt worktree start --issue <n> [--issue <n>]... [--host orca|herdr|git] [--kind <agent>] [--model <id>] [--effort <level>] [--no-agent] [--base <branch>] [--prompt <text>]',

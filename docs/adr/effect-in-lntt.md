@@ -190,9 +190,7 @@ This section describes the areas whose code has not yet taken the shape of
   answer in `askAll`; an ask, a brief or a cited line that throws rejects `runRound` with what it
   threw. A command that does not call it loads no Effect for it.
 - **What reaches nothing is plain functions** in modules that import no Effect, with plain specs,
-  and the Effect form beside them reads and writes what they compute: what `lntt sync` writes
-  (`packages/lntt/src/sync/domain/`, read and written by
-  `packages/lntt/src/sync/app/` through its ports), the rules of the locks (`packages/lntt/src/worktree/holder.ts`,
+  and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/holder.ts`,
   `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the

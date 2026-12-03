@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
@@ -48,7 +49,7 @@ function world(config: Record<string, unknown> = CONFIG) {
   for (const name of readdirSync(shipped).filter((name) => name.endsWith('.md'))) {
     fs.files.set(`${AGENTS}/${name}`, { text: readFileSync(new URL(name, shipped), 'utf8'), mtime: 0 })
   }
-  const state = { orca: [] as string[][], orcaFails: false, mailbox: BOX as string | MailboxFailed }
+  const state = { orca: [] as string[][], orcaFails: false, orcaNoPath: false, mailbox: BOX as string | MailboxFailed }
   const spawn = (cmd: ChildProcess.Command) =>
     Effect.gen(function* () {
       if (cmd._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
@@ -66,7 +67,10 @@ function world(config: Record<string, unknown> = CONFIG) {
         } else {
           const name = args[args.indexOf('--name') + 1]
           out = JSON.stringify({
-            result: { worktree: { path: `/orca/${name}` }, launch: { outcome: { handle: 'term_1' } } },
+            result: {
+              worktree: state.orcaNoPath ? {} : { path: `/orca/${name}` },
+              launch: { outcome: { handle: 'term_1' } },
+            },
           })
         }
       } else return yield* Effect.die(`not expected: ${cmd.command}`)
@@ -219,6 +223,27 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
       }).pipe(Effect.provide(w.layer))
     },
   )
+
+  it.effect('the marker records the worktree by its real path; a host that names no folder leaves it out', () => {
+    const w = world()
+    // A host's folder reached through a symlink, as /tmp is /private/tmp on macOS.
+    const real = Layer.effect(FileSystem.FileSystem)(
+      Effect.map(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        realPath: (path: string) => Effect.succeed(`/private${path}`),
+      })),
+    )
+    return Effect.gen(function* () {
+      const linked = yield* w.lntt(w.child({ size: 'M' })).pipe(Effect.provide(real.pipe(Layer.provide(w.layer))))
+      assert.strictEqual(linked.code, 0, linked.err)
+      assert.strictEqual(w.markers()[0]?.worktree, '/private/orca/feat-89-board-status-released-issues')
+      w.state.orcaNoPath = true
+      const r = yield* w.lntt(w.child({ size: 'M' }))
+      assert.strictEqual(r.code, 0, r.err)
+      const [marker] = w.markers()
+      assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
+    }).pipe(Effect.provide(w.layer))
+  })
 
   it.effect('a marker of the theme that is not the coordinator’s (a child’s, on an issue) is no coordinator', () => {
     const w = world()

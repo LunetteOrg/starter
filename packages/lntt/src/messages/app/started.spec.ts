@@ -6,7 +6,7 @@ import { branchRules } from '../../branch/domain/convention.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import { DIR, mailboxWorld, recordStarted, startedBy } from '../../testing/messages.ts'
 import { MailboxFilesAt } from '../adapters/files.ts'
-import { CheckedOutMemory } from '../adapters/memory.ts'
+import { CheckedOutMemory, MailboxMemory, mailboxState } from '../adapters/memory.ts'
 import { START_GRACE_MS, type Worktree } from '../domain/rules.ts'
 import { MailboxFailed } from '../ports/mailbox.ts'
 import { askAtLimit, liveChildren, reportsTo } from './started.ts'
@@ -29,6 +29,30 @@ const rules = Effect.succeed(RULES)
 const at = (branch: string): Worktree => ({ path: `/w/${branch.replace(/\//g, '-')}`, branch })
 
 describe('liveChildren', () => {
+  it.effect('a marker not alive whose age cannot be told is not live, and is left where it is', () => {
+    const state = mailboxState()
+    state.markers.set('feat/1/a', { marker: { branch: 'feat/1/a', issue: 1, to: 'orchestrator' }, at: null })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(AT)
+      assert.deepStrictEqual(yield* liveChildren({ to: 'orchestrator' }, rules), [])
+      assert.deepStrictEqual([...state.markers.keys()], ['feat/1/a'])
+    }).pipe(Effect.provide(Layer.mergeAll(MailboxMemory(DIR, state), CheckedOutMemory({ worktrees: [] }))))
+  })
+
+  it.effect('a child whose worktree is detached at a commit is alive by the folder it was started in', () => {
+    const state = mailboxState()
+    const marker = { branch: 'feat/1/a', issue: 1, to: 'orchestrator' as const, worktree: '/w/a' }
+    state.markers.set('feat/1/a', { marker, at: 0 })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(AT)
+      assert.deepStrictEqual(yield* liveChildren({ to: 'orchestrator' }, rules), [marker])
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(MailboxMemory(DIR, state), CheckedOutMemory({ worktrees: [{ path: '/w/a', branch: null }] })),
+      ),
+    )
+  })
+
   it.effect(
     'a marker younger than a minute is a start in progress: live and never cleared; at exactly the grace it goes',
     () => {

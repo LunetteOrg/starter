@@ -1,7 +1,8 @@
 // The messages area's live layers: the mailbox as files in the git common directory, or in
 // LNTT_MESSAGES_DIR (MailboxFiles), the worktrees git lists (CheckedOutGit), the configuration and
 // stdin, over Node's processes and file system. The commands load this module with import() when
-// they run (./cli/messages.ts); `lntt worktree start` and `lntt review` use messagesLive.
+// they run (./cli/messages.ts); `lntt worktree start` and `lntt review`, not yet in the shape of
+// docs/adr/lntt-architecture.md, compose messagesLive into their own live layers.
 
 import { env } from 'node:process'
 import * as NodeStdio from '@effect/platform-node-shared/NodeStdio'

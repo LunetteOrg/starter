@@ -103,8 +103,12 @@ describe('the command line', () => {
     })
   }
 
-  test('`help` is no command: a usage error, exit 2', () => {
+  test('`help` is no command, and no command at all is a usage error: exit 2, the usage on stderr', () => {
     assert.equal(spawnSync('node', [BIN, 'help'], { cwd: root }).status, 2)
+    const none = spawnSync('node', [BIN], { cwd: root, encoding: 'utf8' })
+    assert.equal(none.status, 2)
+    assert.match(none.stderr, /^USAGE\n {2}lntt <subcommand>/m)
+    assert.equal(none.stdout, '')
   })
 })
 

@@ -124,10 +124,14 @@ function world(options: { invalid?: string } = {}) {
   }
   // One run of `lntt ask`, `inbox` or `answer` through its Command, from what it was given: its exit
   // code (2 a usage error, else the code its failure carries, 1 by default), stdout and stderr (the
-  // lines it printed, then its failure's message). No variable of the environment is read.
-  const lntt = (parsed: Given) =>
+  // lines it printed, then its failure's message). No variable of the environment is read but
+  // those of `env`; `raw` runs the arguments as they are.
+  const lntt = (parsed: Given) => {
+    const [command, args] = argsOf(parsed)
+    return raw(command, args)
+  }
+  const raw = (command: typeof ask | typeof inbox | typeof answer, args: readonly string[], env = {}) =>
     Effect.gen(function* () {
-      const [command, args] = argsOf(parsed)
       const run = Command.runWith(command as typeof ask, { version: 'test' })
       const failure = yield* Effect.flip(run(args)).pipe(Effect.option)
       const error = failure._tag === 'Some' ? failure.value : null
@@ -142,11 +146,7 @@ function world(options: { invalid?: string } = {}) {
     }).pipe(
       Effect.provideService(MessagesLayer, layer),
       Effect.provide(
-        Layer.mergeAll(
-          CliTest,
-          Layer.fresh(TestConsole.layer),
-          ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
-        ),
+        Layer.mergeAll(CliTest, Layer.fresh(TestConsole.layer), ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
       ),
     )
   const question = (question: string, options: Partial<Extract<Given, { kind: 'ask' }>> = {}) =>
@@ -156,7 +156,7 @@ function world(options: { invalid?: string } = {}) {
   const reply = (id: string, text: string) => lntt({ kind: 'answer', id, text })
   // A command in the background, and its outcome once it ends.
   const background = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.forkChild(effect)
-  return { fs, git, layer, marker, markers, remove, lntt, ask: question, inbox: read, answer: reply, background }
+  return { fs, git, layer, marker, markers, remove, lntt, raw, ask: question, inbox: read, answer: reply, background }
 }
 
 // A question left unanswered: its timeout passes on the TestClock.
@@ -504,6 +504,107 @@ describe('lntt inbox follows the children that report to it', () => {
       yield* w.marker('other')
       const r = yield* w.inbox('orchestrator', { wait: true })
       assert.deepStrictEqual([r.code, r.err], [1, 'lntt inbox: bad'])
+    }).pipe(Effect.provide(w.layer))
+  })
+})
+
+describe('flags given empty, and the environment in their place', () => {
+  it.effect('an empty --to, --issue or --topic on ask counts as not given', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      const none = yield* w.raw(ask, ['--to', '', '--timeout', '0.1', 'q'])
+      assert.strictEqual(none.code, 2)
+      assert.match(none.err, /give --to/)
+      const asked = yield* unanswered(
+        w,
+        w.raw(ask, [
+          '--to',
+          'orchestrator',
+          '--issue',
+          '',
+          '--topic',
+          '',
+          '--timeout',
+          '0.1',
+          '--interval',
+          '0.05',
+          'Ready?',
+        ]),
+      )
+      assert.match(asked.err, /no answer to \d{8}-\d{6}-ready in 0\.1 s/)
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('an empty --as is a usage error, LNTT_ROLE set or not; an empty --issue is no number', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      const role = yield* w.raw(inbox, ['--as', ''], { LNTT_ROLE: 'orchestrator' })
+      assert.strictEqual(role.code, 2)
+      assert.match(role.err, /give --as, or set LNTT_ROLE/)
+      assert.strictEqual((yield* w.raw(inbox, ['--as', 'child', '--issue', ''])).code, 2)
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect(
+    'LNTT_ROLE stands for --as; LNTT_ISSUE for a child’s --issue and LNTT_THEME for a coordinator’s --theme',
+    () => {
+      const w = world()
+      const env = { LNTT_ROLE: 'child', LNTT_ISSUE: '7', LNTT_THEME: 'alpha' }
+      return Effect.gen(function* () {
+        yield* unanswered(
+          w,
+          w.raw(ask, [
+            '--to',
+            'child',
+            '--issue',
+            '7',
+            '--topic',
+            'for-seven',
+            '--timeout',
+            '0.1',
+            '--interval',
+            '0.05',
+            'q',
+          ]),
+        )
+        yield* unanswered(
+          w,
+          w.raw(ask, [
+            '--to',
+            'coordinator',
+            '--theme',
+            'alpha',
+            '--topic',
+            'for-alpha',
+            '--timeout',
+            '0.1',
+            '--interval',
+            '0.05',
+            'q',
+          ]),
+        )
+        const child = yield* w.raw(inbox, [], env)
+        assert.deepStrictEqual(
+          lines(child.out).map((m) => m.topic),
+          ['for-seven'],
+        )
+        const coordinator = yield* w.raw(inbox, ['--as', 'coordinator'], env)
+        assert.deepStrictEqual(
+          lines(coordinator.out).map((m) => m.topic),
+          ['for-alpha'],
+        )
+      }).pipe(Effect.provide(w.layer))
+    },
+  )
+
+  it.effect('LNTT_POLL_SECONDS sets how often a wait looks, when --interval is not given', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      const asked = yield* unanswered(
+        w,
+        w.raw(ask, ['--to', 'orchestrator', '--timeout', '0.1', 'q'], { LNTT_POLL_SECONDS: '0.05' }),
+      )
+      assert.match(asked.err, /polling every 0\.05 s/)
     }).pipe(Effect.provide(w.layer))
   })
 })

@@ -19,8 +19,8 @@ have live and in-memory layers. What the code does not have is one place for eac
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
   on GitLab would change the program. The use cases call `Git`'s commands directly, so the
   worktree workflow is git's worktree, by construction.
-- **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
-  six parsers.
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends four command groups to parsers of
+  their own, each with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
 - **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and

@@ -46,7 +46,7 @@ const line = (message: Message) =>
     question: message.question,
   })
 
-export const inbox = Effect.fnUntraced(function* (asked: InboxAsked) {
+export const readInbox = Effect.fnUntraced(function* (asked: InboxAsked) {
   const { role, address, intervalMs: interval, timeoutMs } = asked
   const mailbox = yield* Mailbox
   const target = writers(role, address.theme)

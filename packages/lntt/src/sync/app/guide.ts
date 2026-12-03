@@ -6,7 +6,7 @@ import * as Effect from 'effect/Effect'
 import { guideText } from '../domain/skills.ts'
 import { Shipped, SyncFailed } from '../ports/shipped.ts'
 
-export const guide = Effect.fnUntraced(function* (name: string | undefined) {
+export const printGuide = Effect.fnUntraced(function* (name: string | undefined) {
   const shipped = yield* Shipped
   const skills = yield* shipped.skills
   if (name === undefined) {

@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { messageDirectory } from './rules.ts'
+import { isAlive, markerOf, messageDirectory, POLL_MS, pollMs } from './rules.ts'
 
 const DIR = '/repo/.git/lntt-messages'
 
@@ -23,5 +23,44 @@ describe('where a message lives', () => {
     assert.throws(() => messageDirectory(DIR, 'coordinator', { issue: 84 }), /only a child/)
     assert.throws(() => messageDirectory(DIR, 'child', { theme: 'x' }), /only a coordinator/)
     assert.throws(() => messageDirectory(DIR, 'coordinator', { theme: '../x' }), /not a slug/)
+  })
+})
+
+describe('markerOf', () => {
+  const marker = (fields: Record<string, unknown>) =>
+    markerOf(JSON.stringify({ branch: 'feat/7/x', issue: 7, to: 'orchestrator', ...fields }), 'feat/7/x')
+
+  it('keeps the worktree a marker records; one with none is alive only on its branch', () => {
+    assert.deepStrictEqual(marker({ worktree: '/w/x' }), {
+      branch: 'feat/7/x',
+      issue: 7,
+      to: 'orchestrator',
+      worktree: '/w/x',
+    })
+    assert.deepStrictEqual(marker({}), { branch: 'feat/7/x', issue: 7, to: 'orchestrator' })
+  })
+
+  it('a worktree that is not a folder named (empty, a number, null) makes the marker none', () => {
+    assert.strictEqual(marker({ worktree: '' }), null)
+    assert.strictEqual(marker({ worktree: 3 }), null)
+    assert.strictEqual(marker({ worktree: null }), null)
+  })
+})
+
+describe('isAlive', () => {
+  const started = { branch: 'feat/7/x', issue: 7, to: 'orchestrator' as const }
+
+  it('by its branch checked out, or by the folder it was started in whatever that holds now', () => {
+    assert.isTrue(isAlive(started, new Set(['feat/7/x']), new Set()))
+    assert.isFalse(isAlive(started, new Set(['feat/7/y']), new Set(['/w/x'])), 'no folder recorded')
+    assert.isTrue(isAlive({ ...started, worktree: '/w/x' }, new Set(['feat/7/y']), new Set(['/w/x'])))
+    assert.isFalse(isAlive({ ...started, worktree: '/w/x' }, new Set(['feat/7/y']), new Set(['/w/y'])))
+  })
+})
+
+describe('pollMs', () => {
+  it('LNTT_POLL_SECONDS when it is a positive number of seconds, else 20 s', () => {
+    assert.strictEqual(pollMs('0.5'), 500)
+    for (const value of [undefined, '', '0', '-1', 'soon']) assert.strictEqual(pollMs(value), POLL_MS)
   })
 })

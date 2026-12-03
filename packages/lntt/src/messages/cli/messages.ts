@@ -27,7 +27,7 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import type { ProjectConfig } from '../../config/ports/project-config.ts'
 import { Stdin } from '../../ports/stdin.ts'
-import { type Address, POLL_MS } from '../domain/rules.ts'
+import { type Address, pollMs } from '../domain/rules.ts'
 import type { CheckedOut } from '../ports/checked-out.ts'
 import type { Mailbox } from '../ports/mailbox.ts'
 
@@ -84,8 +84,7 @@ const interval = (flag: Option.Option<string>) =>
   Effect.gen(function* () {
     const given = yield* seconds(flag, '--interval')
     if (given !== undefined) return given
-    const fromEnv = Number(Option.getOrUndefined(yield* variable('LNTT_POLL_SECONDS')))
-    return fromEnv > 0 ? fromEnv * 1000 : POLL_MS
+    return pollMs(Option.getOrUndefined(yield* variable('LNTT_POLL_SECONDS')))
   })
 
 const timeout = (flag: Option.Option<string>) =>
@@ -162,7 +161,7 @@ export const ask = Command.make(
         if (flags.question.length !== 1) return yield* usage('give the question as one argument')
         const issue = yield* issueNumber(flags.issue)
         const question = yield* textOf(flags.question[0] as string)
-        return yield* app.ask(
+        return yield* app.askQuestion(
           flags.to.value,
           question,
           {
@@ -200,8 +199,9 @@ export const inbox = Command.make(
     run(
       'inbox',
       Effect.gen(function* () {
+        // An empty --as is given, as it was before effect/cli: no LNTT_ROLE in its place.
         const found = Option.isSome(flags.as) ? flags.as : yield* variable('LNTT_ROLE')
-        if (Option.isNone(found)) return yield* usage('give --as, or set LNTT_ROLE')
+        if (Option.isNone(found) || found.value === '') return yield* usage('give --as, or set LNTT_ROLE')
         if (flags.wait && flags.follow) return yield* usage('--wait and --follow are exclusive')
         // The environment's address applies to the role it fits: a session that exports both can
         // read as a child and as a coordinator.
@@ -217,7 +217,7 @@ export const inbox = Command.make(
         const wait = { intervalMs: yield* interval(flags.interval), ...(yield* timeout(flags.timeout)) }
         // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
         const app = yield* Effect.promise(() => import('../app/inbox.ts'))
-        return yield* app.inbox({ role: found.value, address, wait: flags.wait, follow: flags.follow, ...wait })
+        return yield* app.readInbox({ role: found.value, address, wait: flags.wait, follow: flags.follow, ...wait })
       }),
     ),
 ).pipe(Command.withDescription('the unanswered messages to a role, one JSON line each (id, to, topic, path, question)'))
@@ -240,7 +240,7 @@ export const answer = Command.make(
         const body = yield* textOf(reply)
         // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
         const app = yield* Effect.promise(() => import('../app/answer.ts'))
-        return yield* app.answer(id, body)
+        return yield* app.writeAnswer(id, body)
       }),
     ),
 ).pipe(Command.withDescription('the answer to a message, written next to it; prints its path'))
