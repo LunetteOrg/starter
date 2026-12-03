@@ -284,7 +284,8 @@ export const round = Effect.fnUntraced(function* (
   // The commit the last round read is still in the branch, or the round reads it all again.
   const kept = state?.branch === branch && state.reviewed !== null ? yield* git.isAncestor(state.reviewed, head) : false
   const range = roundRange(state, branch, head, base, () => kept)
-  const files = yield* git.changed(`${range.from}..${head}`)
+  // The attributes of the merge base: a branch that widens linguist-vendored hides nothing of its own.
+  const files = yield* git.changed(`${range.from}..${head}`, base)
   // A run with nothing new to read keeps the round's number: it is not a round more.
   const pastLimit = files.length > 0 && range.round > roundLimit(state, branch, config.maxRounds)
   if (pastLimit && !options.plan) return yield* stopAtLimit(state, branch, range.round, config, branchRules(data))
@@ -327,12 +328,12 @@ export const round = Effect.fnUntraced(function* (
     files: files.length,
     optionalGraceMs: config.optionalGraceMinutes * 60_000,
   })
-  const checks = files.length === 0 ? {} : yield* checked.lenses(areas, { root, data, base: range.from })
+  const checks = files.length === 0 ? {} : yield* checked.lenses(areas, { root, data, base: range.from, attrs: base })
   const report = yield* reporting(yield* orcaSubagents(root))
   const began = yield* Clock.currentTimeMillis
-  const diff = files.length > 0 ? yield* git.diff(`${range.from}..${head}`) : ''
+  const diff = files.length > 0 ? yield* git.diff(`${range.from}..${head}`, base) : ''
   // The lines the whole branch wrote, from the merge base whatever range the round reads.
-  const written = yield* git.written(`${base}..${head}`)
+  const written = yield* git.written(`${base}..${head}`, base)
   // The working tree as the reviewers read it: a lens's brief, and the line a finding cites.
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

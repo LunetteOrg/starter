@@ -480,8 +480,8 @@ export function parseNameStatus(text: string): Touched[] {
 }
 
 // What the branch changes from the merge base with `base`; null when that diff does not run.
-const diffOf = Effect.fnUntraced(function* (root: string, base: string) {
-  const status = yield* (yield* Git).nameStatus(root, `${base}...HEAD`).pipe(Effect.orElseSucceed(() => null))
+const diffOf = Effect.fnUntraced(function* (root: string, base: string, attrs = base) {
+  const status = yield* (yield* Git).nameStatus(root, `${base}...HEAD`, attrs).pipe(Effect.orElseSucceed(() => null))
   return status === null ? null : parseNameStatus(status)
 })
 
@@ -583,7 +583,7 @@ export const checkDecisions = Effect.fnUntraced(function* (
   let only: Set<string> | null = null
   const extra: Draft[] = []
   if (options.base !== undefined) {
-    const diff = yield* diffOf(options.root, options.base)
+    const diff = yield* diffOf(options.root, options.base, options.attrs)
     if (diff === null) {
       extra.push({ check: 'inventory', status: 'NOT RUN', path: null, line: null, message: NOT_DIFFED(options.base) })
     } else {
@@ -610,7 +610,7 @@ export const decisionFigures = Effect.fnUntraced(function* (options: CheckOption
   const p = yield* Path.Path
   const logs = logsOf(p, options.data)
   if (logs === null) return [NO_RECORDING]
-  const diff = yield* diffOf(options.root, options.base as string)
+  const diff = yield* diffOf(options.root, options.base as string, options.attrs)
   if (diff === null) {
     return withArea([
       { check: 'figures', status: 'NOT RUN', path: null, line: null, message: NOT_DIFFED(options.base) },
