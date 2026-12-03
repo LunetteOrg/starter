@@ -49,6 +49,25 @@ same way every time; the `review` skill keeps the judgement.
   end of its file is refuted there, by `lntt check cite`, and costs no verifier; the
   others take the line's text to their verifiers. A file that is not there goes to the
   verifiers: the change may be the one that deletes it.
+- **A vendored path is not the project's:** a file inside a folder that `.gitattributes` marks
+  `linguist-vendored` (a repository copied in to be read, never changed: `repos/` here; the
+  pattern names the folder's files, since an attribute set on a folder does not reach them) is
+  left out of a round's files, its diff and the lines the branch wrote, and out of the files `lntt
+  check` reads (`packages/lntt/src/platform/git.ts`, a pathspec with `attr:linguist-vendored`). A
+  branch that changes such a path sends none of it to a reviewer, and a check never reads it as
+  the project's tests or records. A project marks its vendored folders there, and no key of the
+  configuration repeats the list; a project that marks none has every path read.
+  - **The marking is the base's.** A round reads the attributes from the branch's merge base
+    (`git --attr-source`), and `lntt check --base <ref>` from that ref; a check with no base reads
+    the working tree's. A branch that widens the marking hides none of its own changes from the
+    round that reviews it. A branch that narrows the marking gets the changes it makes inside the
+    folders it unmarks reviewed by no round: they are in its diff from the merge base, which
+    still marks them, and a later branch starts past them. `--attr-source` takes git 2.40 or
+    later: an older git fails the round and the check with its own message.
+  - **A file at the top is never left out,** `.gitattributes` first: the change to the marking is
+    always in the diff.
+  - **Where each reads:** a round reads the whole project whatever folder it starts in; `lntt
+    check` reads the project's root, a folder below the top when the project is nested.
 - **Every reviewer starts with no context but its prompt** (the brief, the range, the
   files, the diff, the decision logs, the results of `lntt check` for its lens, on
   stdin) and **can only read**: `claude -p` with Read, Grep and Glob and no MCP server,
@@ -314,3 +333,5 @@ same way every time; the `review` skill keeps the judgement.
   it; only the tools it is given hold.
 - **One reviewer that also verifies.** It defends what it found; a refutation by an
   agent needs a fresh one, on another provider when one is listed.
+- **The branch's own marking for a round.** A branch that adds `* linguist-vendored` to
+  `.gitattributes` would leave every change of its own out of the round that reviews it.
