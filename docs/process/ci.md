@@ -92,9 +92,8 @@ The checkouts of `ci.yml`'s `ci` job, `candidate.yml` and `release.yml`, which t
 history, leave the folder out with a sparse checkout and fetch no blob until a command reads it
 (`filter: blob:none`; the repository is public, so a later read fetches it with no credential:
 `candidate.yml`'s clone keeps none, and on a private repository its later reads would fail).
-The sparse checkout takes patterns (`/*`, `!/repos/`), not cones: a cone names the folders it
-keeps, and a folder added at the top would stay out of CI until someone listed it. Two files of
-the folder stay, by two more patterns: the `package.json` of `repos/effect/packages/effect` and of
+The sparse checkout takes patterns (`/*`, `!/repos/`). Two files of the folder stay, by two more
+patterns: the `package.json` of `repos/effect/packages/effect` and of
 `repos/effect/packages/platform/node-shared`, the vendored versions
 `packages/lntt/src/vendored-effect.spec.ts` compares with the ones `@lntt/lntt` pins. The other
 checkouts (`ci.yml`'s `sandbox-tests`, `upstream.yml`) take one commit and read nothing under
@@ -362,6 +361,9 @@ its red runs are the signal.
 
 ## Discarded directions
 
+- **A sparse checkout by cones.** A cone names the folders it keeps: a folder added at the top
+  would stay out of CI until someone listed it, and a cone cannot leave `repos/` out while keeping
+  two of its files.
 - **The full CI on every push to `main`, whatever its tree.** A push that merges a
   pull request up to date with `main` lands a tree a full CI has just proved green: the
   rerun spends a full CI's minutes and delays the deploy, can find only what lies
