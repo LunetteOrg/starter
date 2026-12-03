@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { AUTOMATED_MARKER, automatedLine } from '../src/automated.ts'
+import { AUTOMATED_MARKER, automatedLine } from '../../src/sync/domain/automated.ts'
 
 // The main paths of the synced workflow lines through the CLI; the lines, their matching and
-// their check: src/automated.spec.ts, src/sync/project.spec.ts.
+// their check: src/sync/domain/automated.spec.ts, src/sync/app/sync.spec.ts.
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 const DEPENDABOT = { author: 'dependabot[bot]', branch: 'dependabot/', runs: 'after-approval', ci: 'full' } as const
 const RENOVATE = { author: 'renovate[bot]', branch: 'renovate/', runs: 'always', ci: 'minimal' } as const

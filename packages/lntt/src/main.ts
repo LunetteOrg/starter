@@ -1,12 +1,12 @@
 // lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
 // every area's command composed under `lntt`, and the exit codes of the lntt command
-// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here the commands whose area has taken
-// that record's shape; the others still go through its dispatch.
+// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `check`, `review`,
+// `worktree` and `ci`, whose areas have not yet taken that record's shape.
 //
 // Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
-// together) exits 2, after effect/cli has printed the help and the errors; an expected failure of
-// an area exits 1 with its message on stderr; a defect exits 1 with its stack, and an interrupt
-// 130 (run-command.ts).
+// together) exits 2, after effect/cli or the command has printed it; an expected failure of an area
+// exits with the code it carries, 1 when it carries none, its message on stderr; a defect exits 1
+// with its stack, and an interrupt 130 (run-command.ts).
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -30,10 +30,11 @@ import { pr } from './pull-request/cli/pr.ts'
 import { refs } from './refs/cli/refs.ts'
 import { retro } from './retro/cli/retro.ts'
 import { runCommand } from './run-command.ts'
+import { syncCommands } from './sync/cli/sync.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, ...messages, pr, refs, retro]),
+  Command.withSubcommands([board, branch, ...config, ...messages, pr, refs, retro, ...syncCommands]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,

@@ -16,8 +16,8 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BIN = resolve(HERE, '../bin/lntt.ts')
-const SKILLS = resolve(HERE, '../skills')
+const BIN = resolve(HERE, '../../bin/lntt.ts')
+const SKILLS = resolve(HERE, '../../skills')
 
 let root: string
 
@@ -44,7 +44,7 @@ function sharedSkills(): string[] {
 }
 
 // The main paths of the shared skills through the CLI, from the package's own skills/; what sync
-// writes and the check reads: src/skills.spec.ts, src/sync/project.spec.ts, src/sync/command.spec.ts.
+// writes and the check reads: src/sync/domain/skills.spec.ts, src/sync/app/sync.spec.ts, src/sync/cli/sync.spec.ts.
 describe('the shared skills', () => {
   test('are the folders of skills/ holding a SKILL.md, every one of them', () => {
     assert.ok(sharedSkills().includes('commit-message') && sharedSkills().includes('decisions'))
@@ -123,7 +123,7 @@ describe('the guides', () => {
 
 describe('the board skills', () => {
   const BOARD = ['github-board', 'plan-round', 'roadmap']
-  const schema = JSON.parse(readFileSync(resolve(HERE, '../schema/config.schema.json'), 'utf8'))
+  const schema = JSON.parse(readFileSync(resolve(HERE, '../../schema/config.schema.json'), 'utf8'))
   const text = (name: string) => guideFiles(name).map((f) => readFileSync(f, 'utf8'))
 
   // The schema node a dotted key names, following $ref and the open maps; `<key>` is any key.
@@ -221,7 +221,7 @@ describe('the board skills', () => {
   })
 
   test('an issue that stands alone takes the type docs/process/board.md says, a child type when it says nothing', () => {
-    const guide = readFileSync(resolve(HERE, '../skills/github-board/SKILL.md'), 'utf8')
+    const guide = readFileSync(resolve(HERE, '../../skills/github-board/SKILL.md'), 'utf8')
     assert.match(guide, /stands alone[^.]*`docs\/process\/board\.md`[^.]*child type when it says nothing/)
   })
 
@@ -231,12 +231,12 @@ describe('the board skills', () => {
       guide,
       /`pnpm exec lntt board sync` shows what it would add \(a dry run\), and `pnpm exec lntt board sync --apply` adds it, with the person's go/,
     )
-    const reference = readFileSync(resolve(HERE, '../skills/github-board/references/github-project.md'), 'utf8')
+    const reference = readFileSync(resolve(HERE, '../../skills/github-board/references/github-project.md'), 'utf8')
     assert.match(reference, /An option passed with its `id`\s+keeps it, and every item keeps its value/)
   })
 
   test('views are created through the API, and grouped by hand', () => {
-    const reference = readFileSync(resolve(HERE, '../skills/github-board/references/github-project.md'), 'utf8')
+    const reference = readFileSync(resolve(HERE, '../../skills/github-board/references/github-project.md'), 'utf8')
     assert.doesNotMatch(reference, /no API to create or edit a saved view/)
     assert.match(reference, /createProjectV2View/)
     assert.match(reference, /updateProjectV2View\(input:\{viewId:\$v, filter:\$f\}\)/)

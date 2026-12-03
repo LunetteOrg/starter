@@ -6,7 +6,7 @@
 // and the instruction to load the guide. The project's own skills beside them are left
 // alone.
 //
-// Plain logic, on texts: src/sync/project.ts reads and writes the folders.
+// Plain logic, on texts: src/sync/app/ reads and writes the folders.
 
 // The line that tells a stub written by lntt sync from a skill of the project's own.
 const MARKER = '<!-- installed by lntt sync from @lntt/lntt: edit the skill in the package, not this stub -->'

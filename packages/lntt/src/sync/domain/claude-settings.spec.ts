@@ -1,8 +1,8 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as jsonc from 'jsonc-parser'
 import { beforeEach } from 'vitest'
+import { ConfigError } from '../../config/domain/files.ts'
 import { INSTALL_HOOK, MARKETPLACE, PLUGIN, settingsEntries, syncedSettings } from './claude-settings.ts'
-import { ConfigError } from './config/domain/files.ts'
 
 // .claude/settings.json as the project holds it: null when there is none.
 let file: string | null = null

@@ -109,9 +109,12 @@ describe('the installed package', () => {
     assert.equal(manifest.peerDependenciesMeta['@commitlint/config-conventional'].optional, true)
   })
 
-  for (const ask of ['--help', '-h', 'help']) {
+  for (const ask of ['--help', '-h']) {
     test(`lntt ${ask} runs from inside node_modules`, () => {
-      assert.match(execFileSync('node', [bin, ask], { cwd: project, encoding: 'utf8' }), /^usage: lntt /)
+      assert.match(
+        execFileSync('node', [bin, ask], { cwd: project, encoding: 'utf8' }),
+        /^USAGE\n {2}lntt <subcommand>/m,
+      )
     })
   }
 

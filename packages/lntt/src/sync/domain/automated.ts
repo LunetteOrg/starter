@@ -9,9 +9,9 @@
 // writes them, minified, into every workflow line that ends with AUTOMATED_MARKER, and
 // `lntt check workflows` fails when a line differs from the configuration.
 //
-// Plain logic, on the workflows' texts: src/sync/project.ts reads and writes them.
+// Plain logic, on the workflows' texts: src/sync/app/ reads and writes them.
 
-import type { Result } from './check/results.ts'
+import type { Result } from '../../check/results.ts'
 
 export interface Automated {
   author: string

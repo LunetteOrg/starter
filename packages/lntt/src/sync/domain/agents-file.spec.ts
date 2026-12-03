@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { holdsManagedBlock, managedBlock, withManagedBlock } from './agents.ts'
+import { holdsManagedBlock, managedBlock, withManagedBlock } from './agents-file.ts'
 
 const BLOCK = managedBlock('# Rules\n\nGive criteria before options.\n')
 

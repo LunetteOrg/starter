@@ -4,7 +4,7 @@
 // refine it.
 //
 // Plain logic, on texts: `lntt sync` writes the block and `lntt check agents-md` reads it
-// through src/sync/project.ts.
+// through src/sync/app/ (sync.ts, read.ts).
 
 const START = '<!-- lunette:start'
 const END = '<!-- lunette:end -->'

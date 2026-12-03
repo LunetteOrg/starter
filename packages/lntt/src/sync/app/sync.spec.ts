@@ -3,24 +3,17 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { managedBlock } from '../agents.ts'
-import { AUTOMATED_MARKER, automatedLine } from '../automated.ts'
-import { SKILL_DIRS } from '../skills.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { BLOCK_SOURCE, PACKAGE, PACKAGE_FILES, SKILLS, stubOf } from '../testing/package.ts'
-import {
-  agentsBlockHeld,
-  guide,
-  installedSkills,
-  PackageDir,
-  settingsOf,
-  sharedSkills,
-  stubFolders,
-  syncAgentsBlock,
-  syncProject,
-  syncSkills,
-  workflowResults,
-} from './project.ts'
+import { PackageDir } from '../../ports/package-dir.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import { BLOCK_SOURCE, PACKAGE, PACKAGE_FILES, SKILLS, stubOf } from '../../testing/package.ts'
+import { ProjectFilesFs, ShippedFiles } from '../adapters/files.ts'
+import { managedBlock } from '../domain/agents-file.ts'
+import { AUTOMATED_MARKER, automatedLine } from '../domain/automated.ts'
+import { SKILL_DIRS } from '../domain/skills.ts'
+import type { ProjectFiles } from '../ports/project-files.ts'
+import { Shipped } from '../ports/shipped.ts'
+import { agentsBlockHeld, installedSkills, settingsOf, stubFolders, workflowResults } from './read.ts'
+import { syncAgentsBlock, syncProject, syncSkills } from './sync.ts'
 
 const ROOT = '/project'
 
@@ -34,8 +27,12 @@ function world() {
   const text = (path: string) => memory.text(`${ROOT}/${path}`)
   const names = (path: string) => Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readDirectory(`${ROOT}/${path}`))
   const exists = (path: string) => Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(`${ROOT}/${path}`))
-  const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>) =>
-    effect.pipe(Effect.provide(Layer.mergeAll(memory.layer, Path.layer)), Effect.provideService(PackageDir, PACKAGE))
+  const files = Layer.mergeAll(memory.layer, Path.layer)
+  const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Shipped | ProjectFiles>) =>
+    effect.pipe(
+      Effect.provide(Layer.mergeAll(files, Layer.mergeAll(ShippedFiles, ProjectFilesFs).pipe(Layer.provide(files)))),
+      Effect.provideService(PackageDir, PACKAGE),
+    )
   return { memory, put, text, names, exists, run }
 }
 
@@ -50,27 +47,10 @@ describe('the shared skills of the package', () => {
     const w = world()
     return w.run(
       Effect.gen(function* () {
-        assert.deepStrictEqual(yield* sharedSkills, [...SKILLS])
+        assert.deepStrictEqual(yield* (yield* Shipped).skills, [...SKILLS])
       }),
     )
   })
-
-  it.effect(
-    'a guide is the SKILL.md of the package, after the folder its links start from; none for another name',
-    () => {
-      const w = world()
-      return w.run(
-        Effect.gen(function* () {
-          assert.strictEqual(
-            yield* guide('decisions'),
-            `<!-- lntt guide decisions: relative links start from ${PACKAGE}/skills/decisions -->\n\n${PACKAGE_FILES[`${PACKAGE}/skills/decisions/SKILL.md`]}`,
-          )
-          assert.strictEqual(yield* guide('drafts'), null, 'a folder with no SKILL.md is no skill')
-          assert.strictEqual(yield* guide('nope'), null)
-        }),
-      )
-    },
-  )
 })
 
 describe('the stubs lntt sync writes', () => {

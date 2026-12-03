@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 // The main path of the managed block through the CLI, from the package's own agents/block.md; what
-// it writes and when it is held: src/agents.spec.ts, src/sync/project.spec.ts.
+// it writes and when it is held: src/sync/domain/agents-file.spec.ts, src/sync/app/sync.spec.ts.
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BIN = resolve(HERE, '../bin/lntt.ts')
+const BIN = resolve(HERE, '../../bin/lntt.ts')
 
 let root: string
 
@@ -30,7 +30,7 @@ describe('the command line', () => {
     assert.equal(spawnSync('node', [BIN, 'check', 'agents-md'], { cwd: root }).status, 1)
     assert.equal(spawnSync('node', [BIN, 'sync'], { cwd: root }).status, 0)
     const text = readFileSync(join(root, 'AGENTS.md'), 'utf8')
-    assert.ok(text.includes(readFileSync(resolve(HERE, '../agents/block.md'), 'utf8').trimEnd()), text)
+    assert.ok(text.includes(readFileSync(resolve(HERE, '../../agents/block.md'), 'utf8').trimEnd()), text)
     assert.ok(text.endsWith('\n# Ours\n'), text)
     assert.equal(spawnSync('node', [BIN, 'check'], { cwd: root }).status, 0)
   })

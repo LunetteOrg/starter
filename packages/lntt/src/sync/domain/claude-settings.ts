@@ -5,10 +5,10 @@
 // typecheck hook an earlier version wrote, and keeps whatever else the file holds; `lntt
 // check plugin` says when they are missing or point elsewhere.
 //
-// Plain logic, on the file's text: src/sync/project.ts reads and writes it.
+// Plain logic, on the file's text: src/sync/app/ reads and writes it.
 
 import * as jsonc from 'jsonc-parser'
-import { ConfigError } from './config/domain/files.ts'
+import { ConfigError } from '../../config/domain/files.ts'
 
 export const SETTINGS = '.claude/settings.json'
 

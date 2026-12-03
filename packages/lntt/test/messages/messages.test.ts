@@ -35,7 +35,7 @@ function lntt(args: string[], cwd = repo) {
 }
 
 beforeEach(() => {
-  tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-messages-cli-')))
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-messages-')))
   repo = join(tmp, 'repo')
   worktree = join(tmp, 'linked')
   mkdirSync(repo)
