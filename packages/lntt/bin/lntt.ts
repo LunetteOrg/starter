@@ -191,9 +191,9 @@ import { finish } from '../src/exit.ts'
 
 // Every command ends through finish: stdout and stderr drain before the process exits, so a
 // long document through a pipe arrives whole (src/exit.ts).
-// `lntt board` and the configuration's commands run on effect/cli from src/main.ts, the entry
-// point of the areas that have taken the shape of docs/adr/lntt-architecture.md; the other
-// commands still dispatch from here.
+// `lntt board`, `lntt branch`, `lntt pr`, `lntt refs`, `lntt retro` and the configuration's
+// commands run on effect/cli from src/main.ts, the entry point of the areas that have taken the
+// shape of docs/adr/lntt-architecture.md; the other commands still dispatch from here.
 const MAIN = new Set(['board', 'branch', 'pr', 'refs', 'retro', 'path', 'validate', 'get', 'set', 'operator'])
 const args = argv.slice(2)
 await finish(async () => {

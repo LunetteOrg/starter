@@ -205,7 +205,8 @@ asks `lntt refs` for nothing the session knows.
 
 The rules below, the cache and the `gh` lookups are `lntt refs` (the rules and the
 cache's text in `packages/lntt/src/refs/domain/refs.ts`, the lookups in
-`packages/lntt/src/refs/app/resolve.ts`, gh and the cache's file in its adapters), for the hook and for any agent: it reads a text and
+`packages/lntt/src/refs/app/resolve.ts`, gh and the cache's file in
+`packages/lntt/src/refs/adapters/`), for the hook and for any agent: it reads a text and
 prints, as JSON, each reference with where it sits, its title and URL, or why it has
 none. The titles come from `gh`, cached for a day in the git directory
 (`lntt-issue-titles.json`, with the session's repository, which holds while the git

@@ -70,7 +70,7 @@ the hexagon:
 src/
   main.ts                 the CLI: every area's command and the exit codes
   lib/                    the library a script imports (index.ts, ci.ts)
-  ports/                  what every area's adapters read: WorkingDir
+  ports/                  what more than one area reads: WorkingDir, Stdin
   board/
     domain/               plain types and functions: no Effect, no node:
     ports/                Context.Service interfaces, in the area's terms

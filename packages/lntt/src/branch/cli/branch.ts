@@ -46,8 +46,13 @@ const runUseCase = <A>(
 
 const invalid = (message: string) => Effect.fail(new CliError.ValidationError({ message }))
 
+// A text flag; given empty, it counts as not given, as it did before effect/cli.
 const text = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional)
+  Flag.String(name).pipe(
+    Flag.withDescription(description),
+    Flag.optional,
+    Flag.map(Option.filter((value: string) => value !== '')),
+  )
 
 const name = Command.make(
   'name',

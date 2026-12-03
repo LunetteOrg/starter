@@ -69,6 +69,7 @@ describe('lntt retro', () => {
         ['add', '--label', ' ', 'x'],
         ['add', '--label', 'friction'],
         ['add', '--label', 'friction', '--pr', 'abc', 'x'],
+        ['add', '--label', 'friction', '--pr', '0', 'x'],
         ['nope'],
       ]) {
         const r = yield* lntt(args)

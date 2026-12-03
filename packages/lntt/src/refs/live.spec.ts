@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, describe, it } from '@effect/vitest'
 import { resolveRefs } from '../index.ts'
-import { CACHE_FILE, DAY, GH_TIMEOUT_MS, LOOKUPS_AT_ONCE, mentions, type RefsRun } from './domain/refs.ts'
+import { CACHE_FILE, DAY, GH_TIMEOUT_MS, LOOKUPS_AT_ONCE, type RefsRun } from './domain/refs.ts'
 
 // The library's resolveRefs (src/index.ts): the use case over the adapters of ./live.ts, git and gh
 // run through a RefsRun, the cache on this machine's file system.
@@ -12,11 +12,6 @@ import { CACHE_FILE, DAY, GH_TIMEOUT_MS, LOOKUPS_AT_ONCE, mentions, type RefsRun
 const HOME = 'o/r'
 const url = (n: number, repo = HOME) => `https://github.com/${repo}/issues/${n}`
 const k = (n: number, repo = HOME) => `${repo}#${n}`
-
-// The references a text cites, in order, once each: what a lookup is asked.
-const _refsIn = (text: string, repository: string | null = HOME) => [
-  ...new Set(mentions(text, repository).flatMap((m) => (m.ref ? [m.ref] : []))),
-]
 
 type Answer = { exitCode: number; stdout: string; stderr: string } | Error | (() => Promise<unknown>)
 const ok = (title: string, n: number, repo = HOME) => ({

@@ -163,9 +163,3 @@ describe('what a lookup gave, made safe to show', () => {
     assert.strictEqual(entry('ok', undefined), null)
   })
 })
-
-// A fake machine: git answers the git directory (or fails) and the remotes gh resolves
-// from (`remotes`: their config lines, an exit code or an Error to throw), gh answers
-// `repo view` from `home` and each issue from `gh` (by owner/repo#N: a result, an Error
-// to throw, or a function returning a promise). `now` is the clock. Every command run is
-// recorded.

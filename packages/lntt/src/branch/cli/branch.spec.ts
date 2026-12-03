@@ -54,9 +54,33 @@ describe('lntt branch', () => {
 
   it.effect('name: an --issue that is not a number, or no issue without both --type and --slug, is a usage error', () =>
     Effect.gen(function* () {
-      for (const args of [['name', '--issue', 'abc'], ['name', '--issue', '0'], ['name', '--type', 'docs'], ['name']]) {
+      for (const args of [
+        ['name', '--issue', 'abc'],
+        ['name', '--issue', '0'],
+        ['name', '--type', 'docs'],
+        ['name', '--type', '', '--slug', 'x'],
+        ['name'],
+      ]) {
         assert.ok(usageError((yield* lntt(args)).error), args.join(' '))
       }
+    }),
+  )
+
+  it.effect('name: an empty --type or --slug counts as not given', () =>
+    Effect.gen(function* () {
+      const r = yield* lntt(['name', '--issue', '77', '--type', '', '--slug', ''])
+      assert.deepStrictEqual([r.error, r.out], [null, 'feat/77/branch-names-follow-type'])
+    }),
+  )
+
+  it.effect('check: an empty --branch is the current one; --pre-push reads stdin even with --branch', () =>
+    Effect.gen(function* () {
+      const current = yield* lntt(['check', '--branch', ''], { branch: 'wip' })
+      assert.match((current.error as { message: string }).message, /^lntt branch: wip does not follow/)
+      const pushed = yield* lntt(['check', '--pre-push', '--branch', 'feat/1/ok'], {
+        stdin: `refs/heads/x ${SHA} refs/heads/wip ${SHA}\n`,
+      })
+      assert.match((pushed.error as { message: string }).message, /^lntt branch: wip does not follow/)
     }),
   )
 
