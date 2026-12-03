@@ -19,8 +19,6 @@ import { cloudOnlyReason, type Job, type JobState, type Local, type Step } from 
 
 export interface Processed {
   config: unknown
-  // The processed configuration on disk, for `circleci local execute`.
-  file?: string
 }
 
 // Expands a configuration's text, with these pipeline parameters.
@@ -56,9 +54,9 @@ export function processFailure(path: string, stderr: string): Error {
   return new Error(`circleci config process ${path}: ${stderr.trim()}`)
 }
 
-// The processed configuration, read with `yaml`, and its file.
-export function processedOf(out: string, file: string): Processed {
-  return { config: parse(out), file }
+// The processed configuration, read with `yaml`.
+export function processedOf(out: string): Processed {
+  return { config: parse(out) }
 }
 
 type Map = Record<string, unknown>
@@ -284,7 +282,6 @@ function* configJobs(scope: Scope, path: string, parameters: Record<string, unkn
         ...base,
         state: jobState,
         steps: steps(definition, Object.fromEntries(Object.entries(env).map(([k, v]) => [k, String(v)])), scope.root),
-        ...(processed.file ? { container: ['circleci', 'local', 'execute', '-c', processed.file, entry.name] } : {}),
       })
     }
   }

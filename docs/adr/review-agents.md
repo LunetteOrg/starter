@@ -36,14 +36,12 @@ same way every time; the `review` skill keeps the judgement.
   decisions lens runs on a cheap model, and a broken reference or a residue is found
   the same way every round. The `tests` lens gets `levels`, `focus`, `rules` and
   `touched` the same way, `touched` from the diff and the imports, and keeps the level
-  of each test, the stubs, the expected values and the choice of mutations
-  ([test checks](./test-checks.md)).
+  of each test, the stubs, the expected values and which change to a line a test would
+  miss ([test checks](./test-checks.md)).
 - **A round runs no test.** It reads: the static checks of `lntt check`, the reviewers,
-  the citations, the verifiers; no coverage run, no mutation run, no scratch copy of
-  the head. A test the `tests` reviewer suspects would still pass with the line wrong is
-  a note that ends with ``mutate: `text` => `mutated` ``, for the author to run by hand
-  (`lntt check tests mutate`); a finding with a mutation is verified by reading at its
-  severity, like any other. When the tests run is the delivery process's
+  the citations, the verifiers; no coverage run, no scratch copy of the head. A test the
+  `tests` reviewer suspects would still pass with the line wrong is a note that says, in
+  words, which change to the line no test would catch. When the tests run is the delivery process's
   ([delivery](../process/delivery.md)); coverage belongs to a periodic check of the whole
   project (#311), not to a round or a pull request.
 - **Every finding is cited before it is verified:** `lntt check cite` reads its line in
@@ -194,8 +192,8 @@ same way every time; the `review` skill keeps the judgement.
   ignores SIGTERM gets SIGKILL five seconds later: `lntt review` exits once its agents are
   released ([Effect in `lntt`](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)). On macOS
   `caffeinate` keeps the machine awake while the round runs.
-- **One lock per worktree:** a round, a reply, `lntt review allow` and
-  `lntt check tests mutate` share one lock in the worktree's git directory, which holds
+- **One lock per worktree:** a round, a reply and `lntt review allow` share one lock in
+  the worktree's git directory, which holds
   the pid and the command of its holder. Any of them refuses to start while another holds
   it, and names the holder and its pid. The holder touches the lock (`HEARTBEAT_MS`); the
   lock is the holder's while its pid answers (`EPERM`, a process of another user, is an

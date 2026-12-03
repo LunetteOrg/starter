@@ -292,9 +292,8 @@ Each app of `apps` gets the port next to the previous one, so `apps` lists every
 with an e2e suite once, always in the same order; it defaults to the app alone. Two
 worktrees run their suites at once on different ports; when two of them hash to the
 same slot, `E2E_PORT` in one of them is the way out. The global setup starts the dev
-server on the exported `PORT`. Keep the ports `lntt` runs the apps on by hand
-(`local.apps.<name>.port` and the worktree slots above it) out of `E2E_PORT_RANGE`:
-nothing checks it.
+server on the exported `PORT`. Keep the ports the apps run on by hand, in every
+worktree, out of `E2E_PORT_RANGE`: nothing checks it.
 
 ### `test`, with hydration delayed on demand
 

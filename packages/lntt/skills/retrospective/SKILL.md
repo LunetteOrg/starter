@@ -1,6 +1,6 @@
 ---
 name: retrospective
-description: Carry the friction met while working to where it gets fixed — a `Retro:` trailer on the commit, the retrospective block of the pull request body (between `<!-- retro:start -->` and `<!-- retro:end -->`), the candidate's retrospective comment for the batch's friction (`lntt retro add`), a harvest of the merged pull requests' blocks into proposals, published where `cycle.retrospective` says, and the friction that comes from Lunette itself (items marked `[upstream:<owner/name>]`) reported upstream with `lntt dump` and `lntt issue`, on the operator's approval. Use when opening a pull request (to fill the block), before marking one ready (`lntt check body`), when an orchestrator or a coordinator meets friction that belongs to the batch or squashes into the candidate, and when a theme or a release ends (the harvest and the upstream reports).
+description: Carry the friction met while working to where it gets fixed — a `Retro:` trailer on the commit, the retrospective block of the pull request body (between `<!-- retro:start -->` and `<!-- retro:end -->`), the candidate's retrospective comment for the batch's friction (`lntt retro add`), a harvest of the merged pull requests' blocks into proposals, published where `cycle.retrospective` says, and the friction that comes from Lunette itself (items marked `[upstream:<owner/name>]`) listed apart for the operator, who decides how to report it. Use when opening a pull request (to fill the block), before marking one ready (`lntt check body`), when an orchestrator or a coordinator meets friction that belongs to the batch or squashes into the candidate, and when a theme or a release ends (the harvest and its upstream items).
 ---
 
 # Retrospective
@@ -206,70 +206,24 @@ published without the person's go.
     gets no issue.
 
 A cluster made of `[upstream:<owner/name>]` items is not built in the project: the
-harvest lists them by repository, and section 5 takes them upstream.
+published harvest lists those items apart, by repository (section 5).
 
 A proposal left only in a retrospective, without an outcome written in its Discussion,
 is never built and is asked again at the next harvest.
 
-## 5. Report upstream what comes from Lunette
+## 5. What comes from upstream
 
-At the end of a harvest, and at the end of a coordinator's theme, each cluster of
-`[upstream:<owner/name>]` items becomes a report for its repository. **Nothing is sent
-without the operator's approval, report by report.**
+At the end of a harvest, and at the end of a coordinator's theme, the
+`[upstream:<owner/name>]` items are listed apart, grouped by repository, each with the
+pull request it comes from. **The operator decides how to report them**: no tool sends
+them, and nothing is filed upstream without the operator.
 
-1. **The repository** decides what happens to the report:
-   - **Lunette's**, `cycle.retrospective.upstream.repository`: the steps below, sent with
-     `--send` once approved. `lntt issue` reads the key, never written here, and fails
-     naming it when the configuration does not set it; its dry run names the repository
-     on its first line.
-   - **Another one** (a library the project uses): the same steps with
-     `--repo <owner/name>`, up to the dry run. It is never sent: the harvest lists these
-     reports by repository, and the operator files them by hand.
-   - **The project's own** (the upstream is the repository you are in): nothing to send,
-     `lntt issue` says so; the harvest handles those items here, as proposals.
-2. **No duplicates.** Search the open issues there for the cluster's subject:
-
-   ```sh
-   pnpm exec lntt issue search [--repo <owner/name>] <a few words of the subject>
-   ```
-
-   When one is the same subject, the report is a comment on it (`--comment <n>`), not a
-   new issue.
-3. **The draft**, one file per cluster, in English (the Lunette repository's language):
-
-   ```markdown
-   # <what fails, in one line>
-
-   ## What happened
-   <the friction, from the items, in English>
-
-   ## Pull requests
-   <the pull requests the items come from>
-
-   ## Proposal
-   <what lntt, the skill or the template could do instead>
-   ```
-
-4. **The dump**, the environment collected by the command, never by hand:
-
-   ```sh
-   pnpm exec lntt dump --json --model <the model you run on> [-- <the failing command>] > <dump.json>
-   ```
-
-   `--` runs the failing command again, when there is one and running it again is
-   harmless. The dump is redacted (home path, remotes, emails, tokens, secrets); read it
-   anyway, and take out what the project would not publish.
-5. **Show the operator each report whole**, as it would be sent:
-
-   ```sh
-   pnpm exec lntt issue <draft.md> --dump <dump.json> [--repo <owner/name>] [--comment <n>]
-   ```
-
-   The dry run prints everything that leaves the machine. The operator approves each
-   report on its own, or changes it; one not approved stays in the retrospective.
-6. **Send the approved ones**, the same command with `--send`. It opens the issue (or
-   the comment) with `gh`, under the operator's account, and prints its URL: write the URL
-   beside the cluster in the retrospective.
+- **Lunette's**, `cycle.retrospective.upstream.repository`: the list, in English (the
+  Lunette repository's language), what fails and what lntt, the skill or the template
+  could do instead, for the operator.
+- **Another one** (a library the project uses): the same list, under its repository.
+- **The project's own** (the upstream is the repository you are in): no list; the harvest
+  handles those items here, as proposals.
 
 ## Guardrails
 
@@ -279,5 +233,4 @@ without the operator's approval, report by report.**
   of its own: the check and the harvest read them as text.
 - A harvest creates no skill, hook or issue by itself: it proposes. An issue exists
   only for a proposal the person adopted in the discussion (section 4, steps 10–12).
-- An upstream report goes through `lntt issue`, never `gh` directly, and only with
-  `--send` after the operator approved that report.
+- An upstream item is listed for the operator, never filed upstream by the agent.

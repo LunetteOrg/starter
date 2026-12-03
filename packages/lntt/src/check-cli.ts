@@ -10,7 +10,6 @@ import { exit } from './exit.ts'
 import { readStdin } from './stdin.ts'
 
 const USAGE = `usage: lntt check [agents-md | skills | plugin | workflows [automated] | decisions [structure | board-refs [<file>...] | numbers [<file>...]] | tests [levels | focus | rules | touched] | body [template | --pr <n> | -]] [--base <ref>] [--json] [--query <jq>]
-       lntt check tests mutate <path:line> --text <on the line> --to <mutated> --test <test file>... [--json]
        lntt check cite <path:line>... [--json]
        --query <jq>: a jq expression on each line --json prints, its result instead`
 
@@ -31,9 +30,6 @@ export async function parse(args: string[]): Promise<CheckCommand> {
       json: { type: 'boolean', default: false },
       pr: { type: 'string' },
       query: { type: 'string' },
-      text: { type: 'string' },
-      to: { type: 'string' },
-      test: { type: 'string', multiple: true },
     },
   })
   const [area, check, ...rest] = positionals
@@ -59,20 +55,8 @@ export async function parse(args: string[]): Promise<CheckCommand> {
     if (check !== undefined && !checks.includes(check)) {
       usage(`no check ${check} in ${area}${checks.length ? `: ${checks.join(', ')}` : ''}`)
     }
-    if (rest.length > 0 && check !== 'numbers' && check !== 'board-refs' && check !== 'mutate')
-      usage(`${check ?? area} takes no file`)
+    if (rest.length > 0 && check !== 'numbers' && check !== 'board-refs') usage(`${check ?? area} takes no file`)
     if (check === 'numbers' && rest.length === 0 && base === undefined) usage('numbers needs files or --base')
-    if (check === 'mutate') {
-      if (rest.length !== 1 || !ANCHOR_LINE.test(rest[0] as string)) usage('mutate needs one path:line')
-      if (values.text === undefined || values.text === '' || values.to === undefined) {
-        usage('mutate needs --text <what is on the line> and --to <what it becomes>')
-      }
-      if (values.test === undefined || values.test.some((t) => t === '' || t.startsWith('-'))) {
-        usage('mutate needs --test <test file>, once for each test file to run')
-      }
-    } else if (values.text !== undefined || values.to !== undefined || values.test !== undefined) {
-      usage('--text, --to and --test are for tests mutate')
-    }
   }
   if (values.pr !== undefined) {
     if (area !== 'body') usage('--pr is for body')
@@ -81,16 +65,6 @@ export async function parse(args: string[]): Promise<CheckCommand> {
     if (!/^[1-9]\d*$/.test(values.pr)) usage(`--pr takes a number, not ${values.pr}`)
   }
   if (area === undefined) return { kind: 'all', ...common }
-  if (check === 'mutate') {
-    return {
-      kind: 'mutate',
-      anchor: rest[0] as string,
-      text: values.text as string,
-      to: values.to as string,
-      tests: values.test ?? [],
-      ...common,
-    }
-  }
   const body =
     area !== 'body' || check === 'template'
       ? {}

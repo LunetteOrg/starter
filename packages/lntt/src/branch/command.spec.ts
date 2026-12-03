@@ -6,9 +6,9 @@ import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfigMemory } from '../config/adapters/memory.ts'
+import type { Host } from '../host.ts'
 import { Gh, GhError, type Issue } from '../platform/gh.ts'
 import { repository } from '../testing/repository.ts'
-import type { Host } from '../viewer.ts'
 import { type BranchCommand, command, Stdin } from './command.ts'
 
 const ISSUE_77: Issue = {

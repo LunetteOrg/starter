@@ -26,9 +26,9 @@ describe('judge: who holds a lock, from its text and its age', () => {
   })
 
   it('names the command after the pid, none when the lock names only a pid', () => {
-    assert.deepStrictEqual(judge('200 lntt check tests mutate\n', 0, SELF, true), {
+    assert.deepStrictEqual(judge('200 lntt review reply\n', 0, SELF, true), {
       pid: 200,
-      command: 'lntt check tests mutate',
+      command: 'lntt review reply',
     })
     assert.deepStrictEqual(judge('200', 0, SELF, true), { pid: 200, command: null })
     assert.strictEqual(namedPid(' 200 lntt review'), 200)

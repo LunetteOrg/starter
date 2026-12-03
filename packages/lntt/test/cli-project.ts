@@ -1,6 +1,6 @@
 // A throwaway Lunette project in which every command that takes --json has something to print,
-// as long as asked: a file with a long line (lntt check cite), an app with a long URL (lntt
-// browser), a review state with many rounds (lntt review cost and status). Shared by the tests
+// as long as asked: a file with a long line (lntt check cite), a review state with many rounds
+// (lntt review cost and status). Shared by the tests
 // of the exit path and of --query.
 
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -15,7 +15,7 @@ export const BRANCH = 'feat/1/x'
 
 export type Project = { root: string; rounds: number; remove: () => void }
 
-// `long`: the length of the line of long.txt and of the app's URL path; the rounds are as many
+// `long`: the length of the line of long.txt; the rounds are as many
 // as make a cost document of about that length.
 export function project({ long = 10, rounds = Math.max(1, Math.ceil(long / 90)) } = {}): Project {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-cli-')))
@@ -25,15 +25,6 @@ export function project({ long = 10, rounds = Math.max(1, Math.ceil(long / 90)) 
   writeFileSync(
     join(root, '.agents/config.jsonc'),
     JSON.stringify({
-      local: {
-        apps: {
-          web: {
-            port: 5173,
-            url: `http://localhost:{port}/${'u'.repeat(long)}`,
-            commands: { start: { run: 'pnpm dev' } },
-          },
-        },
-      },
       delivery: {
         review: {
           reviewers: {

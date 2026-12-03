@@ -10,39 +10,24 @@ describe('localInput', () => {
       event: 'pull_request',
       list: false,
       strict: false,
-      container: false,
       lock: true,
       lockDir: '/home/me/.cache/lntt',
       node: 'v24.0.0',
     })
   })
 
-  it('each option reaches the run: --no-lock, --strict, --list, --container, --base, --job', () => {
+  it('each option reaches the run: --no-lock, --strict, --list, --base, --job', () => {
     assert.deepStrictEqual(
-      at(
-        [
-          '--event',
-          'push',
-          '--base',
-          'main',
-          '--job',
-          'a',
-          '--job',
-          'b',
-          '--list',
-          '--strict',
-          '--container',
-          '--no-lock',
-        ],
-        { LNTT_CI_LOCK_DIR: '/locks', LNTT_CI_LOCK_POLL_MS: '100' },
-      ),
+      at(['--event', 'push', '--base', 'main', '--job', 'a', '--job', 'b', '--list', '--strict', '--no-lock'], {
+        LNTT_CI_LOCK_DIR: '/locks',
+        LNTT_CI_LOCK_POLL_MS: '100',
+      }),
       {
         event: 'push',
         base: 'main',
         only: ['a', 'b'],
         list: true,
         strict: true,
-        container: true,
         lock: false,
         lockDir: '/locks',
         poll: 100,

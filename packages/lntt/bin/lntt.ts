@@ -12,13 +12,6 @@
 //   lntt sync                 write the managed block of AGENTS.md and the stubs of the shared
 //                             skills in .agents/skills/ and .claude/skills/
 //   lntt guide [<skill>]      a shared skill's guide, from this package; alone, the skills
-//   lntt local app <name>     an app of local.apps, resolved for this worktree (port, url, commands)
-//   lntt viewer detect        where the session runs and which viewer shows pages, with why
-//   lntt viewer open <url>    open it there; exit 3 with the agent call when only the agent can
-//   lntt browser [<app>] [--json] [--query <jq>]
-//                             how an agent drives a browser on the app of local.apps in this
-//                             worktree: the driver, why, and each operation as a shell
-//                             command or a tool call; <app> may be omitted when there is one
 //
 //   lntt board sync [--apply | --check]
 //                             the GitHub Project and the organization's issue types brought to
@@ -31,9 +24,6 @@
 //                             the issues of this repository at the board's first status,
 //                             Ready-eligible or with what is missing; --apply moves the eligible
 //                             ones to board.fields.status.ready
-//
-//   lntt hook typecheck       removed in 0.6.5 (the typecheck is the pre-commit's): says to run
-//                             lntt sync, exit 0, to the Stop line a sync of 0.6.4 wrote
 //
 //   lntt refs [--cached] [<text>...]
 //                             the issue and pull request references of the text (the arguments,
@@ -61,9 +51,6 @@
 //     tests focus             .only, a new .skip or todo, a test with no assertion
 //     tests rules             the patterns tests.rules forbids in tests
 //     tests touched           (needs --base) the changed lines and the tests that run them
-//     tests mutate <path:line> --text <on the line> --to <mutated>
-//                             applies the mutation in a scratch worktree, runs the tests that
-//                             import the file: PASS killed (failing test), FAIL survived
 //     body [--pr <n> | -]     the retrospective block of a pull request body (default: the
 //                             current branch's, with gh; -: stdin): FAIL for a missing block, a
 //                             missing, repeated or empty label; alone, lntt check does not run it
@@ -89,25 +76,6 @@
 //                             ignoring case, or the only one it starts) of the retrospective
 //                             comment of the open candidate, or of pull request <n>; creates
 //                             the comment when there is none; exit 1 with no open candidate
-//
-//   lntt dump [--json] [--query <jq>] [--harness <name>] [--model <id>] [-- <failing command>...]
-//                             what a report on Lunette needs, redacted (home, remotes, emails,
-//                             tokens, secrets): lntt and how it is installed, Node, the
-//                             package manager, the OS, the harness, the model, the project's
-//                             skills, template, hooks, @lntt packages and configuration, and the
-//                             failing command run again with its output; Markdown, or one JSON
-//                             object
-//   lntt issue <draft.md | -> [--repo <owner/name>] [--dump <dump.json>] [--harness <name>]
-//              [--model <id>] [--project <name>] [--comment <n>] [--send]
-//                             the draft (# title, ## What happened, ## Pull requests,
-//                             ## Proposal) and the dump as the report's fields, for
-//                             cycle.retrospective.upstream.repository (exit 1 naming it when
-//                             missing); printed, nothing sent, unless --send, which opens
-//                             it (or comments on issue <n>) with gh and prints the URL.
-//                             --repo: another repository, printed only, --send refused; an
-//                             upstream that is the repository it runs in: nothing to send
-//   lntt issue search [--repo <owner/name>] <words>...
-//                             the open issues of that repository that match, one JSON line each
 //
 //   lntt review [--base <branch>] [--plan]
 //                             one review round on the current branch: the lenses and agents of
@@ -168,7 +136,7 @@
 //                             reply to a message: the same name ending in .answer.md
 //
 //   lntt ci local [--event pull_request|push] [--base <branch>] [--job <key>]...
-//                 [--list] [--strict] [--container] [--no-lock]
+//                 [--list] [--strict] [--no-lock]
 //
 //     --event      what the cloud would see: a ready pull request into the base
 //                  (default), or a push to it
@@ -177,8 +145,6 @@
 //     --job        run only this job (`ci.yml/ci`, `circleci/test`); repeatable
 //     --list       per job, what the cloud runs and what the local run does; runs nothing
 //     --strict     fail when a step or job the cloud runs was not run locally
-//     --container  run each job in the provider's local executor (act, circleci local
-//                  execute) instead of on the host
 //     --no-lock    run without waiting for the ci:local lock
 //
 //   The run starts only on a clean working tree: it checks the commit about to be pushed.
@@ -235,15 +201,12 @@ await finish(async () => {
   else if (args[0] === 'branch') await (await import('../src/branch-cli.ts')).main(args.slice(1))
   else if (args[0] === 'pr') await (await import('../src/pull-request-cli.ts')).main(args.slice(1))
   else if (args[0] === 'retro') await (await import('../src/retro-cli.ts')).main(args.slice(1))
-  else if (args[0] === 'hook') await (await import('../src/hook-cli.ts')).main(args.slice(1))
   else if (args[0] === 'refs') await (await import('../src/refs-cli.ts')).main(args.slice(1))
   else if (MAIN.has(args[0] ?? '')) await (await import('../src/main.ts')).main(args)
   else if (args[0] === 'check') await (await import('../src/check-cli.ts')).main(args.slice(1))
   else if (args[0] === 'review') await (await import('../src/review-cli.ts')).main(args.slice(1))
   else if (args[0] === 'worktree') await (await import('../src/worktree-cli.ts')).main(args.slice(1))
-  else if (args[0] === 'dump' || args[0] === 'issue') {
-    await (await import('../src/issue-cli.ts')).main(args[0], args.slice(1))
-  } else if (args[0] === 'ask' || args[0] === 'inbox' || args[0] === 'answer') {
+  else if (args[0] === 'ask' || args[0] === 'inbox' || args[0] === 'answer') {
     await (await import('../src/messages-cli.ts')).main(args[0], args.slice(1))
   } else await (await import('../src/cli.ts')).main(args)
 })

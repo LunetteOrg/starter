@@ -87,9 +87,6 @@ importers:
       '@effect/vitest':
         specifier: 4.1.4
         version: 4.1.4(effect@4.1.4)(vitest@5.1.0(@types/node@26.6.6)(jsdom@31.0.0)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))
-      '@playwright/test':
-        specifier: ^1.65.0
-        version: 1.65.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

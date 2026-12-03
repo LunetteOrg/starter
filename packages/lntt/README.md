@@ -84,8 +84,7 @@ export default await commitlintConfig()
 `lntt sync` writes the managed block of `AGENTS.md` from
 [`agents/block.md`](./agents/block.md), and a stub of each shared skill the package
 ships ([`skills/`](./skills/): `commit-message`, `coordinate`, `decisions`,
-`github-board`, `mutation-check`, `plan-round`, `retrospective`, `review`, `roadmap`,
-`run-local`) into
+`github-board`, `plan-round`, `retrospective`, `review`, `roadmap`) into
 `.agents/skills/` and `.claude/skills/`; commit them. A stub holds the
 skill's frontmatter, for discovery, and the instruction to load its guide:
 
@@ -143,7 +142,6 @@ lntt check decisions board-refs docs/product/pricing.md # the board references o
 lntt check decisions numbers docs/adr/review-agents.md  # every line carrying a figure
 lntt check tests                                        # levels, focus, rules (touched needs --base)
 lntt check tests touched --base main                    # the changed lines and the tests that run them
-lntt check tests mutate src/a.ts:12 --text='a > b' --to='a < b' --test test/a.test.ts   # does it fail?
 lntt check cite docs/adr/review-agents.md:12 a.ts:40    # what is on those lines
 lntt check --json                                       # one JSON line per result
 ```
@@ -201,20 +199,11 @@ project's check.
   its `anchor`; a rule with `assertedBy` is cited, not checked.
 - **touched** (`--base`): per changed source file, the tests that run its changed lines
   (from the `coverage` command of their level, an lcov file at `{out}/lcov.info`) and
-  the lines no test runs; without `coverage`, the tests that import the file. A round of
-  `lntt review` runs no coverage: it gets the tests that import the file.
-- **mutate** `path:line --text=<on that line> --to=<mutated> --test=<test file>`, a tool run
-  by hand (the `mutation-check` skill), never by a review round: applied in a scratch git
-  worktree (the head and the uncommitted files, dependencies shared; the working tree is
-  never written), runs the test files you name with `--test` (once or more, required), one
-  at a time, each with the `run` command of its level (`repeat` times in a row) and its own
-  `timeoutSeconds`. The first test that fails ends the run; one that outlasts
-  `timeoutSeconds` is run again without the mutation, and counts as killed only if that run
-  passes. `PASS` is killed (the failing test and its message), `FAIL` survived (with the
-  files that passed), `NOT RUN` when the text is not once on the line, a `--test` is not a
-  file of the project or sits in no level, the tests fail or hang without the mutation, or
-  a level's `run` has no `{files}`. Write `--text=...` with the `=` when the text starts
-  with `-`.
+  the lines no test runs; without `coverage`, the tests that import the file. Coverage
+  runs in a scratch git worktree (the head and the uncommitted files, dependencies shared;
+  the working tree is never written), each test file in a command of its own for at most
+  its level's `timeoutSeconds`. A round of `lntt review` runs no coverage: it gets the
+  tests that import the file.
 
 `cite` reads the working tree: the text of each line, or `FAIL` when the file or the
 line does not exist.
@@ -277,51 +266,8 @@ for Lunette itself (`lntt`, a shared skill, the scaffolder, a template),
 repository, `  - [upstream:remix-run/react-router] …`. Only an item starting
 `[upstream:` is a marker: `[src/app] …` is plain text. `lntt check body` fails a marker
 whose repository is not `owner/name` or that is joined to what follows, and a marker with
-no sentence after it.
-
-## Reports on Lunette itself
-
-```sh
-lntt dump [--json] [--harness <name>] [--model <id>] [-- <failing command>...]
-lntt issue search <words>...         # the open issues upstream that match: one JSON line each
-lntt issue draft.md                  # the whole issue, dump included; nothing sent
-lntt issue draft.md --send           # opened with gh; prints its URL
-lntt issue draft.md --comment 7 --send   # a comment on an existing issue instead
-lntt issue draft.md --repo remix-run/react-router   # another repository: printed, never sent
-```
-
-`lntt dump` prints, in Markdown (`--json`: one object), what a report on Lunette needs:
-the `lntt` version and how it is installed, Node, the package manager and the OS, the
-harness and its version (detected from the environment; `--harness` overrides) and the
-model (`--model`: the agent knows it, the environment does not), the project's skills,
-git and agent hooks, plugins, `@lntt/*` packages and configuration, and, after `--`, the
-failing command, run again, with its exit code and the last 200 lines of its output. It
-is redacted before it is printed: the home path becomes `~`, the project's git remotes
-`<remote>`, a URL with credentials, an email, a token by its shape (GitHub, Anthropic,
-OpenAI, Slack, AWS, npm, a JWT, a bearer), the value of a key that names a secret and the
-value of every secret-named environment variable of 8 characters or more `<redacted>` or
-`<token>`. A configuration that does not validate is reported in the dump (with `--json`, in its
-`configuration` line and its `configError` field), printed whole, and `lntt dump` exits 1;
-no configuration file is the defaults, exit 0. The failing command is stopped after 10 minutes.
-
-`lntt issue <draft | ->` reads a draft (`# <title>`, then `## What happened`,
-`## Pull requests`, `## Proposal`) and writes the report's fields, each a `### <field>`
-heading as GitHub writes a submitted issue form: the project
-(`--project`, default the `name` of its `package.json`) with its template and version (the
-`lunette` key, when it is set), the harness, the model and the
-versions from the dump (`--dump <file>` from `lntt dump --json`, else collected now),
-the whole dump folded at the end. Without `--send` it is a dry run: it prints the issue
-and sends nothing, so the operator reads exactly what will be sent; the draft and the
-project's name are redacted as the dump is, and a body or a title past GitHub's limits
-is a warning there and a refusal with `--send`. It sends with `gh`, under the account
-`gh` uses (`GH_TOKEN` when it is set, else the operator's login), to
-`cycle.retrospective.upstream.repository`; without it, `lntt issue` (and `search`) exits
-1 naming the key. `--repo <owner/name>` names another repository: its report is printed
-for the operator to file by hand, and `--send` is refused. When the upstream is the
-repository `lntt issue` runs in (`GITHUB_REPOSITORY`, else the `origin` remote; names
-compared ignoring case, as GitHub does), there is nothing to send: it says so and exits 0. `--harness` and `--model` beside `--dump` replace the dump's. The
-`retrospective` skill drafts these reports from the items marked with the upstream and calls
-`lntt issue`, never `gh`.
+no sentence after it. The `retrospective` skill's harvest lists the marked items apart, by
+repository, and the operator decides how to report them.
 
 ## Starting work on an issue
 
@@ -535,9 +481,8 @@ A round, on a clean working tree:
    clean at the head). A finding on a line past the end of its file is refuted there,
    with no verifier; the others take the line's text to their verifiers. A file that is
    not there goes to the verifiers: the change may delete it.
-   **No test runs** in a round: a `tests` note that ends with
-   ``mutate: `text` => `mutated` `` is a mutation for the author to run by hand
-   (`lntt check tests mutate`); a finding with one is verified like any other.
+   **No test runs** in a round: a `tests` note says in words which change to a line no
+   test would catch, and is verified like any other finding.
 5. **Verifiers**, all at once: each blocker and warning (`delivery.review.verify`) goes
    to every verifier but the agents that found it, briefed to refute it
    ([`agents/verify.md`](./agents/verify.md)), with the same list in `development`.
@@ -625,56 +570,6 @@ of a worktree's git directory, is read once, on the first run in that worktree: 
 file of the branch it names with a line on stderr (the newer wins when the place already has
 one for that branch), one that cannot be read is set aside as `*.unreadable`. After that the
 old paths are not read.
-
-## Running the apps locally
-
-`local.apps.<name>` describes each app: base `port`, `url`, `commands` (with `start`),
-`env`, `signIn` (a test and/or a document) and seeded `users`, never a password.
-`lntt local app <name>` resolves it for the current checkout: the main checkout
-uses the base port, each linked worktree a stable slot (base + 10 × slot, kept in
-`<git common dir>/lunette/ports.json`, freed when the worktree goes), with `{port}`
-filled in. The `run-local` skill starts from it.
-
-## Showing a page
-
-```sh
-lntt viewer detect        # where the session runs, the chosen viewer, why
-lntt viewer open <url>    # open it there; exit 3 + JSON when only the agent can
-```
-
-The choice: the first of the operator's `workspace.viewers` available in this
-session, else the app the session runs in (Orca opens in the browser of the same
-worktree, in a new tab when the worktree has none), else the system browser. Claude
-desktop (`preview_start`), Chrome (`navigate`) and Playwright without its CLI on the
-PATH (its MCP, `browser_navigate`) are tool calls only the agent can make: `open`
-prints the call.
-
-The app the session runs in is read innermost first: Claude desktop by
-`CLAUDE_CODE_ENTRYPOINT` (`claude-desktop`, `claude-desktop-3p`, `local-agent`), then
-Herdr (`HERDR_ENV=1`; its panes also carry the `ORCA_*` or `WAVETERM_*` of the
-terminal that started its server), then `TERM_PROGRAM` (`Orca`, `waveterm`), then
-`ORCA_WORKTREE_ID` and `WAVETERM_*`.
-
-## Driving a browser
-
-```sh
-lntt browser [<app>] [--json]   # how an agent drives a browser on <app>, in this worktree
-```
-
-It prints, for the app's URL on this worktree's port, which browser to drive and why,
-then one line per operation: `open`, `read` (an accessibility snapshot with element
-refs), `click`, `type`, `screenshot` (to a file), `console` (errors), `requests` and
-`close`, after a `setup` where the driver needs one. `<app>` may be omitted when
-`local.apps` has one app; `--json` prints the same as one object.
-
-The choice: the first of the operator's `workspace.browsers` usable in this session,
-else the app the session runs in (Orca drives the browser of the same worktree,
-Claude desktop its built-in browser), else Playwright through `npx @playwright/cli`,
-in a session named after the app and port and writing its files outside the
-worktree. Orca and Playwright are shell commands; Chrome and Claude desktop are tool
-calls only the agent can make, printed with the call that loads them. Chrome counts
-wherever it is listed, since no shell can tell whether a session has its tools: it goes
-after the browsers that are detected.
 
 ## Issue and pull request references
 
@@ -782,7 +677,6 @@ lntt ci local --base feat/12/x     # the pull request into another base
 lntt ci local --event push         # a push to the base
 lntt ci local --job ci.yml/ci      # one job (repeatable)
 lntt ci local --strict             # fail on anything the cloud runs and the run did not
-lntt ci local --container          # each job in act / circleci local execute
 lntt ci local --no-lock            # without waiting for the ci:local lock
 ```
 
@@ -901,8 +795,7 @@ uses it is the project's CI process description.
 - **The timeout.** Each step runs in a process group and a session of its own, with no
   controlling terminal, as on a CI runner: a step that prompts on `/dev/tty` (an ssh
   passphrase, a credential prompt, sudo) fails. One that outlasts
-  `ci.local.timeoutMinutes` (default 30, at most 1440; in container mode, the whole
-  job) gets SIGTERM to its group, then SIGKILL to what is left of it five seconds later, and
+  `ci.local.timeoutMinutes` (default 30, at most 1440) gets SIGTERM to its group, then SIGKILL to what is left of it five seconds later, and
   fails; one that ended on its own before the signal is judged by its exit code. A step that
   passed leaves what it started in the background running, for the job's next steps, as on a
   runner; a step that failed takes its group with it. The following steps
@@ -914,9 +807,6 @@ uses it is the project's CI process description.
 - **An interrupt** (SIGINT, SIGTERM, SIGHUP, SIGQUIT) starts no further step or job,
   stops the running step's group the same way, prints `lntt ci: interrupted (<signal>)`,
   gives the lock back and exits 130, whichever the signal, with no report.
-- **Container mode's limit.** Stopping `act` or `circleci local execute`, on a timeout
-  or an interrupt, does not stop the containers they started: they keep running until
-  they end or are removed by hand (`docker ps`, `docker rm -f`).
 
 ### CircleCI
 
@@ -935,15 +825,6 @@ matched against the files changed since its `base-revision`. Branch filters appl
 the branch the pipeline builds. A job with a `context` is reported as not run unless
 cloud-only; project environment variables are not visible in the configuration and
 are not detected.
-
-### Container mode
-
-`--container` runs each job whole instead of step by step. For GitHub Actions it uses
-`act`, with an event file for the same pull request or push, the fake secrets as `-s`
-and the fake vars as `--var`; `act` reads its runner images from `.actrc`
-(`-P ubuntu-latest=<image>`). For CircleCI it uses `circleci local execute` on the
-processed configuration, with the fake secrets as `-e`. It checks that the executor
-and Docker are on the PATH before starting.
 
 ### Configuration
 
@@ -984,8 +865,7 @@ the token in `PROJECTS_GH_TOKEN` in the workflow, with the organization permissi
 Projects, or the login of `gh` with the `project` scope in a terminal
 (`gh auth refresh -s project`). Without it the board is left as it is, with a `::notice`.
 
-CircleCI projects need the `circleci` CLI; container mode needs Docker and `act` or the
-`circleci` CLI.
+CircleCI projects need the `circleci` CLI.
 
 ## Requirements
 

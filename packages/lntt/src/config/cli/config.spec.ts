@@ -235,6 +235,24 @@ describe('the operator', () => {
       assert.deepStrictEqual(run, { code: 0, out: global, err: '' })
     }),
   )
+
+  it.effect('workspace.viewers and workspace.browsers, removed in 0.6.5, fail with what to do', () =>
+    Effect.gen(function* () {
+      const global = `${HOME}/.agents/operator.yml`
+      const run = yield* lntt({ kind: 'operator', show: 'profile' }, null, {
+        [global]: 'workspace:\n  viewers: [orca]\n  browsers: [chrome]\n',
+      })
+      assert.strictEqual(run.code, 1)
+      assert.include(
+        run.err,
+        '/workspace workspace.viewers was removed in 0.6.5, with lntt viewer that read it: delete it',
+      )
+      assert.include(
+        run.err,
+        '/workspace workspace.browsers was removed in 0.6.5, with lntt browser that read it: delete it',
+      )
+    }),
+  )
 })
 
 describe('git that cannot start', () => {

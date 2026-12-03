@@ -150,9 +150,8 @@ pnpm exec lntt ask --wait <id>                                   # the answer to
   `none` where nothing applies; each child's friction about its own issue goes in its own
   pull request.
 - **At the end of the theme**, the items marked `[upstream:<owner/name>]` of its pull requests and of the
-  candidate's comment go upstream as the `retrospective` skill says (section 5): drafts,
-  `pnpm exec lntt dump`, each report shown to the operator, sent with `pnpm exec lntt issue --send` only once
-  approved.
+  candidate's comment are listed apart for the operator, as the `retrospective` skill says
+  (section 5).
 
 ## 7. What a coordinator brief must say
 

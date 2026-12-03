@@ -1,37 +1,31 @@
 ---
 status: accepted
 date: 2026-11-10
-tags: [lntt, tests, review, mutation]
+tags: [lntt, tests, review]
 ---
 
-# `lntt check tests`: the test levels, and the mutations run by hand
+# `lntt check tests`: the test levels, and a review round that runs no test
 
 ## Context
 
 The `tests` lens of `lntt review` judges tests by reading them. Part of that is
 computable: which level a test file sits at, whether it opens what its level needs, a
-forgotten `.only`, which tests run a changed line. The strongest proof that a test is
-worth something, that it fails when the line it guards breaks, is a run, and a
-read-only reviewer cannot run anything. Mutation testing that tries every mutant over
-the whole suite weighs every line alike and costs a full run per mutant; the useful
-mutations are few, and whoever reads the change knows which line a test guards. A suite
-can be fully green and hide an inverted flag, an id dropped from a call to a vendor or a
-guard removed, defects that breaking the guarded line on purpose finds and reading does
-not. A run costs the tests of the files that import the changed one, minutes per
-mutation where the tests spawn processes, and work runs in parallel: several worktrees on
-one machine, each with its own review rounds, each round with its own runs.
+forgotten `.only`, which tests run a changed line. A suite can be fully green and hide an
+inverted flag, an id dropped from a call to a vendor or a guard removed: a test that
+would still pass with its line wrong. A run of the tests costs the files that import the
+changed one, minutes each where the tests spawn processes, and work runs in parallel:
+several worktrees on one machine, each with its own review rounds.
 
 ## Decision
 
 `tests` is an area of [`lntt check`](./lntt-command.md), the one the `tests` lens reads
 ([review agents](./review-agents.md)). A test is accepted when it fails for the right
-reason, and sits at the lowest level where its assertion can; that is judged by reading,
-and a mutation run by hand is the proof when reading leaves a doubt.
+reason, and sits at the lowest level where its assertion can; that is judged by reading.
 
 - **The levels are configuration.** `tests.levels` lists them lowest first: `name`,
   `files` (globs) and `exclude`, `environment` (reported), `harness` (identifiers a
   file at that level must open: `tx`, `withTestDb`), and the commands that run them
-  (`run`, `coverage`, `cwd`, `repeat`, `timeoutSeconds`). `tests.rules` lists the
+  (`run`, `coverage`, `cwd`, `timeoutSeconds`). `tests.rules` lists the
   patterns the project forbids, each with the `anchor` of its record and, when its own
   suite already asserts the pattern, `assertedBy`, which cites that test instead of
   checking again. `tests.ignore` takes out files named like tests that are not, and
@@ -62,57 +56,26 @@ and a mutation run by hand is the proof when reading leaves a doubt.
     test reaches; it is not an acceptance criterion. Coverage of the project belongs to
     a periodic check of the whole project (#311), not to a review round or a pull
     request.
-  - `mutate <path:line> --text <on the line> --to <mutated> --test <test file>...`, a tool
-    run by hand: applies the mutation and runs the test files the author names with
-    `--test` (once or more, required), each in a command of its own with its level's `run`
-    (a level's `repeat` times in a row). It reports killed (the failing test and its
-    message, `PASS`), survived (`FAIL`, listing the files that passed), or `NOT RUN` when
-    the path leaves the project, the text is not once on that line, a `--test` is not a file
-    of the project or sits in no level, a test file fails or hangs without the mutation, a
-    level's `run` has no `{files}` (it runs one test file at a time), or the file is one git
-    ignores (the scratch does not have it). It takes the worktree's lock, the one a
-    round of `lntt review` holds (see `review-agents.md`), and refuses to run while any
-    other holder (a round, a reply, `allow`, another mutation) has it, so a mutation
-    the author starts during a round is refused until the round ends; outside a git
-    directory it cannot run (`lntt: error:`, exit 1, not a `NOT RUN`).
-    - **The author names the tests.** The author who has just written the test knows which
-      file guards the line; `mutate` runs those files and no other: the levels in the order of `tests.levels`, the
-      files of a level in the order given.
-      A call with no `--test` is a usage error (exit 2).
-    - **The files run one at a time,** and the first one that fails stops the rest: the
-      mutation is killed.
-    - **`timeoutSeconds` is the time of one test file** (default 120). A file that outlasts
-      it under the mutation is run again without it: if that run passes, the mutation is
-      killed by the hang and the output names the file and its timeout; if it hangs too,
-      the result is `NOT RUN`, naming the file. The other files run either way.
-- **The mutation lives in a scratch git worktree** of the head, with the uncommitted
-  files laid over it and the dependencies shared, and is removed when the run ends, on
-  SIGINT and on SIGTERM too (exit 130 for both: the scratch worktree, the test files'
-  process groups and the lock are resources of the command's scope, released by an
-  interrupt as by any ending, [Effect in `lntt`](./effect-in-lntt.md)): the working tree is
-  never written. `mutate` waits on its child processes
-  without blocking the event loop, so a signal is handled while a test file runs. A run
-  starts by pruning the registrations of scratch worktrees whose folder is gone. A failure
-  counts as killed only when the same test file passes without the mutation.
+- **Coverage runs in a scratch git worktree** of the head, with the uncommitted files laid
+  over it and the dependencies shared, removed when the run ends, on SIGINT and on SIGTERM
+  too (exit 130 for both: the scratch worktree and the test files' process groups are
+  resources of the command's scope, released by an interrupt as by any ending,
+  [Effect in `lntt`](./effect-in-lntt.md)): the working tree is never written. Each test
+  file runs in a command of its own, its level's `coverage`, for at most the level's
+  `timeoutSeconds` (default 120). A run starts by pruning the registrations of scratch
+  worktrees whose folder is gone.
 - **A review round runs no test.** It reads the static checks of `lntt check`, and the
   `tests` lens judges by reading. A test the reviewer suspects would still pass with
-  the line wrong is a note that ends with ``mutate: `text` => `mutated` ``, the mutation
-  for the author to run by hand; no finding is confirmed or refuted by a run. The brief
-  asks for the mutations of the list that matter (a polarity flipped, an argument
-  dropped, a guard or early return removed, the optimistic constant returned, the call
-  removed), wiring before units.
-- **A mutation is run by hand, never required.** The author runs `mutate` on a test they
-  doubt, or on the mutation a note of the `tests` lens proposes; a killed mutant counts
-  when the test that fails is the one that guards the line and its message names the
-  defect, and a surviving one means the test does not exist, whatever the coverage
-  says. The procedure is the shared skill `mutation-check`. Nothing in the process, the
-  pull request body or `lntt check body` asks for a mutation.
+  the line wrong is a note that says, in words, which change to the line no test would
+  catch; no finding is confirmed or refuted by a run. The brief asks for the changes
+  that matter (a polarity flipped, an argument dropped, a guard or early return removed,
+  the optimistic constant returned, the call removed), wiring before units.
 - **The rule holds in every Lunette project.** It is decided here and reaches a project
-  with `lntt`: `mutate`, the `tests` lens and the `mutation-check` skill. A project
-  chooses its levels and the commands that run them, not whether the rule applies.
+  with `lntt`: the `tests` area and the `tests` lens. A project chooses its levels and
+  the commands that run them, not whether the rule applies.
 - **What stays with the model:** whether a test is at the lowest level that can fail for
   the right reason, whether a jsdom test drives a stub, an expected value copied from
-  the output instead of the contract, and which mutations to propose.
+  the output instead of the contract, and which change to a line a test would miss.
 
 ## Consequences
 
@@ -120,8 +83,6 @@ and a mutation run by hand is the proof when reading leaves a doubt.
 
 - A level mismatch, a `.only` or a forbidden pattern is found the same way every round,
   by a cheap check.
-- "This test would still pass if the line broke" is a run with a named outcome, when
-  the author runs it.
 - A review round starts no test process: rounds in parallel worktrees do not load the
   machine with test runs, and a project whose tests spawn processes can be reviewed on
   the machine that runs them.
@@ -130,31 +91,24 @@ and a mutation run by hand is the proof when reading leaves a doubt.
 
 ### Negative / accepted risks
 
-- A project must write `tests.levels` with a `run` command that takes `{files}` before
-  `mutate` works, and the author must know which test file guards the line: a wrong
-  `--test` is a mutant that survives for want of the test that would run it, and the
-  survivor lists the files that ran, so the author sees which ones they chose.
-- A test that would survive a mutation is found by reading, or when the author runs
-  the mutation a note proposes; nothing forces the run, and a note left unrun is a
-  doubt the pull request carries.
-- A mutation is proposed in a line whose text and mutated text hold no
-  backtick: the reviewer names the others in words.
-- A run killed by SIGKILL, or a machine that stops, leaves its scratch worktree registered
-  under the system's temp folder; the working tree is untouched, and the next mutation
-  run prunes a registration whose folder is gone.
-- A mutation run costs the test files the author names, one at a time, until one fails. A
-  timeout stops the process group of the test file.
+- A test that would still pass with its line wrong is found by reading only; a note the
+  lens leaves is a doubt the pull request carries until the author answers it.
+- A coverage run killed by SIGKILL, or a machine that stops, leaves its scratch worktree
+  registered under the system's temp folder; the working tree is untouched, and the next
+  run prunes a registration whose folder is gone. A timeout stops the process group of
+  the test file.
 - A run-time `t.skip('<reason>')` passes `focus` whatever the condition that reaches it,
   so a test that skips on a condition always true is seen only as skipped in the report;
   the reason written beside the call is what a reviewer reads.
 - Each scratch worktree copies the links of `node_modules`; a project whose tests need
-  built output that is not committed fails without the mutation and is `NOT RUN`.
+  built output that is not committed gets no coverage for them.
 
 ### When to deviate (revisit triggers)
 
-- Mutations that notes propose and that survive when run are frequent, and notes go
-  unrun: run them where the load does not fall on the author's machine, in the CI.
-- Reviewers' proposals that survive are rarely real gaps: tighten the brief.
+- Notes of the `tests` lens that turn out to be real gaps are frequent and slip through:
+  a tool that proves them by a run comes back, redesigned, where the load does not fall
+  on the author's machine.
+- Notes of the `tests` lens are rarely real gaps: tighten the brief.
 
 ## Discarded directions
 
@@ -165,10 +119,13 @@ and a mutation run by hand is the proof when reading leaves a doubt.
 - **The rule in a template's testing record.** It would reach only the projects
   scaffolded from that template, and none that adopts `lntt` later; the rule governs the
   checks `lntt` runs, so it is filed with them.
-- **A review round that runs the mutations the tests reviewer proposes.** One mutation
-  runs every test file that imports the changed one, minutes each where the tests spawn
+- **A review round that runs the changes the tests reviewer proposes.** One run covers
+  every test file that imports the changed one, minutes each where the tests spawn
   processes; rounds in parallel worktrees, each running its own, saturated the machine
   that runs them.
+- **A mutation run by hand (`lntt check tests mutate` and the `mutation-check` skill).**
+  It applied a reviewer's proposed change in a scratch worktree and ran the test files
+  the author named. No project used it; it comes back, redesigned, when one needs it.
 - **Coverage for `touched` in a review round.** It runs every test file of a level with
   `coverage` on a scratch copy of the head, every round, to place lines that the imports
   already tie to their tests.
@@ -177,19 +134,15 @@ and a mutation run by hand is the proof when reading leaves a doubt.
   test guards is a judgement, and a count of mutations per test file would pass on a
   mutation of the wrong line and fail on a helper that guards nothing.
 - **Automated mutation testing (Stryker and similar).** Every mutant reruns the whole
-  suite, the score weighs every line alike, and the useful mutations are few and chosen
+  suite, the score weighs every line alike, and the useful changes are few and chosen
   by whoever knows what the line guards.
-- **Choosing the test files from the code.** Following imports, the tests that name the
-  file and the modules that read it reaches most of a level through a spawned entry point,
-  misses the test that reaches code another way, and needs its own tests and rules for each
-  kind of file. The author who has just written the test names it.
-- **Mutating the working tree and restoring it.** An interrupt or a crash leaves the
-  author's files mutated; the scratch worktree cannot.
+- **Running coverage in the working tree.** An interrupt or a crash in the middle of a
+  run would leave what the tests wrote there; the scratch worktree cannot.
 - **A second process that removes the scratch once `lntt` has ended.** `lntt` handles
   SIGINT and SIGTERM itself; only SIGKILL or a power cut leaves a scratch behind, and a
   watcher for that adds a platform dependency (`kill -0`, a fractional `sleep`), a race
   with the tests still writing, and its own tests, for a leftover folder in the temp
-  directory that the next mutation run prunes.
+  directory that the next run prunes.
 - **A `test-levels` guard in `@lntt/test-utils`**, an architecture test that every
   `.test` file opens an integration harness, as pelion's does. The `levels` check
   decides the same from `tests.levels`, with the harness per level in configuration

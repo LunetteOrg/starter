@@ -22,13 +22,12 @@ One package, `@lntt/lntt`, with one command, `lntt`. The package is named after 
 command, so a reader who sees `lntt` in a script knows which package provides it.
 
 ```
-lntt path | validate | get | set | operator | sync | guide | local app | viewer | browser | refs
+lntt path | validate | get | set | operator | sync | guide | refs
 lntt board sync | ready
-lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched | mutate] | body] | check cite
+lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched] | body] | check cite
 lntt branch name | check | rename
 lntt pr block
 lntt retro add
-lntt dump | issue [search]
 lntt review [reply | allow | status | cost]
 lntt worktree start
 lntt ask | inbox | answer
@@ -39,12 +38,12 @@ lntt ci local | candidate | proved
   not yet taken the shape of [lntt-architecture](./lntt-architecture.md), where the entry point
   is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board` and the
   configuration's commands (`path`, `validate`, `get`, `set`, `operator`). For the others,
-  `bin/lntt.ts` dispatches to `src/cli.ts` (`AGENTS.md`, local apps, viewer, browser),
+  `bin/lntt.ts` dispatches to `src/cli.ts` (`sync`, `guide`),
   `src/check-cli.ts`, `src/branch-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
-  `src/refs-cli.ts`, `src/hook-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/issue-cli.ts` (`dump`, `issue`), `src/messages-cli.ts` (`ask`, `inbox`,
+  `src/refs-cli.ts`, `src/pull-request-cli.ts`, `src/retro-cli.ts`, `src/messages-cli.ts` (`ask`, `inbox`,
   `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
-  Effect loads, and runs them on Effect from the group's folder (`src/check/`, `src/dump/`,
-  `src/hook/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+  Effect loads, and runs them on Effect from the group's folder (`src/check/`,
+  `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -77,8 +76,7 @@ lntt ci local | candidate | proved
   (`lntt worktree start`, whose `issue` is null for a coordinator and which names the `parent`
   of a child, followed by the brief when no agent was started, for the
   person who will start one; `lntt check --json`), a document for an agent (`lntt guide
-  <skill>`: a comment naming the folder its relative links start from, then the guide;
-  `lntt browser`: the driver, then one line per operation),
+  <skill>`: a comment naming the folder its relative links start from, then the guide),
   a summary for an agent (`lntt review`: one line of outcome, one per thing to act on;
   `lntt review status`: each level folded, then the same; the whole result left to `--json`
   or `--query`),
@@ -136,26 +134,12 @@ lntt ci local | candidate | proved
   is there and cannot be read fails the command, so a check never passes on a file it did
   not read. A new deterministic check is a check of an area, or a new area, never a script
   beside a skill.
-- **A report on Lunette itself goes upstream through `lntt issue`, on the operator's
-  approval.** The flow and the marker are in
-  [delivery](../process/delivery.md#the-retrospective). The `retrospective` skill calls
-  `lntt issue`, never `gh`: another way to send it (#184) is added behind the command,
-  the skill unchanged. `lntt issue` sends nothing without `--send`, so what the operator
-  approves is the issue it printed, redacted as `lntt dump` redacts what it collects,
-  and refused before sending when GitHub would refuse it (`BODY_LIMIT` and `TITLE_LIMIT`
-  in `packages/lntt/src/issue.ts`). Its body is one `### <field>` heading per field (the fields in
-  `ISSUE_SECTIONS`, `packages/lntt/src/issue.ts`; Project carries the template and version
-  of the `lunette` key), as
-  GitHub writes a submitted issue form, so an issue form added upstream later takes the
-  fields as they are. The repository is never written in a skill nor guessed: it is
+- **A report on Lunette itself is the operator's to send.** The `retrospective` skill marks
+  the friction that comes from Lunette with `[upstream:<owner/name>]` and the harvest lists
+  those items apart, by repository ([delivery](../process/delivery.md#the-retrospective));
+  no command sends them. The repository is never written in a skill nor guessed: it is
   `cycle.retrospective.upstream.repository`, which every template sets
-  ([provenance](./scaffolding-contract.md#provenance)), and `lntt issue` fails naming the
-  key when it is missing. Only that repository is sent to: a report for another one
-  (`--repo`, a library the project uses) is printed for the operator to file by hand,
-  and when the upstream is the repository `lntt issue` runs in (`GITHUB_REPOSITORY`, else
-  the origin remote of the project's root, the directory of `.agents/`), there is nothing
-  to send. A configuration that does not validate stops `lntt dump` as
-  it stops every command, exit 1, after the dump is printed with the error in it.
+  ([provenance](./scaffolding-contract.md#provenance)).
 - **No aliases for old names.** A renamed command answers only to its new name, so its
   callers (workflows, skills, the README) change with it, in the same release: the
   shared skills ship in `@lntt/lntt` with the command they call. A removed command that
@@ -191,9 +175,8 @@ rests on these criteria:
    adapters' cost lands only in a project that pins a released `@lntt/lntt`: the
    template does not depend on it yet (#60), and this repo runs it from the workspace.
 3. **The configuration is a contract between versions.** The agent tools read
-   `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`), `coordinator`
-   (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`) and `local` (`appOf` in
-   `packages/lntt/src/local.ts`); `lntt worktree start` reads `delivery.candidate`
+   `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`) and `coordinator`
+   (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
    and `delivery.branches` through the gate's branch code; `lntt inbox --wait` and `--follow`
    read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`checkedOutBranches` in
    `packages/lntt/src/messages/mailbox.ts`); `lntt worktree start`,
@@ -207,10 +190,8 @@ rests on these criteria:
    `packages/lntt/schema/config.schema.json`), so the contract is the whole file.
 4. **The skills call both groups.** `review` calls `lntt review`, `lntt check cite` and
    `ci:local`; `decisions` calls `lntt check decisions` and is a lens of `lntt review`;
-   `coordinate` calls `lntt worktree start`, the mailbox and `lntt get`; `mutation-check`
-   calls `lntt get` and `lntt check tests mutate` (gates); `run-local`
-   calls `lntt get`, `lntt local app` and `lntt viewer`; `retrospective` calls `lntt get`,
-   `lntt pr block` and `lntt check body` (gates) and `lntt retro add`, `lntt dump` and `lntt issue` (agent tools); `github-board` calls `lntt get` and `lntt set`
+   `coordinate` calls `lntt worktree start`, the mailbox and `lntt get`; `retrospective` calls `lntt get`,
+   `lntt pr block` and `lntt check body` (gates) and `lntt retro add` (an agent tool); `github-board` calls `lntt get` and `lntt set`
    (gates) and `lntt board sync` and `lntt board ready` (agent tools); `plan-round` calls
    `lntt get` and `lntt set` (gates) and `lntt board ready` (an agent tool);
    `commit-message` (`lntt get`, commitlint) and `roadmap` (`lntt get`, `lntt set`) stay on
@@ -242,8 +223,8 @@ So:
   | `lntt ci local`: CI's jobs on the machine; `lntt ci candidate`: what the candidate workflow runs on GitHub, at the default branch's version, which the workflow checks out, and which brings the open candidate up to date with the default branch, pushing it (`--follow` from a terminal) ([delivery](../process/delivery.md#the-candidate-automation)); `lntt ci proved`: what the push run asks before its checks, read from GitHub, so not a gate (criterion 1), but CI calls it ([CI](../process/ci.md#a-tree-already-proved)) | `lntt worktree start`: the Orca and Herdr adapters |
   | `lntt branch check`, and `branch name` and `branch rename`, so the name an agent gets is the one the gate accepts | `lntt ask \| inbox \| answer` |
   | `lntt validate \| get \| set \| path`: they hold the schema; `set` writes a tracked file | `lntt guide`: it prints the skills |
-  | `lntt sync`: it writes tracked files (the `AGENTS.md` block, the skill stubs, the entries of `.claude/settings.json`) that `lntt check` verifies | `lntt operator`: personal context, read by no gate; `lntt pr block`: the empty retrospective block, for the template and the skill; `lntt retro add`: it writes a comment on GitHub, not the commit; `lntt dump` and `lntt issue`: a report on Lunette, filed upstream on the operator's approval |
-  | the commitlint configuration (the `@lntt/lntt` export, a Promise the project's `commitlint.config.mjs` awaits) | `lntt local app`, `lntt viewer`; `lntt board sync`: it reads and writes GitHub, not the commit, so its `--check` is a verdict on the board's state that a hook or a scheduled job runs, never a pull request's gate; `lntt board ready`, for the same reason |
+  | `lntt sync`: it writes tracked files (the `AGENTS.md` block, the skill stubs, the entries of `.claude/settings.json`) that `lntt check` verifies | `lntt operator`: personal context, read by no gate; `lntt pr block`: the empty retrospective block, for the template and the skill; `lntt retro add`: it writes a comment on GitHub, not the commit |
+  | the commitlint configuration (the `@lntt/lntt` export, a Promise the project's `commitlint.config.mjs` awaits) | `lntt board sync`: it reads and writes GitHub, not the commit, so its `--check` is a verdict on the board's state that a hook or a scheduled job runs, never a pull request's gate; `lntt board ready`, for the same reason |
   | the configuration schema | the plugin's hooks and `lntt refs`; once it exists, `lntt doctor` (#124) |
 
   `commitlintConfig` returning a Promise (0.6.5) is a change of the pinned group that is not an
@@ -266,9 +247,7 @@ So:
     ([delivery](../process/delivery.md#releasing)).
   - A default changes only when the field's meaning changes with it, and the change is
     written here. `tests.levels[].timeoutSeconds` is the time of one test file (default
-    120), as `lntt check tests mutate` runs each file in a command of its own. A project
-    that wrote the field keeps its value, which bounds one file; the release notes name
-    the change
+    120), as `lntt check tests touched` runs each file's coverage in a command of its own
     ([test checks](./test-checks.md)).
   - An older `lntt` rejects a field it does not know, as `additionalProperties: false`
     does: an unknown field is a typo until proven otherwise. A project writes a new
@@ -293,11 +272,12 @@ So:
       before it): delete it, the typecheck and the formatting are the pre-commit's`), not
       the generic unknown-property error. The key goes in `REMOVED`
       of `released-configs.test.ts`, and the release notes name it as a breaking change.
-    - A removed command that the settings lines of an earlier `lntt sync` still call
-      answers for one release with what to do and exits 0, where a usage error would make
-      the line say to upgrade an `lntt` that is already current: `lntt hook typecheck` in
-      0.6.5 says to run `lntt sync`, which removes the line, and the release after drops
-      the command.
+    - A removed command that the settings lines of an earlier `lntt sync` still call is
+      removed with no stub, and the release notes name it with what to do: run
+      `lntt sync`, which removes the line. Until then the line prints its own fallback:
+      the Stop line of 0.6.4 (`lntt hook typecheck`, removed in 0.6.5) reads the usage
+      error as an `lntt` too old and says, once per session, to upgrade `@lntt/lntt`; the
+      release notes say that message is answered by `lntt sync`, not by an upgrade.
 - **When the split's trigger fires**, the agent tools leave `@lntt/lntt` for a second
   command at its latest version, shipped with the plugin and through `npx`. The pinned
   group stays where it is. The skills become full files beside the agent tools and the
@@ -347,6 +327,19 @@ So:
 
 ## Discarded directions
 
+- **Commands that start and look at the project's apps** (`lntt local app`, `lntt viewer`,
+  `lntt browser`, the `run-local` skill, with `local.apps`, `local.infra`,
+  `workspace.viewers` and `workspace.browsers`). No project used them, and each followed
+  hosts (browsers, viewers, dev servers) that change faster than a project bumps
+  `lntt`; a project starts its apps with its own scripts.
+- **`lntt ci local --container`**, the jobs in their image through a local runner. No
+  project ran it; the remote CI checks what differs on the runner
+  ([CI](../process/ci.md#what-differs-on-the-runner)).
+- **`lntt dump` and `lntt issue`.** No skill or project used them; the retrospective
+  lists the upstream items apart and the operator reports them.
+- **A removed command that a settings line calls answering for one more release**, with
+  what to do and exit 0. It costs a command, its tests and a second removal, for a line
+  one `lntt sync` clears.
 - **JMESPath for `--query`.** It has a formal spec and a pure-JS library, but it only
   queries, and agents know it less than jq.
 - **A path syntax of `lntt`'s own.** One more grammar to learn and to maintain.

@@ -11,7 +11,7 @@ const world = (data: Record<string, unknown> | null) =>
   Layer.mergeAll(
     ProjectConfigMemory({ data, path: '/p/.agents/config.yml', format: 'yaml' }).layer,
     OperatorProfileMemory({
-      profile: { role: 'maintainer', workspace: { viewers: ['orca'] } },
+      profile: { role: 'maintainer', workspace: { agents: ['claude-code'] } },
       sources: ['/h/a', '/h/b'],
     }),
     Layer.fresh(TestConsole.layer),
@@ -44,12 +44,12 @@ describe('what the configuration commands print', () => {
     Effect.gen(function* () {
       yield* printOperator('profile')
       yield* printOperator('sources')
-      yield* printOperator({ key: 'workspace.viewers' })
+      yield* printOperator({ key: 'workspace.agents' })
       assert.deepStrictEqual(yield* TestConsole.logLines, [
-        '{"role":"maintainer","workspace":{"viewers":["orca"]}}',
+        '{"role":"maintainer","workspace":{"agents":["claude-code"]}}',
         '/h/a',
         '/h/b',
-        '["orca"]',
+        '["claude-code"]',
       ])
     }).pipe(Effect.provide(world({}))),
   )

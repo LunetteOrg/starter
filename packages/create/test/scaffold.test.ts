@@ -77,7 +77,7 @@ test('a scaffolded project records the template and the CLI version it came from
     const config = readFileSync(join(app, '.agents/config.jsonc'), 'utf8')
     const parsed = JSON.parse(config.replace(/^\s*\/\/.*$/gm, ''))
     assert.deepEqual(parsed.lunette, { template: 'react-router', version })
-    // Where friction that comes from Lunette itself is reported (lntt issue).
+    // Where friction that comes from Lunette itself is reported.
     assert.deepEqual(parsed.cycle.retrospective.upstream, { repository: 'LunetteOrg/starter' })
     // A new project starts before production: the review lenses relax what only protects
     // users and data it does not have yet (project.phase).

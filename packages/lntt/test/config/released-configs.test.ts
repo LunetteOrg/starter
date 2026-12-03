@@ -70,16 +70,28 @@ function absentFromAll(lists: string[][]): string[] {
   return (lists[0] as string[]).filter((path) => lists.every((list) => list.includes(path)))
 }
 
-// Keys a release set and the current schema removed on purpose: no project but the starter
-// set them. The fixture of that release keeps them (its tag's schema knew them); they are
-// dropped before it is validated against the current schema.
-const REMOVED = [['local', 'hooks']]
+// Keys a release set and the current schema removed on purpose. The fixture of that release
+// keeps them (its tag's schema knew them); they are dropped before it is validated against the
+// current schema. `*` is every item of an array.
+const REMOVED = [
+  ['local', 'hooks'],
+  ['local', 'apps'],
+  ['local', 'infra'],
+  ['tests', 'levels', '*', 'repeat'],
+]
+
+// The objects at `path`, `*` stepping into every item of an array.
+function at(node: unknown, path: string[]): Node[] {
+  if (path.length === 0) return node !== null && typeof node === 'object' ? [node as Node] : []
+  const [key, ...rest] = path as [string, ...string[]]
+  if (key === '*') return Array.isArray(node) ? node.flatMap((item) => at(item, rest)) : []
+  return node !== null && typeof node === 'object' ? at((node as Node)[key], rest) : []
+}
 
 function withoutRemoved(content: string): string {
   const data = jsonc.parse(content) as Node
   for (const path of REMOVED) {
-    const parent = path.slice(0, -1).reduce<Node | undefined>((node, key) => node?.[key] as Node | undefined, data)
-    if (parent) delete parent[path[path.length - 1] as string]
+    for (const parent of at(data, path.slice(0, -1))) delete parent[path[path.length - 1] as string]
   }
   return JSON.stringify(data)
 }
@@ -124,6 +136,20 @@ describe('the configuration of each released version', () => {
     try {
       inTree(root, JSON.stringify({ local: { frobnicate: 1 } }))
       assert.throws(() => loadConfig(root), /\/local must NOT have additional properties \(frobnicate\)/)
+    } finally {
+      teardown()
+    }
+  })
+
+  test('tests.levels[].repeat fails validation with what to do, at any level', () => {
+    setup()
+    try {
+      const level = { name: 'unit', files: ['test/*.test.ts'] }
+      inTree(root, JSON.stringify({ tests: { levels: [level, { ...level, name: 'e2e', repeat: 2 }] } }))
+      assert.throws(
+        () => loadConfig(root),
+        /\/tests\/levels\/1 tests\.levels\[\]\.repeat was removed in 0\.6\.5, with lntt check tests mutate that read it: delete it/,
+      )
     } finally {
       teardown()
     }

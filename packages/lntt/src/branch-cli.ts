@@ -7,7 +7,7 @@ import { env, stderr } from 'node:process'
 import { parseArgs } from 'node:util'
 import type { BranchCommand } from './branch/command.ts'
 import { exit } from './exit.ts'
-import { detectHost } from './viewer.ts'
+import { detectHost } from './host.ts'
 
 const USAGE = [
   'usage: lntt branch name (--issue <n> | --type <type> --slug <slug>) [--type <type>] [--slug <slug>]',

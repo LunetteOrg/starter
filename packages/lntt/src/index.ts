@@ -11,17 +11,6 @@ export {
   slugify,
   typeFor,
 } from './branch.ts'
-export {
-  BROWSER_OPERATIONS,
-  type BrowserOperation,
-  type BrowserPlan,
-  browserApp,
-  browserPlan,
-  chooseDriver,
-  type Driver,
-  type DriverChoice,
-  formatPlan,
-} from './browser.ts'
 export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './claude-settings.ts'
 export { commitlintConfig } from './commitlint.ts'
 export { ConfigError, type Format, type Located, NoConfigError } from './config/domain/files.ts'
@@ -41,7 +30,7 @@ export {
   type Spawn,
   timerMs,
 } from './headless.ts'
-export type { LocalApp } from './local.ts'
+export type { Host } from './host.ts'
 export {
   entry,
   type Mention,
@@ -94,7 +83,6 @@ export {
   verifiersFor,
 } from './review.ts'
 export { type InstalledSkill, SKILL_DIRS } from './skills.ts'
-export type { Choice, Host, Viewer } from './viewer.ts'
 export {
   type Agent,
   agentArgs,

@@ -73,8 +73,6 @@ export interface Job {
   // need passed.
   condition?: JobCondition
   steps: Step[]
-  // How container mode starts this job, when the provider has a local executor.
-  container?: string[]
 }
 
 // The keys of a job that ci.local.cloudOnly can name: the job itself, its whole

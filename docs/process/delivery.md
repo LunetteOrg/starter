@@ -119,15 +119,11 @@ the start of its item, `[upstream:<owner/name>]`: the label's own value
 (`  - [upstream:<owner/name>] …`). Lunette itself (`lntt`, a shared skill, the
 scaffolder, a template) is `cycle.retrospective.upstream.repository`; a library the
 project uses is its own repository. At the end of a harvest or of a theme, the harvest
-lists the marked items by repository. Each cluster for Lunette becomes a report there:
-the agent searches it for the same subject, drafts the report, collects the environment
-with `lntt dump` and shows the operator the whole report with `lntt issue`; only a
-report the operator approves is sent, with `lntt issue --send`. A report for another
-repository is printed the same way (`lntt issue --repo`) and never sent: the operator
-files it by hand. When the upstream is the project's own repository, as in the
-repository that publishes Lunette, there is nothing to send: the harvest handles those
-items here. A report is an issue of that repository, not a retrospective: it asks for
-work there, as an adopted proposal does here.
+lists the marked items apart, by repository, and the operator decides how to report
+them: no tool sends them. When the upstream is the project's own repository, as in the
+repository that publishes Lunette, the harvest handles those items here, as proposals.
+A report is an issue of that repository, not a retrospective: it asks for work there,
+as an adopted proposal does here.
 
 ## The candidate
 

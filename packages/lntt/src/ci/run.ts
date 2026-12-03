@@ -32,9 +32,7 @@ export interface RunOptions {
   // Run only these job keys; the others are reported as skipped.
   only?: string[]
   onJob?: (key: string) => void
-  // Container mode: the job runs whole through this command instead of step by step.
-  container?: (job: Job) => string[] | null
-  // How long one step (in container mode, one job) may run; none without it.
+  // How long one step may run; none without it.
   timeoutMs?: number
   // When the whole run stops (ms since the epoch), and why: the running command is stopped as on
   // a timeout, and what is left is skipped with the reason.
@@ -141,7 +139,6 @@ export async function runJobs(jobs: Job[], options: RunOptions): Promise<JobResu
         ...(onJob ? { onJob: (key: string) => Effect.sync(() => onJob(key)) } : {}),
         ...(load ? { load: Effect.promise(async () => load()) } : {}),
         ...(onGroup ? { onGroup: (group: number | null) => Effect.sync(() => onGroup(group)) } : {}),
-        root: process.cwd(),
         stop,
       })
       .pipe(Effect.provide(layer)),

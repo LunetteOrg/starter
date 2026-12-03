@@ -77,7 +77,7 @@ same operations over any runner of gh's arguments, for a spec. The agents
 are `Agents` in `packages/lntt/src/review/asking.ts` (one agent run, and what keeps an agent
 from starting), its live layer in `packages/lntt/src/review/agents.ts` over the spawner, and
 `askAll` the logic over it (a slot per provider, the optional agents' grace, a stop); the test
-files a mutation runs are `TestRunner` in `packages/lntt/src/check/mutate.ts` (a shell command in
+files `lntt check tests touched` runs for coverage are `TestRunner` in `packages/lntt/src/check/scratch.ts` (a shell command in
 a process group of its own, stopped with SIGKILL past its timeout), and the areas of `lntt check`
 that `lntt review` reads are `Checks` in `packages/lntt/src/check/command.ts`. A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
@@ -134,10 +134,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   `process.on('exit')` or from a signal handler.
 - **A child that is not `lntt`'s to stop belongs to no scope:** `caffeinate -i -w <pid>`,
   which keeps macOS awake while `lntt review` runs, exits with `lntt`'s process however it
-  ends; the viewer `lntt viewer open` starts detached (Playwright, the system browser) shows
-  the page after `lntt` has exited (`packages/lntt/src/local/machine.ts`). Each is started
-  through the spawner in a process group of its own, in a scope nothing closes, and let go of
-  (`unref`), so it does not keep the process alive; a scope's release would stop it at the end
+  ends. It is started through the spawner in a process group of its own, in a scope nothing
+  closes, and let go of (`unref`), so it does not keep the process alive; a scope's release would stop it at the end
   of a step, before an executable written just before can start. Where there is no
   `caffeinate` to start (not macOS, not installed) the round goes on; any other failure to
   start it fails the round.
@@ -150,10 +148,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 - **The worktree's lock is a resource of the command's scope** in `lntt review` (a round,
   a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/lock.ts`), its heartbeat
   a fiber of the same scope. The agents are fibers of `askAll` inside it, so they are
-  released before the lock. `lntt check tests mutate` holds it the same way, in the command's
-  scope; inside it, the scratch worktree its mutations run in is a resource of a scope of its
-  own, removed before the lock is released, and the mutated file is restored by a finalizer
-  (`packages/lntt/src/check/mutate.ts`).
+  released before the lock. The scratch worktree `lntt check tests touched` runs coverage in
+  is a resource of the command's scope the same way (`packages/lntt/src/check/scratch.ts`).
 - **An agent's process group is a resource.** Its release, when the agent did not exit
   on its own: SIGTERM to the group, up to five seconds for it to go, then SIGKILL to the
   group (the spawner's `killSignal` and `forceKillAfter`). A timeout, a stop (the round's

@@ -55,7 +55,7 @@ computed for the project (#24).
 
 The same file sets `cycle.retrospective.upstream.repository` to the repository that
 publishes the template, where the project reports the friction that comes from Lunette
-itself (`lntt issue`). The CLI copies it as it is: a fork that publishes its own
+itself (the `retrospective` skill marks those items with it). The CLI copies it as it is: a fork that publishes its own
 templates writes its own repository there.
 
 ### The project's phase

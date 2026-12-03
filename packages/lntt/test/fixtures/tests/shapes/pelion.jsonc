@@ -32,7 +32,7 @@
         "files": ["apps/*/built-server/*.test.ts", "apps/*/vite-deps.test.ts"],
         "environment": "node and the built server"
       },
-      { "name": "e2e", "files": ["apps/*/e2e/*.spec.ts"], "environment": "Playwright against the server", "repeat": 1 }
+      { "name": "e2e", "files": ["apps/*/e2e/*.spec.ts"], "environment": "Playwright against the server" }
     ],
     "rules": [
       {
