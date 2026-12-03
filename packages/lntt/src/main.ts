@@ -20,15 +20,19 @@ import * as Command from 'effect/cli/Command'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { board } from './board/cli/board.ts'
+import { branch } from './branch/cli/branch.ts'
 import { config } from './config/cli/config.ts'
 import { exit } from './exit.ts'
 import { FsLive } from './platform/fs.ts'
 import { SpawnerLive } from './platform/process.ts'
+import { pr } from './pull-request/cli/pr.ts'
+import { refs } from './refs/cli/refs.ts'
+import { retro } from './retro/cli/retro.ts'
 import { runCommand } from './run-command.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, ...config]),
+  Command.withSubcommands([board, branch, ...config, pr, refs, retro]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,

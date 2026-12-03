@@ -10,7 +10,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import { HOOK_LABELS, INVALID, SETTINGS, type SettingsEntry } from '../claude-settings.ts'
-import { checkBody, RETRO_START, retrospectiveBlock, retrospectiveRules } from '../pull-request.ts'
+import { checkBody, RETRO_START, retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
 import type { InstalledSkill } from '../skills.ts'
 import type { CheckOptions, Result, Status } from './results.ts'
 

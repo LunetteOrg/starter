@@ -177,9 +177,7 @@ This section describes the areas whose code has not yet taken the shape of
   it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
   from the session (the directory, the operator's home, the variables, the platform), and reads
   stdin to its end with `readStdin` (`packages/lntt/src/stdin.ts`) when the command takes it as an
-  input (a draft, a hook's input). `lntt branch check --pre-push` reads it inside the command,
-  through a `Context.Reference` its spec replaces, so a stdin it cannot read is the command's
-  failure.
+  input (a draft, a hook's input).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
   needs no Effect, and they export what a script outside `lntt` uses: there is no synchronous

@@ -14,7 +14,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import type { PlatformError } from 'effect/PlatformError'
 import * as Random from 'effect/Random'
-import { type BranchRules, fromToolName } from '../branch.ts'
+import { type BranchRules, fromToolName } from '../branch/domain/convention.ts'
 import { Git } from '../platform/git.ts'
 import {
   type Address,

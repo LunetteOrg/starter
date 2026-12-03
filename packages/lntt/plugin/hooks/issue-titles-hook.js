@@ -19,10 +19,12 @@ import { noticeText } from './notices.mjs'
 export const SETTLE_MS = 300
 // Blocks the session remembers the references of, the oldest forgotten first.
 export const KEPT = 200
-// How long one gh call of lntt refs may run (GH_TIMEOUT_MS in packages/lntt/src/refs.ts).
+// How long one gh call of lntt refs may run (GH_TIMEOUT_MS in
+// packages/lntt/src/refs/domain/refs.ts).
 const GH_TIMEOUT_MS = 3000
 // References one lntt refs is asked for at most: as many as it looks up at once
-// (LOOKUPS_AT_ONCE in packages/lntt/src/refs.ts). More go to runs of their own, side by side.
+// (LOOKUPS_AT_ONCE in packages/lntt/src/refs/domain/refs.ts). More go to runs of their own, side
+// by side.
 export const KEYS_PER_RUN = 6
 // How long one lntt refs may run: a call with no repository cached asks gh for it, then
 // for its KEYS_PER_RUN titles together, each within GH_TIMEOUT_MS, and two seconds go to
