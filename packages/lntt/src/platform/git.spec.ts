@@ -120,6 +120,8 @@ describe('Git on the machine', () => {
             '--attr-source=main',
             '-c',
             'core.quotePath=false',
+            '-c',
+            'core.preloadIndex=false',
             'diff',
             '-U0',
             '--no-renames',
