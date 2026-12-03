@@ -27,12 +27,14 @@ jobs:
           # against the schema of their tag.
           fetch-depth: 0
           # Every path but the vendored repositories of repos/ (docs/process/ci.md#the-checkout),
-          # and their blobs fetched only when read.
+          # and their blobs fetched only when read: the versions of Effect a spec compares stay.
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/repos/
+            /repos/effect/packages/effect/package.json
+            /repos/effect/packages/platform/node-shared/package.json
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
