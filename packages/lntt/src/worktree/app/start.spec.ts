@@ -1,29 +1,37 @@
-import { readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
-import * as Sink from 'effect/Sink'
-import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { ProjectConfigMemory } from '../config/adapters/memory.ts'
-import { MailboxFilesAt } from '../messages/adapters/files.ts'
-import { type Mailbox, MailboxFailed } from '../messages/ports/mailbox.ts'
-import { Gh, GhError, type Issue } from '../platform/gh.ts'
-import { Git } from '../platform/git.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { answer, pending } from '../testing/messages.ts'
-import { AgentsDir, command, type StartCommand } from './start.ts'
+import { BranchIssuesMemory } from '../../branch/adapters/memory.ts'
+import type { IssueData } from '../../branch/domain/convention.ts'
+import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
+import { MailboxFilesAt } from '../../messages/adapters/files.ts'
+import { type Mailbox, MailboxFailed } from '../../messages/ports/mailbox.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import { answer, pending } from '../../testing/messages.ts'
+import { AGENT_FILES } from '../../testing/templates.ts'
+import {
+  ApprovalsMemory,
+  BasesMemory,
+  type BasesState,
+  BriefsMemory,
+  HostMemory,
+  hostState,
+  WorkspaceMemory,
+  type WorkspaceState,
+} from '../adapters/memory.ts'
+import type { WorktreeHost } from '../domain/agent.ts'
+import type { Start, StartCommand } from '../domain/start.ts'
+import { startWork } from './start.ts'
 
 const BOX = '/repo/.git/lntt-messages'
-const AGENTS = '/lntt/agents'
 const THEME = 'release-0-6-1'
 const COORDINATOR_BRANCH = `chore/no-issue/${THEME}`
+const ORCA = '/opt/orca/bin/orca'
 
-const ISSUES: Record<number, Issue> = {
+const ISSUES: Record<number, IssueData> = {
   84: { title: 'Coordinator mode: a theme parent delegates', labels: [{ name: 'enhancement' }], type: null },
   89: { title: 'Board status for released issues', labels: [{ name: 'enhancement' }], type: null },
 }
@@ -38,94 +46,44 @@ const CONFIG = {
   },
 }
 
-const encode = (text: string) => new TextEncoder().encode(text)
-
-// The repository at /repo with origin/main fetched, GitHub's issues, the project's configuration,
-// the mailbox in its git directory, lntt's templates, and an orca that records each call and
-// answers a worktree create (or refuses it, with `orcaFails`).
-function world(config: Record<string, unknown> = CONFIG) {
-  const fs = memoryFileSystem({ dirs: ['/repo/.git', AGENTS] })
-  const shipped = new URL('../../agents/', import.meta.url)
-  for (const name of readdirSync(shipped).filter((name) => name.endsWith('.md'))) {
-    fs.files.set(`${AGENTS}/${name}`, { text: readFileSync(new URL(name, shipped), 'utf8'), mtime: 0 })
-  }
-  const state = { orca: [] as string[][], orcaFails: false, orcaNoPath: false, mailbox: BOX as string | MailboxFailed }
-  const spawn = (cmd: ChildProcess.Command) =>
-    Effect.gen(function* () {
-      if (cmd._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
-      const args = cmd.args.map(String)
-      let out = ''
-      let err = ''
-      let code = 0
-      if (cmd.command === 'sh') out = '/opt/orca/bin/orca\n'
-      else if (cmd.command === 'orca') {
-        state.orca.push(args)
-        if (args.includes('--help')) out = 'Usage: orca worktree create --name <n> [--model <id>] [--effort <level>]\n'
-        else if (state.orcaFails) {
-          err = 'orca: the terminal did not start'
-          code = 1
-        } else {
-          const name = args[args.indexOf('--name') + 1]
-          out = JSON.stringify({
-            result: {
-              worktree: state.orcaNoPath ? {} : { path: `/orca/${name}` },
-              launch: { outcome: { handle: 'term_1' } },
-            },
-          })
-        }
-      } else return yield* Effect.die(`not expected: ${cmd.command}`)
-      return ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(1),
-        exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
-        isRunning: Effect.succeed(false),
-        kill: () => Effect.void,
-        stdin: Sink.drain,
-        stdout: Stream.make(encode(out)),
-        stderr: Stream.make(encode(err)),
-        all: Stream.empty,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-        unref: Effect.succeed(Effect.void),
-      })
-    })
+// The use case on the memory adapters: an Orca host that records the jobs it is handed (or refuses
+// them), the main checkout at /repo, GitHub's issues, the project's configuration, the shipped
+// briefs, the bases, the approvals, and the mailbox in the git directory, on a file system in
+// memory.
+function world(config: Record<string, unknown> = CONFIG, kind: WorktreeHost = 'orca') {
+  const fs = memoryFileSystem({ dirs: ['/repo/.git'] })
+  const host = hostState(kind, { cli: ORCA })
+  const workspace: WorkspaceState = { slot: 0, main: '/repo' }
+  const bases: BasesState = { new: 'origin/main', hotfix: 'origin/main', asked: [] }
+  const approvals = new Map<string, Set<number>>()
+  const state = { mailbox: BOX as string | MailboxFailed }
   const layer = Layer.mergeAll(
     fs.layer,
     ProjectConfigMemory({ data: config }).layer,
-    Git.memory({
-      commonDir: Effect.succeed('/repo/.git'),
-      originHead: Effect.succeed(null),
-      verify: (rev) =>
-        Effect.succeed(rev.startsWith('refs/remotes/origin/main') || rev === 'origin/main' ? 'c1' : null),
-    }),
-    Gh.memory({
-      issue: (n) =>
-        ISSUES[n]
-          ? Effect.succeed(ISSUES[n])
-          : Effect.fail(new GhError({ args: ['api', `issues/${n}`], output: 'HTTP 404' })),
-    }),
-    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn)),
+    HostMemory(host),
+    WorkspaceMemory(workspace),
+    BriefsMemory(AGENT_FILES),
+    BasesMemory(bases),
+    ApprovalsMemory(approvals),
+    BranchIssuesMemory(ISSUES),
   )
-  // One run of `lntt worktree start --host orca`: its exit code, stdout and stderr.
+  // One start: what it printed, and the message it failed with (null when it did not).
   const lntt = (parsed: Partial<StartCommand>) =>
     Effect.gen(function* () {
-      const code = yield* command({
-        issues: [],
-        host: 'orca',
-        given: {},
-        noAgent: false,
-        coordinator: false,
-        approve: [],
-        workflow: false,
-        pollMs: 50,
-        ...parsed,
-      })
-      return { code, out: (yield* TestConsole.logLines).join('\n'), err: (yield* TestConsole.errorLines).join('\n') }
+      const command = { issues: [], given: {}, noAgent: false, coordinator: false, approve: [], workflow: false }
+      const failure = yield* startWork({ ...command, pollMs: 50, ...parsed }).pipe(
+        Effect.match({ onFailure: (error) => error.message, onSuccess: () => null }),
+      )
+      return {
+        failure,
+        out: (yield* TestConsole.logLines).join('\n'),
+        err: (yield* TestConsole.errorLines).join('\n'),
+      }
     }).pipe(
-      Effect.provideService(AgentsDir, AGENTS),
       Effect.provide(Layer.fresh(TestConsole.layer)),
       Effect.provide(Layer.suspend(() => MailboxFilesAt(state.mailbox))),
     )
-  const creates = () => state.orca.filter((a) => a[0] === 'worktree' && a[1] === 'create' && !a.includes('--help'))
+  const opened = (): Start[] => host.opened
   const markers = () =>
     [...fs.files.entries()]
       .filter(([path]) => path.startsWith(`${BOX}/started/`))
@@ -134,7 +92,7 @@ function world(config: Record<string, unknown> = CONFIG) {
     fs.put(`${BOX}/started/${encodeURIComponent(marker.branch as string)}.json`, `${JSON.stringify(marker)}\n`)
   // The theme's coordinator worktree, started.
   const coordinated = () => putMarker({ branch: COORDINATOR_BRANCH, issue: null, to: 'orchestrator', theme: THEME })
-  const approved = (...issues: number[]) => fs.put(`${BOX}/approved-${THEME}.txt`, `${issues.join('\n')}\n`)
+  const approved = (...issues: number[]) => approvals.set(THEME, new Set(issues))
   const child = (more: Partial<StartCommand> = {}): Partial<StartCommand> => ({
     issues: [89],
     theme: THEME,
@@ -142,18 +100,35 @@ function world(config: Record<string, unknown> = CONFIG) {
     context: 'Your neighbours: #89 (no lntt code).\n',
     ...more,
   })
-  return { fs, state, layer, lntt, creates, markers, putMarker, coordinated, approved, child }
+  return {
+    fs,
+    host,
+    workspace,
+    bases,
+    approvals,
+    state,
+    layer,
+    lntt,
+    opened,
+    markers,
+    putMarker,
+    coordinated,
+    approved,
+    child,
+  }
 }
 
-const flagOf = (call: string[] | undefined, flag: string) => call?.[call.indexOf(flag) + 1]
+const briefOf = (job: Start | undefined) => job?.brief as string
 
 describe('lntt worktree start --coordinator', () => {
   it.effect('--prompt adds to the coordinator’s brief, in a section of its own at the end', () => {
     const w = world()
     return Effect.gen(function* () {
       const r = yield* w.lntt({ coordinator: true, theme: 't', issues: [84], prompt: 'extra' })
-      assert.strictEqual(r.code, 0, r.err)
-      const brief = flagOf(w.creates()[0], '--prompt') as string
+      assert.strictEqual(r.failure, null, r.err)
+      const [job] = w.opened()
+      assert.deepStrictEqual([job?.issue, job?.branch, job?.agent?.model], [null, 'chore/no-issue/t', 'sonnet'])
+      const brief = briefOf(job)
       assert.match(brief, /You write no code/)
       assert.match(brief, /#84: Coordinator mode/)
       assert.match(brief, /\/opt\/orca\/bin\/orca worktree set/)
@@ -164,18 +139,15 @@ describe('lntt worktree start --coordinator', () => {
   it.effect('a start that fails leaves no marker: the theme has no coordinator, and no gate waits', () => {
     const w = world()
     return Effect.gen(function* () {
-      w.state.orcaFails = true
+      w.host.fails = 'orca worktree create: orca: the terminal did not start'
       const failed = yield* w.lntt({ coordinator: true, theme: THEME, issues: [84] })
-      assert.deepStrictEqual(
-        [failed.code, failed.err.split('\n').at(-1)],
-        [1, 'lntt worktree: orca worktree create: orca: the terminal did not start'],
-      )
+      assert.strictEqual(failed.failure, 'orca worktree create: orca: the terminal did not start')
       assert.deepStrictEqual(w.markers(), [])
-      w.state.orcaFails = false
+      delete w.host.fails
       const r = yield* w.lntt(w.child())
-      assert.strictEqual(r.code, 0, r.err)
+      assert.strictEqual(r.failure, null, r.err)
       assert.notInclude(r.err, 'no child is created')
-      assert.match(flagOf(w.creates().at(-1), '--prompt') as string, /lntt ask --to orchestrator --issue 89/)
+      assert.match(briefOf(w.opened().at(-1)), /lntt ask --to orchestrator --issue 89/)
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -191,9 +163,18 @@ describe('lntt worktree start --coordinator', () => {
         since: 'the first start',
       }
       yield* w.putMarker(live)
-      w.state.orcaFails = true
-      assert.strictEqual((yield* w.lntt({ coordinator: true, theme: THEME, issues: [84] })).code, 1)
+      w.host.fails = 'the terminal did not start'
+      assert.notStrictEqual((yield* w.lntt({ coordinator: true, theme: THEME, issues: [84] })).failure, null)
       assert.deepStrictEqual(w.markers(), [live])
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('--approve keeps the children the coordinator may start without asking', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      const r = yield* w.lntt({ coordinator: true, theme: THEME, issues: [84, 89], approve: [89] })
+      assert.strictEqual(r.failure, null, r.err)
+      assert.deepStrictEqual([...(w.approvals.get(THEME) ?? [])], [89])
     }).pipe(Effect.provide(w.layer))
   })
 })
@@ -205,10 +186,11 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
       const w = world()
       return Effect.gen(function* () {
         const r = yield* w.lntt(w.child({ size: 'M' }))
-        assert.strictEqual(r.code, 0, r.err)
-        const [call] = w.creates()
-        assert.strictEqual(flagOf(call, '--model'), 'opus')
-        const brief = flagOf(call, '--prompt') as string
+        assert.strictEqual(r.failure, null, r.err)
+        const [job] = w.opened()
+        assert.deepStrictEqual(job?.agent, { kind: 'claude', model: 'opus', effort: 'high' })
+        assert.strictEqual(job?.parent, 'current')
+        const brief = briefOf(job)
         assert.match(brief, /## The theme\n\nYour neighbours: #89/)
         assert.match(brief, /lntt ask --to orchestrator --issue 89 "#89 ready: /)
         assert.notMatch(brief, /--to coordinator|your coordinator|the coordinator/i)
@@ -217,41 +199,41 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
           branch: marker?.branch,
           issue: 89,
           to: 'orchestrator',
-          worktree: '/orca/feat-89-board-status-released-issues',
+          worktree: '/repo/.worktrees/feat-89-board-status-released-issues',
         })
         assert.match(r.err, /theme release-0-6-1 has no coordinator worktree/)
       }).pipe(Effect.provide(w.layer))
     },
   )
 
-  it.effect('the marker records the worktree by its real path; a host that names no folder leaves it out', () => {
-    const w = world()
-    // A host's folder reached through a symlink, as /tmp is /private/tmp on macOS.
-    const real = Layer.effect(FileSystem.FileSystem)(
-      Effect.map(FileSystem.FileSystem, (fs) => ({
-        ...fs,
-        realPath: (path: string) => Effect.succeed(`/private${path}`),
-      })),
-    )
-    return Effect.gen(function* () {
-      const linked = yield* w.lntt(w.child({ size: 'M' })).pipe(Effect.provide(real.pipe(Layer.provide(w.layer))))
-      assert.strictEqual(linked.code, 0, linked.err)
-      assert.strictEqual(w.markers()[0]?.worktree, '/private/orca/feat-89-board-status-released-issues')
-      w.state.orcaNoPath = true
-      const r = yield* w.lntt(w.child({ size: 'M' }))
-      assert.strictEqual(r.code, 0, r.err)
-      const [marker] = w.markers()
-      assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
-    }).pipe(Effect.provide(w.layer))
-  })
+  it.effect(
+    'the marker records the worktree as the workspaces name it; a host that names no folder leaves it out',
+    () => {
+      const w = world()
+      return Effect.gen(function* () {
+        // A host's folder reached through a symlink, as /tmp is /private/tmp on macOS.
+        w.workspace.folders = {
+          '/repo/.worktrees/feat-89-board-status-released-issues': '/private/repo/.worktrees/feat-89',
+        }
+        const linked = yield* w.lntt(w.child({ size: 'M' }))
+        assert.strictEqual(linked.failure, null, linked.err)
+        assert.strictEqual(w.markers()[0]?.worktree, '/private/repo/.worktrees/feat-89')
+        w.host.noPath = true
+        const r = yield* w.lntt(w.child({ size: 'M' }))
+        assert.strictEqual(r.failure, null, r.err)
+        const [marker] = w.markers()
+        assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
+      }).pipe(Effect.provide(w.layer))
+    },
+  )
 
   it.effect('a marker of the theme that is not the coordinator’s (a child’s, on an issue) is no coordinator', () => {
     const w = world()
     return Effect.gen(function* () {
       yield* w.putMarker({ branch: COORDINATOR_BRANCH, issue: 89, to: 'coordinator', theme: THEME })
       const r = yield* w.lntt(w.child())
-      assert.strictEqual(r.code, 0, r.err)
-      assert.match(flagOf(w.creates()[0], '--prompt') as string, /lntt ask --to orchestrator --issue 89/)
+      assert.strictEqual(r.failure, null, r.err)
+      assert.match(briefOf(w.opened()[0]), /lntt ask --to orchestrator --issue 89/)
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -261,15 +243,15 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
       const w = world()
       return Effect.gen(function* () {
         yield* w.coordinated()
-        yield* w.approved(89)
+        w.approved(89)
         yield* w.lntt(w.child({ workflow: true, prompt: 'Rebase on #84 first.' }))
-        const brief = flagOf(w.creates()[0], '--prompt') as string
+        const brief = briefOf(w.opened()[0])
         assert.match(brief, /^You are working on issue #89/)
         assert.match(brief, /## The theme\n\nYour neighbours: #89/)
         assert.match(brief, /At most 6 agents/)
         assert.ok(brief.endsWith('\n\n## Added at start\n\nRebase on #84 first.\n'), brief)
         yield* w.lntt(w.child())
-        assert.notMatch(flagOf(w.creates()[1], '--prompt') as string, /ultracode|workflow/i)
+        assert.notMatch(briefOf(w.opened()[1]), /ultracode|workflow/i)
       }).pipe(Effect.provide(w.layer))
     },
   )
@@ -278,13 +260,12 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
     const w = world()
     return Effect.gen(function* () {
       yield* w.coordinated()
-      yield* w.approved(89)
+      w.approved(89)
       yield* w.lntt(w.child({ size: 'M', given: { model: 'haiku' } }))
-      assert.strictEqual(flagOf(w.creates()[0], '--model'), 'haiku')
+      assert.strictEqual(w.opened()[0]?.agent?.model, 'haiku')
       const size = yield* w.lntt(w.child({ size: 'XXL' }))
-      assert.strictEqual(size.code, 1)
-      assert.match(size.err, /XS, S, M, L or XL/)
-      assert.strictEqual(w.creates().length, 1)
+      assert.match(size.failure ?? '', /XS, S, M, L or XL/)
+      assert.strictEqual(w.opened().length, 1)
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -293,8 +274,8 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
     return Effect.gen(function* () {
       yield* w.coordinated()
       const r = yield* w.lntt(w.child())
-      assert.strictEqual(r.code, 0, r.err)
-      assert.strictEqual(w.creates().length, 1)
+      assert.strictEqual(r.failure, null, r.err)
+      assert.strictEqual(w.opened().length, 1)
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -312,7 +293,7 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
         message?.question ?? '',
         /^Coordinator release-0-6-1 proposes to start:\n- #89: Board status for released issues \(on origin\/main\)/,
       )
-      assert.deepStrictEqual(w.creates(), [], 'nothing is created while the answer is awaited')
+      assert.deepStrictEqual(w.opened(), [], 'nothing is created while the answer is awaited')
       yield* inBox(answer(message?.id as string, reply))
       yield* TestClock.adjust('100 millis')
       return yield* Fiber.join(starting)
@@ -322,16 +303,15 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
     const w = world()
     return Effect.gen(function* () {
       const r = yield* proposed(w, 'approve')
-      assert.strictEqual(r.code, 0, r.err)
-      assert.strictEqual(w.creates().length, 1)
-      assert.strictEqual(w.fs.text(`${BOX}/approved-${THEME}.txt`), '89\n')
+      assert.strictEqual(r.failure, null, r.err)
+      assert.strictEqual(w.opened().length, 1)
+      assert.deepStrictEqual([...(w.approvals.get(THEME) ?? [])], [89])
       // The same child again: started at once, with no new proposal.
       const again = yield* w.lntt(w.child())
-      assert.strictEqual(again.code, 0, again.err)
-      assert.strictEqual(w.creates().length, 2)
+      assert.strictEqual(again.failure, null, again.err)
+      assert.strictEqual(w.opened().length, 2)
       assert.strictEqual((yield* inBox(pending('orchestrator'))).length, 0)
       assert.notInclude(again.err, 'sent to the orchestrator')
-      assert.strictEqual(w.fs.text(`${BOX}/approved-${THEME}.txt`), '89\n', 'the list is not written again')
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -343,9 +323,9 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
       const w = world()
       return Effect.gen(function* () {
         const r = yield* proposed(w, reply)
-        assert.strictEqual(r.code, 1)
-        assert.include(r.err, `lntt worktree: not approved by the orchestrator: ${reply}`)
-        assert.deepStrictEqual(w.creates(), [])
+        assert.strictEqual(r.failure, `not approved by the orchestrator: ${reply}`)
+        assert.deepStrictEqual(w.opened(), [])
+        assert.strictEqual(w.approvals.get(THEME), undefined)
       }).pipe(Effect.provide(w.layer))
     })
   }
@@ -355,10 +335,9 @@ describe('the marker of who a branch reports to', () => {
   it.effect('is written before the host starts: a start that fails still leaves it', () => {
     const w = world()
     return Effect.gen(function* () {
-      w.state.orcaFails = true
+      w.host.fails = 'the terminal did not start'
       const r = yield* w.lntt({ issues: [89] })
-      assert.strictEqual(r.code, 1)
-      assert.match(r.err, /the terminal did not start/)
+      assert.strictEqual(r.failure, 'the terminal did not start')
       const [marker] = w.markers()
       assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
       assert.match(marker?.branch as string, /^[a-z]+\/89\//)
@@ -370,13 +349,55 @@ describe('the marker of who a branch reports to', () => {
     return Effect.gen(function* () {
       w.state.mailbox = new MailboxFailed({ message: 'the mailbox is not a directory' })
       const r = yield* w.lntt({ issues: [89] })
-      assert.strictEqual(r.code, 0, r.err)
+      assert.strictEqual(r.failure, null, r.err)
       assert.match(
         r.err,
         /^lntt worktree start: could not record who [a-z]+\/89\/\S+ reports to: the mailbox is not a directory$/m,
       )
-      assert.strictEqual(w.creates().length, 1)
+      assert.strictEqual(w.opened().length, 1)
       assert.strictEqual(JSON.parse(r.out).issue, 89)
+    }).pipe(Effect.provide(w.layer))
+  })
+})
+
+describe('the jobs a start hands its host', () => {
+  it.effect('each on its base, asked once per kind; a --base given is used for every issue', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      yield* w.lntt({ issues: [84, 89] })
+      assert.deepStrictEqual(
+        w.opened().map((job) => job.base),
+        ['origin/main', 'origin/main'],
+      )
+      assert.deepStrictEqual(w.bases.asked, ['new'])
+      yield* w.lntt({ issues: [84, 89], base: 'feat/84/x' })
+      assert.deepStrictEqual(
+        w.opened().map((job) => job.base),
+        ['origin/main', 'origin/main', 'origin/feat/84/x', 'origin/feat/84/x'],
+      )
+      assert.deepStrictEqual(w.bases.asked, ['new', 'feat/84/x'])
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('with --no-agent no agent is started: its brief is printed after the line of the worktree', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      const r = yield* w.lntt({ issues: [89], noAgent: true })
+      assert.strictEqual(w.opened()[0]?.agent, null)
+      const [line, ...rest] = r.out.split('\n')
+      assert.strictEqual(JSON.parse(line as string).agent, null)
+      assert.match(rest.join('\n'), /^\nYou are working on issue #89/)
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('plain git starts no agent: the command to start it, in the worktree, comes before the brief', () => {
+    const w = world(CONFIG, 'git')
+    return Effect.gen(function* () {
+      const r = yield* w.lntt({ issues: [89] })
+      assert.strictEqual(w.opened()[0]?.agent, null)
+      assert.notMatch(briefOf(w.opened()[0]), /orca/)
+      const [, , command] = r.out.split('\n')
+      assert.strictEqual(command, 'claude  # in /repo/.worktrees/feat-89-board-status-released-issues')
     }).pipe(Effect.provide(w.layer))
   })
 })
@@ -385,9 +406,9 @@ describe('what stops a start before anything is created', () => {
   it.effect('an issue GitHub cannot read', () => {
     const w = world()
     return Effect.gen(function* () {
-      const missing = yield* w.lntt({ issues: [404] })
-      assert.deepStrictEqual([missing.code, missing.err], [1, 'lntt worktree: gh api issues/404 failed: HTTP 404'])
-      assert.deepStrictEqual(w.creates(), [])
+      const missing = yield* w.lntt({ issues: [89, 404] })
+      assert.match(missing.failure ?? '', /issues\/404 failed: HTTP 404/)
+      assert.deepStrictEqual(w.opened(), [])
     }).pipe(Effect.provide(w.layer))
   })
 
@@ -395,9 +416,8 @@ describe('what stops a start before anything is created', () => {
     const w = world()
     return Effect.gen(function* () {
       const r = yield* w.lntt({ issues: [89], given: { kind: 'opencode', effort: 'high' } })
-      assert.strictEqual(r.code, 1)
-      assert.match(r.err, /opencode takes no effort from the command line/)
-      assert.deepStrictEqual(w.state.orca, [])
+      assert.match(r.failure ?? '', /opencode takes no effort from the command line/)
+      assert.deepStrictEqual(w.opened(), [])
     }).pipe(Effect.provide(w.layer))
   })
 })

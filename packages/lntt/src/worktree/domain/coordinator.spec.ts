@@ -1,21 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, it } from '@effect/vitest'
-import * as Effect from 'effect/Effect'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import {
-  agentFor,
-  approvals,
-  approve,
-  type Config,
-  childBrief,
-  coordinatorBrief,
-  gateOf,
-  isApproval,
-} from './coordinator.ts'
-import type { Templates } from './hosts.ts'
+import { childBrief, coordinatorBrief, type Templates } from './brief.ts'
+import { agentFor, type Config, gateOf, isApproval } from './coordinator.ts'
 
 // The templates lntt ships in agents/, as the command reads them.
-const AGENTS = new URL('../../agents/', import.meta.url)
+const AGENTS = new URL('../../../agents/', import.meta.url)
 const T: Templates = Object.fromEntries(
   readdirSync(AGENTS)
     .filter((name) => name.endsWith('.md'))
@@ -96,52 +85,6 @@ describe('the gate', () => {
     ])
       assert.ok(!isApproval(no), no)
   })
-})
-
-describe('the approved issues', () => {
-  const DIR = '/repo/.git/lntt-messages'
-  const fs = () => memoryFileSystem({ dirs: ['/repo/.git'] })
-
-  it.effect('are written whole: no temporary file is left, and a hand-edited CRLF file is read', () => {
-    const files = fs()
-    return Effect.gen(function* () {
-      yield* approve(DIR, 'alpha', [89])
-      assert.deepStrictEqual([...files.files.keys()], [`${DIR}/approved-alpha.txt`])
-      yield* files.put(`${DIR}/approved-beta.txt`, '5\r\n6\r\n')
-      assert.deepStrictEqual([...(yield* approvals(DIR, 'beta'))], [5, 6])
-    }).pipe(Effect.provide(files.layer))
-  })
-
-  it.effect('a theme that is not a slug is refused', () =>
-    Effect.gen(function* () {
-      for (const theme of ['../x', 'a/b', 'a.b', 'A', '', 'a-', '-a', 'a--b']) {
-        const error = yield* Effect.flip(approve(DIR, theme, [1]))
-        assert.match(error.message, /not a slug/, theme)
-      }
-    }).pipe(Effect.provide(fs().layer)),
-  )
-
-  it.effect('skip lines that are not issue numbers', () => {
-    const files = fs()
-    return Effect.gen(function* () {
-      yield* files.put(`${DIR}/approved-alpha.txt`, '89\n\n0\n-3\nabc\n111\n')
-      assert.deepStrictEqual([...(yield* approvals(DIR, 'alpha'))], [89, 111])
-    }).pipe(Effect.provide(files.layer))
-  })
-
-  it.effect('are kept per theme, in the shared mailbox directory', () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual([...(yield* approvals(DIR, 'alpha'))], [])
-      yield* approve(DIR, 'alpha', [89, 111])
-      yield* approve(DIR, 'alpha', [111, 117])
-      yield* approve(DIR, 'beta', [5])
-      assert.deepStrictEqual(
-        [...(yield* approvals(DIR, 'alpha'))].sort((a, b) => a - b),
-        [89, 111, 117],
-      )
-      assert.deepStrictEqual([...(yield* approvals(DIR, 'beta'))], [5])
-    }).pipe(Effect.provide(fs().layer)),
-  )
 })
 
 const VALUES = {

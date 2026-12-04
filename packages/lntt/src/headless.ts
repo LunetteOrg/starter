@@ -3,7 +3,7 @@
 // several agents and providers the same question. One process per question; a
 // conversation goes on by resuming its session, which the agent keeps on disk.
 
-import type { Agent } from './worktree.ts'
+import type { Agent } from './worktree/domain/agent.ts'
 
 export interface Invocation {
   command: string

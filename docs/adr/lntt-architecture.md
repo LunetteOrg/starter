@@ -95,8 +95,8 @@ src/
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
 nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
-`live.ts`, the area's adapters already put together (`lntt review` and `lntt worktree start` the
-mailbox, `lntt check` what `lntt sync` writes).
+`live.ts`, the area's adapters already put together (`lntt review` the mailbox and the
+worktree's lock, `lntt check` what `lntt sync` writes).
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table

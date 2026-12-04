@@ -2,15 +2,21 @@ import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
+import * as Path from 'effect/Path'
 import * as PlatformError from 'effect/PlatformError'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { run, type Start, type Steps, startGit, startHerdr } from './hosts.ts'
-import { runSteps } from './steps.ts'
+import { Git } from '../../platform/git.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import type { Start } from '../domain/start.ts'
+import { Host } from '../ports/host.ts'
+import { HostGit } from './host.ts'
+import { run, type Steps, startHerdr } from './host-steps.ts'
+import { runSteps } from './steps-driver.ts'
+import { WorkspaceGitWorktree } from './workspace-git.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -71,6 +77,17 @@ const START: Start = {
   brief: 'BRIEF',
 }
 
+// Plain git, HostGit on git's worktrees: what it runs goes through the spawner of `tools`.
+const startGit = (job: Start) =>
+  Effect.flatMap(Host, (host) => host.open(job)).pipe(
+    Effect.provide(
+      HostGit.pipe(
+        Layer.provide(WorkspaceGitWorktree),
+        Layer.provide(Layer.mergeAll(Git.memory({ commonDir: Effect.succeed('/repo/.git') }), Path.layer)),
+      ),
+    ),
+  )
+
 function* one(command: string, args: string[]): Steps<string> {
   return yield* run(command, args)
 }
@@ -108,7 +125,7 @@ describe('the steps on Effect', () => {
       const t = tools({ bash: { out: 'installing\nready\n' } })
       return Effect.gen(function* () {
         yield* t.fs.put('/repo/.worktrees/feat-78-start-agent/orca.yaml', 'scripts:\n  setup: |\n    pnpm install\n')
-        const started = yield* runSteps(startGit(START))
+        const started = yield* startGit(START)
         assert.deepStrictEqual(started, {
           host: 'git',
           issue: 78,
@@ -128,11 +145,31 @@ describe('the steps on Effect', () => {
   it.effect('a setup that fails stops the start; a worktree with no orca.yaml has none', () => {
     const t = tools({ bash: { code: 1 } })
     return Effect.gen(function* () {
-      yield* runSteps(startGit({ ...START, branch: 'feat/79/other' }))
+      yield* startGit({ ...START, branch: 'feat/79/other' })
       assert.strictEqual(t.calls.length, 1, 'no setup without orca.yaml')
       yield* t.fs.put('/repo/.worktrees/feat-78-start-agent/orca.yaml', 'scripts:\n  setup: exit 1\n')
-      const error = yield* Effect.flip(runSteps(startGit(START)))
+      const error = yield* Effect.flip(startGit(START))
       assert.strictEqual(error.message, 'the setup in /repo/.worktrees/feat-78-start-agent failed (exit 1)')
+    }).pipe(Effect.provide(t.layer))
+  })
+
+  it.effect('plain git reports the parent it was given, and a coordinator has no issue', () =>
+    Effect.gen(function* () {
+      const coordinator = yield* startGit({ ...START, issue: null, branch: 'chore/no-issue/t' })
+      assert.strictEqual(coordinator.issue, null)
+      assert.ok(!('parent' in coordinator))
+      assert.strictEqual((yield* startGit({ ...START, parent: 'current' })).parent, 'current')
+    }).pipe(Effect.provide(tools().layer)),
+  )
+
+  it.effect('a worktree git refuses stops the start, with git’s reason', () => {
+    const t = tools({
+      'git worktree add': { err: "fatal: a branch named 'feat/78/start-agent' already exists", code: 128 },
+    })
+    return Effect.gen(function* () {
+      const error = yield* Effect.flip(startGit(START))
+      assert.strictEqual(error.message, "git worktree add: fatal: a branch named 'feat/78/start-agent' already exists")
+      assert.strictEqual(t.calls.length, 1, 'no setup')
     }).pipe(Effect.provide(t.layer))
   })
 

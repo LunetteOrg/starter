@@ -5,11 +5,17 @@ import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
+import { ChildProcessSpawner } from 'effect/process'
 import * as TestClock from 'effect/testing/TestClock'
 import { Git } from '../../platform/git.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import { Workspace } from '../ports/workspace.ts'
 import { GUARD_MS, liveWorktrees, WorkspaceGitWorktree } from './workspace-git.ts'
+
+// The slots run no process: a spawner that is asked fails the spec.
+const noProcess = Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
+  ChildProcessSpawner.make((command) => Effect.die(`a process was started: ${command._tag}`)),
+)
 
 const MAIN = '/repo'
 const LINKED = '/work/a'
@@ -36,7 +42,9 @@ function world(at: string, files: Record<string, string> = {}) {
   const slot = Effect.gen(function* () {
     for (const [path, text] of Object.entries(files)) yield* fs.put(path, text)
     return yield* (yield* Workspace).slot
-  }).pipe(Effect.provide(WorkspaceGitWorktree.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git)))))
+  }).pipe(
+    Effect.provide(WorkspaceGitWorktree.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git, noProcess)))),
+  )
   return { fs, slot, listed, live }
 }
 

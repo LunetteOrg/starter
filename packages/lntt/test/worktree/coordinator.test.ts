@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/lntt.ts')
+const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
 const ISSUES: Record<string, { title: string; labels: { name: string }[] }> = {
   '84': { title: 'Coordinator mode: a theme parent delegates', labels: [{ name: 'enhancement' }] },

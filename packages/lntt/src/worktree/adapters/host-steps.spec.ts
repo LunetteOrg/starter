@@ -1,22 +1,9 @@
 import { assert, describe, it } from '@effect/vitest'
-import { AGENT_FILES } from '../testing/templates.ts'
-import {
-  agentArgs,
-  type BriefValues,
-  drive,
-  renderBrief as fillBrief,
-  startGit as gitSteps,
-  startHerdr as herdrSteps,
-  startOrca as orcaSteps,
-  type Start,
-  type Started,
-  shellLaunch,
-  toolFailure,
-  worktreeHost,
-} from './hosts.ts'
+import type { Start, Started } from '../domain/start.ts'
+import { drive, startHerdr as herdrSteps, startOrca as orcaSteps } from './host-steps.ts'
 
 // The adapters' steps, run through `drive` with a runner that records each call: what each host
-// is asked, in order. `lntt worktree start` runs the same steps on Effect (src/worktree/steps.ts).
+// is asked, in order. The Host adapters run the same steps on Effect (./steps-driver.ts).
 
 interface Runner {
   run(command: string, args: string[], opts?: { cwd?: string }): string
@@ -36,59 +23,6 @@ const steps =
 
 const startOrca = steps(orcaSteps)
 const startHerdr = steps(herdrSteps)
-const startGit = steps(gitSteps)
-
-// The brief of a plain issue, from `template` or the shipped agents/brief.md.
-const renderBrief = (template: string | undefined, values: BriefValues) => fillBrief(AGENT_FILES, template, values)
-
-describe('the host that creates the worktree', () => {
-  it('Orca, Herdr, or plain git', () => {
-    assert.strictEqual(worktreeHost({ TERM_PROGRAM: 'Orca', ORCA_WORKTREE_ID: 'x' }), 'orca')
-    assert.strictEqual(worktreeHost({ HERDR_ENV: '1' }), 'herdr')
-    assert.strictEqual(worktreeHost({}), 'git')
-  })
-
-  it('hosts that cannot create worktrees fall back to git', () => {
-    assert.strictEqual(worktreeHost({ TERM_PROGRAM: 'waveterm' }), 'git')
-    assert.strictEqual(worktreeHost({ CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }), 'git')
-  })
-
-  it('nested: Herdr running in an Orca terminal is the innermost, so Herdr creates it', () => {
-    assert.strictEqual(worktreeHost({ TERM_PROGRAM: 'Orca', ORCA_WORKTREE_ID: 'x', HERDR_ENV: '1' }), 'herdr')
-  })
-})
-
-describe('the brief', () => {
-  it('fills the issue, title, branch and worktree into the template', () => {
-    const brief = renderBrief('#{{issue}} {{title}} on {{branch}} in {{worktree}}', {
-      issue: 78,
-      title: 'Start an agent',
-      branch: 'feat/78/start-agent',
-      worktree: '/w',
-    })
-    assert.strictEqual(brief, '#78 Start an agent on feat/78/start-agent in /w')
-  })
-
-  it('the shipped template names the stop point and the friction return', () => {
-    const brief = renderBrief(undefined, { issue: 78, title: 'T', branch: 'feat/78/t', worktree: '/w' })
-    assert.match(brief, /#78/)
-    assert.match(brief, /draft/)
-    assert.match(brief, /no merge/i)
-    assert.match(brief, /gh pr ready/)
-    assert.match(brief, /friction/i)
-    assert.match(brief, /\/w/)
-    assert.notMatch(brief, /\{\{/)
-  })
-
-  it('the shipped template routes every wait to the orchestrator, with the issue', () => {
-    const brief = renderBrief(undefined, { issue: 78, title: 'T', branch: 'feat/78/t', worktree: '/w' })
-    assert.match(brief, /## Every wait goes through the mailbox/)
-    assert.match(brief, /`pnpm exec lntt ask --to orchestrator --issue 78 "<…>"`/)
-    assert.match(brief, /1Password/)
-    assert.match(brief, /`pnpm exec lntt ask --wait <id>`/)
-    assert.match(brief, /re-read your mailbox:\n`pnpm exec lntt inbox --as child --issue 78`/)
-  })
-})
 
 // Records every call; answers from a table keyed by the command and its first arguments.
 function recorder(answers: Record<string, string> = {}) {
@@ -257,39 +191,6 @@ describe('Orca starts the agent in a terminal', () => {
     startOrca({ ...START, agent: { kind: 'codex', model: 'gpt-6' } }, runner)
     assert.ok(calls.some((c) => c.startsWith('orca orchestration worker-start')))
     assert.ok(calls.every((c) => !c.includes('--surface')))
-  })
-})
-
-describe('the agent arguments', () => {
-  it('model and effort, as each agent spells them', () => {
-    assert.deepStrictEqual(agentArgs({ kind: 'claude', model: 'sonnet', effort: 'high' }), [
-      '--model',
-      'sonnet',
-      '--effort',
-      'high',
-    ])
-    assert.deepStrictEqual(agentArgs({ kind: 'codex', model: 'gpt-6', effort: 'xhigh' }), [
-      '--model',
-      'gpt-6',
-      '-c',
-      'model_reasoning_effort="xhigh"',
-    ])
-    assert.deepStrictEqual(agentArgs({ kind: 'claude' }), [])
-  })
-
-  it('what the agent cannot take is an error, not a silent drop', () => {
-    assert.throws(() => agentArgs({ kind: 'opencode', effort: 'high' }), /opencode/)
-    assert.throws(() => agentArgs({ kind: 'pi', effort: 'high' }), /pi/)
-  })
-
-  it('opencode takes its model through its inline configuration, on a standalone server', () => {
-    assert.strictEqual(
-      shellLaunch({ kind: 'opencode', model: 'opencode/deepseek-v4.1-flash-free' }),
-      `OPENCODE_CONFIG_CONTENT='{"model":"opencode/deepseek-v4.1-flash-free"}' opencode --standalone`,
-    )
-    assert.strictEqual(shellLaunch({ kind: 'opencode' }), null)
-    assert.strictEqual(shellLaunch({ kind: 'claude', model: 'sonnet' }), null)
-    assert.throws(() => shellLaunch({ kind: 'opencode', model: "x'; rm -rf ~" }), /provider\/model/)
   })
 })
 
@@ -472,36 +373,6 @@ describe('Herdr', () => {
   })
 })
 
-describe('a tool that refuses', () => {
-  it('the reason Orca writes in its JSON reply, not "Command failed"', () => {
-    const stdout = JSON.stringify({
-      ok: false,
-      error: { code: 'invalid_argument', message: 'Agent claude model haiku does not support effort low.' },
-    })
-    assert.strictEqual(
-      toolFailure('orca', ['worktree', 'create', '--name', 'x'], stdout, ''),
-      'orca worktree create: Agent claude model haiku does not support effort low.',
-    )
-  })
-
-  it('JSON with no message falls back to what was printed', () => {
-    assert.strictEqual(
-      toolFailure('orca', ['a', 'b'], '{"ok":false}', 'stderr says why'),
-      'orca a b: {"ok":false} stderr says why',
-    )
-    assert.strictEqual(toolFailure('orca', ['a', 'b'], 'null', ''), 'orca a b: null')
-  })
-
-  it('otherwise the last lines of what it printed', () => {
-    assert.strictEqual(toolFailure('git', ['x', 'y'], '', '1\n2\n3\n4\n5'), 'git x y: 3 4 5')
-    assert.strictEqual(
-      toolFailure('herdr', ['pane', 'run'], '', 'boom\nno such pane\n'),
-      'herdr pane run: boom no such pane',
-    )
-    assert.strictEqual(toolFailure('git', ['worktree', 'add'], '', ''), 'git worktree add failed')
-  })
-})
-
 describe('an Orca that cannot say what it takes', () => {
   it('Orca whose help says nothing on stdout cannot say what it takes', () => {
     const { runner } = recorder({ 'orca worktree create --help': '' })
@@ -543,16 +414,12 @@ describe('a coordinator’s worktree and its children', () => {
     assert.ok(more.some((c) => c.includes('--objective lntt worktree start Theme t')))
   })
 
-  it('Herdr and git report the parent they were given, and a coordinator has no issue', () => {
+  it('Herdr reports the parent it was given, and a coordinator has no issue', () => {
     const { runner } = recorder({
       'herdr worktree create': JSON.stringify({ result: { pane: { pane_id: 'w2:p1' } } }),
     })
     const herdr = startHerdr({ ...CHILD }, runner, () => null)
     assert.strictEqual(herdr.parent, 'current')
     assert.strictEqual(startHerdr({ ...COORDINATOR, agent: null }, runner, () => null).issue, null)
-    const git = startGit({ ...COORDINATOR, agent: null }, recorder().runner, () => null)
-    assert.strictEqual(git.issue, null)
-    assert.ok(!('parent' in git))
-    assert.strictEqual(startGit({ ...CHILD, agent: null }, recorder().runner, () => null).parent, 'current')
   })
 })

@@ -8,7 +8,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SpawnerLive } from '../src/platform/process.ts'
 import { HostEnv, orcaSubagents, subagentEvent } from '../src/review/orca.ts'
-import { type Start, startOrca } from '../src/worktree/hosts.ts'
+import { startOrca } from '../src/worktree/adapters/host-steps.ts'
+import type { Start } from '../src/worktree/domain/start.ts'
 import {
   background,
   collect,

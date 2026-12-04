@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { fill } from '../src/template.ts'
+import { fill } from '../src/worktree/domain/template.ts'
 
 describe('fill', () => {
   test('replaces every placeholder in one pass: a value holding braces is not read again', () => {

@@ -195,10 +195,10 @@ This section describes the areas whose code has not yet taken the shape of
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the
   step it needs (a tool to run, a setup script, a pause, a file, the PATH, the files changed, a
-  CircleCI configuration processed) and receives its result: the worktree adapters of `lntt
-  worktree start` (`packages/lntt/src/worktree/hosts.ts`) and the loaders of `lntt ci local`
+  CircleCI configuration processed) and receives its result: the host adapters of `lntt
+  worktree start` (`packages/lntt/src/worktree/adapters/host-steps.ts`) and the loaders of `lntt ci local`
   (`packages/lntt/src/ci/asks.ts`). A driver on Effect runs it over the spawner, the Clock, the
-  FileSystem and Git (`packages/lntt/src/worktree/steps.ts`, `packages/lntt/src/ci/host.ts`); a step
+  FileSystem and Git (`packages/lntt/src/worktree/adapters/steps-driver.ts`, `packages/lntt/src/ci/host.ts`); a step
   that fails is thrown into the generator, so an adapter catches what it expects as plain code
   does, and what it throws is the command's tagged error. A spec drives the same generator over
   answers of its own.

@@ -11,8 +11,9 @@ import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SpawnerLive } from '../src/platform/process.ts'
-import { drive as driveSteps, type Start, type Started, type startOrca } from '../src/worktree/hosts.ts'
-import { runSteps } from '../src/worktree/steps.ts'
+import { drive as driveSteps, type startOrca } from '../src/worktree/adapters/host-steps.ts'
+import { runSteps } from '../src/worktree/adapters/steps-driver.ts'
+import type { Start, Started } from '../src/worktree/domain/start.ts'
 
 export type Tool = 'orca' | 'herdr' | 'claude' | 'opencode'
 
@@ -56,7 +57,7 @@ export function drive(adapter: Adapter, start: Start, runner: Runner): Started {
   })
 }
 
-// An adapter on the machine, as `lntt worktree start` runs it (src/worktree/steps.ts): the real
+// An adapter on the machine, as `lntt worktree start` runs it (src/worktree/adapters/steps-driver.ts): the real
 // tools, the worktree's own orca.yaml setup. A step that fails rejects with its message.
 export function onMachine(adapter: Adapter, start: Start): Promise<Started> {
   return Effect.runPromise(

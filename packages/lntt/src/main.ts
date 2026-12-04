@@ -1,7 +1,7 @@
 // lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
 // every area's command composed under `lntt`, and the exit codes of the lntt command
-// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `check`, `review`,
-// `worktree` and `ci`, whose areas have not yet taken that record's shape.
+// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `check`, `review`
+// and `ci`, whose areas have not yet taken that record's shape.
 //
 // Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
 // together) exits 2, after effect/cli or the command has printed it; an expected failure of an area
@@ -34,10 +34,11 @@ import { retro } from './retro/cli/retro.ts'
 import { runCommand } from './run-command.ts'
 import { syncCommands } from './sync/cli/sync.ts'
 import { env } from './worktree/cli/env.ts'
+import { worktree } from './worktree/cli/worktree.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, ...messages, env, pr, refs, retro, ...syncCommands]),
+  Command.withSubcommands([board, branch, ...config, ...messages, env, pr, refs, retro, ...syncCommands, worktree]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,

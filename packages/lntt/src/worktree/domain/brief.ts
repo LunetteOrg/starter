@@ -1,108 +1,44 @@
-// Coordinator mode: a theme's parent worktree delegates each issue to a child worktree and writes
-// no code. This module holds what lntt decides for it: the model of each role, the gate on
-// starting a child, and the two briefs, as plain functions over the templates; and the list of the
-// children a person approved, on Effect's FileSystem. Starting the worktrees is
-// src/worktree/start.ts; the questions between the agents are src/messages/.
+// The briefs an agent is started with, filled from lntt's agents/*.md: a plain issue's, a child's
+// of a theme, a coordinator's, and the instructions of one's own `--prompt` adds after them.
 
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Random from 'effect/Random'
-import { MailboxFailed } from '../messages/ports/mailbox.ts'
-import { fill } from '../template.ts'
-import { type Agent, type Templates, template, waitingSection } from './hosts.ts'
+import { type Config, gateOf, SIZES, type StartAgent } from './coordinator.ts'
+import { fill } from './template.ts'
 
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const
-export type Size = (typeof SIZES)[number]
-export type Gate = 'propose' | 'free'
+// The templates of the briefs, by file name in agents/ (brief.md, waiting.md, …).
+export type Templates = Record<string, string>
 
-interface StartAgent {
-  kind?: string
-  model?: string
-  effort?: string
+export const template = (templates: Templates, name: string) => {
+  const text = templates[name]
+  if (text === undefined) throw new Error(`no template ${name} in lntt's agents/`)
+  return text
 }
 
-interface CoordinatorSection {
-  gate?: Gate
-  models?: { coordinator?: StartAgent; children?: Partial<Record<Size, StartAgent>> }
+// How a child routes every wait through the mailbox: to its coordinator with a theme, to the
+// orchestrator otherwise; its issue tags the topic either way.
+export function waitingSection(templates: Templates, issue: number, theme?: string): string {
+  const to = theme ? `--to coordinator --theme ${theme}` : '--to orchestrator'
+  const ask = `pnpm exec lntt ask ${to} --issue ${issue}`
+  return fill(template(templates, 'waiting.md'), { ask, issue }).trimEnd()
 }
 
-export type Config = { coordinator?: CoordinatorSection }
-
-export function gateOf(config: Config): Gate {
-  return config.coordinator?.gate ?? 'propose'
+export interface BriefValues {
+  issue: number
+  title: string
+  branch: string
+  worktree: string
 }
 
-// The agent a role runs on: the configuration's entry for the role (a child's by Size), each field
-// overridden by what the command line gave.
-export function agentFor(
-  config: Config,
-  who: { role: 'coordinator' } | { role: 'child'; size?: string },
-  given: Partial<Agent>,
-): Agent {
-  const models = config.coordinator?.models
-  let configured: StartAgent | undefined
-  if (who.role === 'coordinator') configured = models?.coordinator
-  else if (who.size !== undefined) {
-    if (!(SIZES as readonly string[]).includes(who.size)) {
-      throw new Error(`--size is ${SIZES.slice(0, -1).join(', ')} or ${SIZES.at(-1)}, not ${who.size}`)
-    }
-    configured = models?.children?.[who.size as Size]
-  }
-  const merged = { ...configured, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) }
-  const { kind = 'claude', model, effort } = merged as StartAgent
-  return { kind, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
-}
-
-// A proposal is approved by an answer that is one of these words: "yes, but not #84" approves
-// nothing.
-export function isApproval(answer: string): boolean {
-  return /^\s*(approve|approved|yes|ok)[.!]?\s*$/i.test(answer)
-}
-
-// The children a person approved for a theme, kept next to the mailbox they were approved through.
-// No lntt command lets a coordinator add to it; one that writes the file itself is outside what the
-// gate can stop (docs/adr/coordinator-mode.md).
-export const approvedFile = (root: string, theme: string) => {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(theme)) throw new Error(`the theme ${theme} is not a slug`)
-  return `${root}/approved-${theme}.txt`
-}
-
-// The issues a list holds: one number a line, anything else skipped (a hand-edited CRLF file too).
-export const approvedIn = (text: string): Set<number> =>
-  new Set(
-    text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => /^[1-9]\d*$/.test(line))
-      .map(Number),
-  )
-
-const plainly = <A>(run: () => A) =>
-  Effect.try({
-    try: run,
-    catch: (error) => new MailboxFailed({ message: error instanceof Error ? error.message : String(error) }),
+// The brief of a plain issue, from `brief` or the shipped brief.md; a child of a coordinator gets
+// childBrief (src/worktree/coordinator.ts).
+export function renderBrief(templates: Templates, brief: string | undefined, values: BriefValues): string {
+  return fill(brief ?? template(templates, 'brief.md'), {
+    theme: '',
+    reporting: '',
+    workflow: '',
+    waiting: waitingSection(templates, values.issue),
+    ...values,
   })
-
-export const approvals = Effect.fnUntraced(function* (root: string, theme: string) {
-  const file = yield* plainly(() => approvedFile(root, theme))
-  const text = yield* (yield* FileSystem.FileSystem).readFileString(file).pipe(Effect.option)
-  return text._tag === 'Some' ? approvedIn(text.value) : new Set<number>()
-})
-
-// Adds to a theme's list, whole or not at all: a concurrent reader never sees half a list.
-export const approve = Effect.fnUntraced(function* (root: string, theme: string, issues: number[]) {
-  const fs = yield* FileSystem.FileSystem
-  const file = yield* plainly(() => approvedFile(root, theme))
-  yield* fs.makeDirectory(root, { recursive: true })
-  const all = new Set([...(yield* approvals(root, theme)), ...issues])
-  const scratch = `${file}.${(yield* Random.next).toString(36).slice(2)}.tmp`
-  yield* fs
-    .writeFileString(scratch, `${[...all].join('\n')}\n`)
-    .pipe(
-      Effect.andThen(fs.rename(scratch, file)),
-      Effect.ensuring(fs.remove(scratch, { force: true }).pipe(Effect.ignore)),
-    )
-})
+}
 
 function describeAgent(agent: StartAgent): string {
   const what = [agent.kind && agent.kind !== 'claude' ? agent.kind : null, agent.model ?? 'default']
@@ -205,4 +141,10 @@ export function childBrief(
     waiting: waitingSection(templates, v.issue, coordinated ? options.theme : undefined),
     workflow: options.workflow ? template(templates, 'workflow.md').trimEnd() : '',
   })
+}
+
+// --prompt: instructions of one's own, after the whole brief.
+export function withPrompt(brief: string, prompt: string | undefined): string {
+  if (!prompt?.trim()) return brief
+  return `${brief.trimEnd()}\n\n## Added at start\n\n${prompt.trim()}\n`
 }

@@ -1,55 +1,17 @@
-// Starting an agent on an issue in its own worktree, on the host the session runs in. The steps
-// are the same everywhere (the branch name from `lntt branch`, the setup orca.yaml declares, the
-// brief from agents/brief.md); each host gets a small adapter for the calls it understands.
+// The host adapters' steps: Orca and Herdr create a worktree, run its setup and start an agent on
+// it, each through the calls its CLI understands; the setup a worktree's orca.yaml declares is the
+// same steps on every host. The branch name, the brief and the agent come from the use case
+// (../app/start.ts); the rules of an agent's flags are ../domain/agent.ts.
 //
 // The adapters are plain: each is a generator that yields the step it needs (a tool to run, a
 // script to run, a pause, the setup of a worktree) and receives its result, so it reaches nothing
-// itself. The driver on Effect runs them over the spawner, the Clock and the FileSystem, as `lntt
-// worktree start` does (src/worktree/steps.ts); a spec drives them over answers of its own (`drive`).
-// A step that fails is thrown into the generator, so an adapter catches what it expects (untrack)
-// as plain code would.
+// itself. The driver on Effect runs them over the spawner, the Clock and the FileSystem
+// (./steps-driver.ts); a spec drives them over answers of its own (`drive`). A step that fails is
+// thrown into the generator, so an adapter catches what it expects (untrack) as plain code would.
 
 import { parse } from 'yaml'
-import { fill } from '../template.ts'
-
-export type WorktreeHost = 'orca' | 'herdr' | 'git'
-
-type Env = Record<string, string | undefined>
-
-export interface Start {
-  // Null for a coordinator's own worktree, which is on no issue.
-  issue: number | null
-  title: string
-  branch: string
-  base: string
-  // The agent to launch, or null to leave it to the person.
-  agent: Agent | null
-  // The main checkout: plain git and Herdr put worktrees under <root>/.worktrees/.
-  root: string
-  brief: string
-  // The coordinator's worktree, as the host selects it. Orca draws the lineage from it; Herdr and
-  // plain git have none, and the child reaches its coordinator through the mailbox.
-  parent?: string
-}
-
-// kind: the agent CLI (claude, codex, opencode, …), as Orca's --agent and Herdr's --kind name it.
-// model and effort: left to the agent's own configuration when absent.
-export interface Agent {
-  kind: string
-  model?: string
-  effort?: string
-}
-
-export interface Started {
-  host: WorktreeHost
-  issue: number | null
-  branch: string
-  path: string | null
-  // How to reach the agent: Orca's terminal handle or dispatch id, Herdr's agent name or pane.
-  agent: string | null
-  // The coordinator's worktree, for a child started under one.
-  parent?: string
-}
+import { type Agent, agentArgs, flat, shellLaunch } from '../domain/agent.ts'
+import type { Start, Started } from '../domain/start.ts'
 
 // What an adapter asks of its driver, and what it gets back: `run` a tool's stdout, trimmed (a
 // tool that refuses throws); `shell` runs a script in a directory and fails when it does; `sleep`
@@ -75,101 +37,16 @@ function* setupFor(worktree: string): Steps<string | null> {
   return (yield { kind: 'setup', worktree }) as string | null
 }
 
-// The innermost host creates the worktree. Herdr runs inside a terminal, so an Orca terminal can
-// hold a Herdr session (both sets of variables present) and never the other way round. Wave and
-// Claude desktop create no worktrees: plain git.
-export function worktreeHost(env: Env): WorktreeHost {
-  if (env.HERDR_ENV === '1') return 'herdr'
-  if (env.TERM_PROGRAM === 'Orca' || env.ORCA_WORKTREE_ID) return 'orca'
-  return 'git'
-}
-
-// The templates of the briefs, by file name in agents/ (brief.md, waiting.md, …).
-export type Templates = Record<string, string>
-
-export const template = (templates: Templates, name: string) => {
-  const text = templates[name]
-  if (text === undefined) throw new Error(`no template ${name} in lntt's agents/`)
-  return text
-}
-
-// How a child routes every wait through the mailbox: to its coordinator with a theme, to the
-// orchestrator otherwise; its issue tags the topic either way.
-export function waitingSection(templates: Templates, issue: number, theme?: string): string {
-  const to = theme ? `--to coordinator --theme ${theme}` : '--to orchestrator'
-  const ask = `pnpm exec lntt ask ${to} --issue ${issue}`
-  return fill(template(templates, 'waiting.md'), { ask, issue }).trimEnd()
-}
-
-export interface BriefValues {
-  issue: number
-  title: string
-  branch: string
-  worktree: string
-}
-
-// The brief of a plain issue, from `brief` or the shipped brief.md; a child of a coordinator gets
-// childBrief (src/worktree/coordinator.ts).
-export function renderBrief(templates: Templates, brief: string | undefined, values: BriefValues): string {
-  return fill(brief ?? template(templates, 'brief.md'), {
-    theme: '',
-    reporting: '',
-    workflow: '',
-    waiting: waitingSection(templates, values.issue),
-    ...values,
-  })
+// The setup the worktree at `path` declares, run in it: the same on every host.
+export function* setUp(path: string): Steps<void> {
+  const setup = yield* setupFor(path)
+  if (setup) yield* shell(setup, path)
 }
 
 // The setup a worktree's orca.yaml declares, null for none.
 export function setupOf(text: string): string | null {
   const setup = (parse(text) as { scripts?: { setup?: unknown } } | null)?.scripts?.setup
   return typeof setup === 'string' && setup.trim() !== '' ? setup : null
-}
-
-// Model and effort as each agent CLI takes them on its interactive command line (Herdr, the
-// command printed for plain git). What the agent has no flag for is an error: dropping it would
-// launch a different agent than the one asked for.
-export function agentArgs(agent: Agent): string[] {
-  // opencode's model goes through its configuration: shellLaunch.
-  if (agent.kind === 'opencode' && !agent.effort) return []
-  const args = agent.model ? ['--model', agent.model] : []
-  if (!agent.effort) return args
-  if (agent.kind === 'claude') return [...args, '--effort', agent.effort]
-  if (agent.kind === 'codex') return [...args, '-c', `model_reasoning_effort="${agent.effort}"`]
-  throw new Error(`${agent.kind} takes no effort from the command line; drop --effort or set it in its configuration`)
-}
-
-// opencode's interface has no model flag; its configuration has one, inline through
-// OPENCODE_CONFIG_CONTENT, which only a standalone server reads (the shared background service
-// ignores it). Such a start is a shell command, not an executable with arguments. Null for an
-// agent that starts with plain arguments.
-export function shellLaunch(agent: Agent): string | null {
-  if (agent.kind !== 'opencode' || !agent.model) return null
-  if (!/^[\w.:-]+\/[\w.:/-]+$/.test(agent.model)) throw new Error(`opencode model ${agent.model} is not provider/model`)
-  return `OPENCODE_CONFIG_CONTENT='${JSON.stringify({ model: agent.model })}' opencode --standalone`
-}
-
-// A branch name as one path segment: Orca's worktree name, Herdr's label, the folder.
-export function flat(branch: string): string {
-  return branch.replace(/\//g, '-')
-}
-
-// Why a tool refused, for the person: the message Orca writes in its JSON reply, else the last
-// lines it printed.
-export function toolFailure(command: string, args: string[], stdout: string, stderr: string): string {
-  const what = [command, ...args.slice(0, 2)].join(' ')
-  try {
-    const message = (JSON.parse(stdout) as { error?: { message?: string } }).error?.message
-    if (message) return `${what}: ${message}`
-  } catch {}
-  const tail = `${stdout}\n${stderr}`.trim().split('\n').slice(-3).join(' ').trim()
-  return tail ? `${what}: ${tail}` : `${what} failed`
-}
-
-// A refusal with the exit code when the tool said nothing of its own.
-export function refusal(command: string, args: string[], stdout: string, stderr: string, code: number | string) {
-  const why = toolFailure(command, args, stdout, stderr)
-  return why.endsWith(' failed') ? `${why} (exit ${code})` : why
 }
 
 // What `orca worktree create` lists in its help. A tuned agent needs it to say whether Orca takes
@@ -247,8 +124,7 @@ function* orcaWorktree(start: Start): Steps<string> {
   args.push('--base-branch', start.base, '--setup', 'skip', '--json')
   const path = find(json(yield* run('orca', args)), 'path')
   if (typeof path !== 'string') throw new Error('orca worktree create returned no path')
-  const setup = yield* setupFor(path)
-  if (setup) yield* shell(setup, path)
+  yield* setUp(path)
   return path
 }
 
@@ -376,8 +252,7 @@ export function* startHerdr(start: Start): Steps<Started> {
     '--no-focus',
   ])
   yield* untrack(start)
-  const setup = yield* setupFor(path)
-  if (setup) yield* shell(setup, path)
+  yield* setUp(path)
   if (!start.agent)
     return { host: 'herdr', issue: start.issue, branch: start.branch, path, agent: null, ...parentOf(start) }
   const pane = yield* herdrPane(json(reply))
@@ -407,20 +282,6 @@ function* untrack(start: Start): Steps<void> {
     // No upstream was set.
   }
 }
-
-// Plain git: the worktree and its setup; the person starts the agent with the brief.
-export function* startGit(start: Start): Steps<Started> {
-  const path = `${start.root}/.worktrees/${flat(start.branch)}`
-  // From origin/<base>, git would otherwise make the base the new branch's upstream.
-  yield* run('git', ['worktree', 'add', '--no-track', '-b', start.branch, path, start.base], start.root)
-  const setup = yield* setupFor(path)
-  if (setup) yield* shell(setup, path)
-  return { host: 'git', issue: start.issue, branch: start.branch, path, agent: null, ...parentOf(start) }
-}
-
-// The adapter of a host.
-export const startOn = (host: WorktreeHost, start: Start): Steps<Started> =>
-  host === 'orca' ? startOrca(start) : host === 'herdr' ? startHerdr(start) : startGit(start)
 
 // Runs the steps with `perform`, which answers each step or throws; what it throws is thrown into
 // the steps, where an adapter may catch it. The synchronous driver.

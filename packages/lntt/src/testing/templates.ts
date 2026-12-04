@@ -14,7 +14,7 @@ const LENSES = readdirSync(join(AGENTS, 'review')).filter(
   (name) => name.endsWith('.md') && name !== 'common.md' && name !== 'before-production.md',
 )
 
-// Every text of agents/ by its file name: the briefs of a worktree's agent (src/worktree/hosts.ts).
+// Every text of agents/ by its file name: the briefs of a worktree's agent (src/worktree/domain/brief.ts).
 export const AGENT_FILES: Record<string, string> = Object.fromEntries(
   readdirSync(AGENTS)
     .filter((name) => name.endsWith('.md'))
