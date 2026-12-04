@@ -147,7 +147,7 @@ describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
 
 describe('WorkspaceGitWorktree: the main checkout and a new workspace', () => {
   // git as a spawner that records each call with its directory and says `err` on stderr.
-  function started(err: string) {
+  function started(err: string, code = 0, gitDir = `${MAIN}/.git`) {
     const calls: string[] = []
     const spawner = ChildProcessSpawner.make((command) =>
       Effect.sync(() => {
@@ -155,7 +155,7 @@ describe('WorkspaceGitWorktree: the main checkout and a new workspace', () => {
         calls.push(`${[command.command, ...command.args].join(' ')} (in ${command.options.cwd})`)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
-          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           stdin: Sink.drain,
@@ -168,7 +168,7 @@ describe('WorkspaceGitWorktree: the main checkout and a new workspace', () => {
         })
       }),
     )
-    const git = Git.memory({ commonDir: Effect.succeed(`${MAIN}/.git`) })
+    const git = Git.memory({ commonDir: Effect.succeed(`${MAIN}/.git`), gitDir: Effect.succeed(gitDir) })
     const layer = WorkspaceGitWorktree.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -183,10 +183,11 @@ describe('WorkspaceGitWorktree: the main checkout and a new workspace', () => {
   }
 
   it.effect('the main checkout is the common directory without its .git, also from a linked worktree', () => {
-    const w = started('')
-    return Effect.gen(function* () {
-      assert.strictEqual(yield* (yield* Workspace).main, MAIN)
-    }).pipe(Effect.provide(w.layer))
+    return Effect.forEach([`${MAIN}/.git`, `${MAIN}/.git/worktrees/a`], (gitDir) =>
+      Effect.gen(function* () {
+        assert.strictEqual(yield* (yield* Workspace).main, MAIN, gitDir)
+      }).pipe(Effect.provide(started('', 0, gitDir).layer)),
+    )
   })
 
   it.effect('a new workspace: git worktree add on a new branch with no upstream, from the main checkout', () => {
@@ -202,5 +203,15 @@ describe('WorkspaceGitWorktree: the main checkout and a new workspace', () => {
       ])
       assert.deepStrictEqual(yield* TestConsole.errorLines, ['Preparing worktree (new branch)'], 'what git said')
     }).pipe(Effect.provide(Layer.mergeAll(w.layer, Layer.fresh(TestConsole.layer))))
+  })
+
+  it.effect('a workspace git refuses is a failure with git’s reason', () => {
+    const w = started("fatal: a branch named 'feat/78/x' already exists", 128)
+    return Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        (yield* Workspace).start({ branch: 'feat/78/x', base: 'origin/main', path: `${MAIN}/.worktrees/feat-78-x` }),
+      )
+      assert.strictEqual(error.message, "git worktree add: fatal: a branch named 'feat/78/x' already exists")
+    }).pipe(Effect.provide(w.layer))
   })
 })

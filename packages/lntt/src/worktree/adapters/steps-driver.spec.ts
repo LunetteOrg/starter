@@ -13,7 +13,7 @@ import { Git } from '../../platform/git.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import type { Start } from '../domain/start.ts'
 import { Host } from '../ports/host.ts'
-import { HostGit } from './host.ts'
+import { HostGit, HostOrca } from './host.ts'
 import { run, type Steps, startHerdr } from './host-steps.ts'
 import { runSteps } from './steps-driver.ts'
 import { WorkspaceGitWorktree } from './workspace-git.ts'
@@ -235,5 +235,31 @@ describe('the steps on Effect', () => {
       assert.strictEqual(looks(), 60)
       assert.strictEqual(error.message, 'herdr detected no agent in w2:p1; the brief was not sent')
     }).pipe(Effect.provide(t.layer))
+  })
+
+  it.effect('HostOrca finds orca by absolute path once, and what a tool says reaches the caller’s Console', () => {
+    const t = tools({
+      sh: { out: '/opt/orca/bin/orca\n' },
+      'orca worktree create': {
+        out: JSON.stringify({ result: { worktree: { path: '/o/feat-78-start-agent' } } }),
+        err: 'a note from orca',
+      },
+    })
+    // The layer is built with a Console of its own: the open must print to the caller's.
+    const host = HostOrca.pipe(Layer.provide(Layer.mergeAll(t.layer, Layer.fresh(TestConsole.layer))))
+    return Effect.gen(function* () {
+      const orca = yield* Host
+      assert.strictEqual(yield* orca.cli, '/opt/orca/bin/orca')
+      yield* orca.open(START)
+      assert.strictEqual(t.calls.filter((call) => call.startsWith('sh ')).length, 1, 'looked up once')
+      assert.deepStrictEqual(yield* TestConsole.errorLines, ['a note from orca'])
+    }).pipe(Effect.provide(host), Effect.provide(Layer.fresh(TestConsole.layer)))
+  })
+
+  it.effect('HostOrca with no orca on the PATH names none', () => {
+    const t = tools({ sh: { code: 1 } })
+    return Effect.gen(function* () {
+      assert.strictEqual(yield* (yield* Host).cli, null)
+    }).pipe(Effect.provide(HostOrca.pipe(Layer.provide(t.layer))))
   })
 })

@@ -380,23 +380,26 @@ describe('the jobs a start hands its host', () => {
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect('a hotfix (by its label) goes on the hotfix base; the candidate’s rules reach the bases', () => {
-    const w = world({ delivery: { candidate: { base: 'main', prefix: 'candidate/' } } })
-    return Effect.gen(function* () {
-      w.bases.hotfix = 'origin/production'
-      const r = yield* w.lntt({ issues: [89, 90] })
-      assert.strictEqual(r.failure, null, r.err)
-      assert.deepStrictEqual(
-        w.opened().map((job) => [job.issue, job.base]),
-        [
-          [89, 'origin/main'],
-          [90, 'origin/production'],
-        ],
-      )
-      assert.deepStrictEqual(w.bases.asked, ['new', 'hotfix'])
-      assert.deepStrictEqual(w.bases.rules, { base: 'main', prefix: 'candidate/' })
-    }).pipe(Effect.provide(w.layer))
-  })
+  it.effect(
+    'a hotfix (by its label) goes on the base Bases gives a hotfix, the default branch; the candidate’s rules reach the bases',
+    () => {
+      const w = world({ delivery: { candidate: { base: 'main', prefix: 'candidate/' } } })
+      return Effect.gen(function* () {
+        w.bases.new = 'origin/candidate/13'
+        const r = yield* w.lntt({ issues: [89, 90] })
+        assert.strictEqual(r.failure, null, r.err)
+        assert.deepStrictEqual(
+          w.opened().map((job) => [job.issue, job.base]),
+          [
+            [89, 'origin/candidate/13'],
+            [90, 'origin/main'],
+          ],
+        )
+        assert.deepStrictEqual(w.bases.asked, ['new', 'hotfix'])
+        assert.deepStrictEqual(w.bases.rules, { base: 'main', prefix: 'candidate/' })
+      }).pipe(Effect.provide(w.layer))
+    },
+  )
 
   it.effect('with --no-agent no agent is started: its brief is printed after the line of the worktree', () => {
     const w = world()

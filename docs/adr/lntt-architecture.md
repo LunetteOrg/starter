@@ -155,6 +155,9 @@ that moves it.
 - **An adapter is a separate export, named `<Port><Technology>`:** `BoardStoreGitHub`,
   `BoardStoreMemory`, `LedgerFs`. A port's file imports none of its adapters; only the
   composing files (`live.ts`, `main.ts`, `lib/`) and the tests do.
+- **An adapter takes the services it uses when its layer is built**, and gives each effect it
+  returns only those, with `Effect.provideService`: the caller's Console, Clock and
+  configuration stay the caller's.
 - **Every port has a `memory` adapter**, which starts from a given state and records what it was
   asked, so a spec asserts the state that results, not the strings sent to a tool.
 
