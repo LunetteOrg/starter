@@ -60,6 +60,9 @@ describe('lntt env', () => {
         json: false,
         command: 'lntt env',
       })
+      const json = yield* lnttEnv(1, PORTS, '--json', '--query', '.')
+      assert.strictEqual(json.out, '')
+      assert.strictEqual(json.query?.json, true, '--json too: jq prints JSON values')
     }),
   )
 

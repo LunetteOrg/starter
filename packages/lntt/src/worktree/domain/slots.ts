@@ -3,7 +3,8 @@
 // (./env.ts). A removed workspace frees its slot. Plain rules: where the slots are kept is the
 // Workspace adapter's (../adapters/workspace-git.ts).
 
-// The slots a file holds, from its text: null when it is not a JSON object of whole numbers.
+// The slots a file holds, from its text: null when it is not a JSON object of whole numbers from 1
+// (0 is the main checkout's, never kept).
 export function slotsOf(text: string): Record<string, number> | null {
   let parsed: unknown
   try {
@@ -12,7 +13,9 @@ export function slotsOf(text: string): Record<string, number> | null {
     return null
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
-  return Object.values(parsed).every((v) => Number.isInteger(v)) ? (parsed as Record<string, number>) : null
+  return Object.values(parsed).every((v) => Number.isInteger(v) && (v as number) >= 1)
+    ? (parsed as Record<string, number>)
+    : null
 }
 
 // The slot of the workspace at `here`, from the slots kept so far: those of workspaces gone are

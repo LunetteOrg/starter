@@ -2,9 +2,9 @@ import { assert, describe, it } from '@effect/vitest'
 import { slotIn, slotsOf } from './slots.ts'
 
 describe('the slot of a workspace', () => {
-  it('the slots a file holds: a JSON object of whole numbers, else none', () => {
+  it('the slots a file holds: a JSON object of whole numbers from 1, else none', () => {
     assert.deepStrictEqual(slotsOf('{"/a": 1, "/b": 2}'), { '/a': 1, '/b': 2 })
-    for (const text of ['nope', 'null', '[1]', '"x"', '3', '{"/a": "one"}', '{"/a": 1.5}']) {
+    for (const text of ['nope', 'null', '[1]', '"x"', '3', '{"/a": "one"}', '{"/a": 1.5}', '{"/a": 0}', '{"/a": -2}']) {
       assert.strictEqual(slotsOf(text), null, text)
     }
   })

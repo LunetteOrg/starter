@@ -1,15 +1,20 @@
 import { assert, describe, it } from '@effect/vitest'
+import * as Clock from 'effect/Clock'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
+import * as TestClock from 'effect/testing/TestClock'
 import { Git } from '../../platform/git.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import { Workspace } from '../ports/workspace.ts'
-import { liveWorktrees, WorkspaceGitWorktree } from './workspace-git.ts'
+import { GUARD_MS, liveWorktrees, WorkspaceGitWorktree } from './workspace-git.ts'
 
 const MAIN = '/repo'
 const LINKED = '/work/a'
 const SLOTS = `${MAIN}/.git/lunette/ports.json`
+const GUARD = `${SLOTS}.lock`
 
 // The project at MAIN and its linked worktree at LINKED, git as it answers in `at`, and the files.
 function world(at: string, files: Record<string, string> = {}) {
@@ -51,7 +56,7 @@ describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
       assert.deepStrictEqual(
         [...w.fs.files.keys()].filter((path) => path.startsWith(`${MAIN}/.git/lunette/`)),
         [SLOTS],
-        'no scratch file left',
+        'no scratch file or guard left',
       )
       assert.strictEqual(yield* w.slot, 1, 'stable across calls')
     }),
@@ -68,6 +73,38 @@ describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
           text,
         )
       }
+    }),
+  )
+
+  it.effect('waits while another run holds the guard of the slots, and releases its own', () =>
+    Effect.gen(function* () {
+      const w = world(LINKED)
+      yield* w.fs.put(GUARD, '')
+      const fiber = yield* Effect.forkChild(w.slot)
+      yield* TestClock.adjust(Duration.millis(100))
+      assert.strictEqual(w.fs.text(SLOTS), undefined, 'nothing written while the guard is held')
+      w.fs.files.delete(GUARD)
+      yield* TestClock.adjust(Duration.millis(20))
+      assert.strictEqual(yield* Fiber.join(fiber), 1)
+      assert.strictEqual(w.fs.files.has(GUARD), false)
+    }),
+  )
+
+  it.effect('a guard left by a run that died is removed', () =>
+    Effect.gen(function* () {
+      const w = world(LINKED)
+      const now = yield* Clock.currentTimeMillis
+      w.fs.files.set(GUARD, { text: '', mtime: now - GUARD_MS - 1 })
+      assert.strictEqual(yield* w.slot, 1)
+      assert.strictEqual(w.fs.files.has(GUARD), false)
+    }),
+  )
+
+  it.effect('the guard is released when the slots cannot be read', () =>
+    Effect.gen(function* () {
+      const w = world(LINKED, { [SLOTS]: 'nope' })
+      yield* Effect.flip(w.slot)
+      assert.strictEqual(w.fs.files.has(GUARD), false)
     }),
   )
 })

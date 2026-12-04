@@ -2,12 +2,13 @@
 // kept by git's common directory, the ports of local.ports.
 
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
@@ -61,6 +62,15 @@ describe('lntt env', () => {
     const c = worktree('c')
     assert.equal(lntt(c, 'env').stdout, 'LNTT_SLOT=1\nPORT_API=4010\nPORT_WEB=3010\n')
     assert.equal(lntt(b, 'env').stdout, 'LNTT_SLOT=2\nPORT_API=4020\nPORT_WEB=3020\n')
+  })
+
+  test('worktrees asking at once each get a slot of their own', async () => {
+    const paths = ['a', 'b', 'c', 'd'].map(worktree)
+    const run = promisify(execFile)
+    const outs = await Promise.all(
+      paths.map((cwd) => run(process.execPath, [BIN, 'env', '--query', '.LNTT_SLOT'], { cwd })),
+    )
+    assert.deepEqual(outs.map((o) => Number(o.stdout)).sort(), [1, 2, 3, 4])
   })
 
   test('--json prints one object; --query runs jq on it', () => {

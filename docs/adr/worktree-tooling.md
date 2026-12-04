@@ -123,6 +123,16 @@ small adapter that makes the calls it understands.
   ignored by git with `.claude/worktrees/` of the agent harnesses. Their branch has no
   upstream until it is first pushed: created from the base's `origin/` ref, it would
   otherwise track the base.
+- **Each worktree has a slot, and its ports follow it.** The main checkout is slot 0; a
+  linked worktree takes the lowest free slot from 1 the first time `lntt env` runs in it,
+  whatever tool created it, and keeps it while git lists it; a removed worktree frees its
+  slot. The slots are kept in `<git common dir>/lunette/ports.json`, read and written under
+  a guard file so that two worktrees asking at once get two slots. `lntt env` gives
+  `LNTT_SLOT` and, for each base port of `local.ports`, `PORT_<NAME>` = base + 10 × slot,
+  as `NAME=value` lines: environment variables, which any technology reads. Names are
+  lower case letters, digits and `_`, ports 1024 to 65535 (the schema); a port past 65535
+  is an error that names its base. Bases whose difference is a multiple of 10 meet at some
+  slot: keeping them apart is the project's, unchecked.
 - **`rename` never fails a setup.** A name it cannot fix, or one the issue cannot give
   (a title with nothing to slug), is reported and the branch stays; the pre-push check
   (on the branches being pushed) and CI stop it if it stays wrong.
@@ -162,6 +172,11 @@ small adapter that makes the calls it understands.
 
 ## Discarded directions
 
+- **A slot given by `lntt worktree start`.** A worktree a person or a tool creates
+  without it would have none; the first `lntt env` in a worktree gives it one wherever it
+  came from.
+- **`export NAME=value` lines from `lntt env`.** Only a shell reads them; dotenv
+  libraries, `node --env-file` and `docker --env-file` read `NAME=value`.
 - **Reading every failure of `git merge-base` as "no common history"**, and falling back on
   `origin/<default branch>`. An unknown revision or a git that does not start would pass for an
   unrelated branch and hide a broken repository; only git's exit 1 says the histories share
