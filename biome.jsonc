@@ -58,8 +58,11 @@
         "packages/lntt/src/refs/**",
         "packages/lntt/src/retro/**",
         "packages/lntt/src/sync/**",
-        // worktree/: the folders that have taken the shape; `lntt worktree start` moves into them
-        // in the second change of #366.
+        // worktree/: the folders that have taken the shape. #366 moves the area in two changes,
+        // by the operator's decision: the lock, the slot and `lntt env` first; then `lntt worktree
+        // start` (worktree/start.ts, hosts.ts, steps.ts, coordinator.ts), which #365 was changing
+        // at the same time. Until the second change those files keep their old shape, outside
+        // these rules.
         "packages/lntt/src/worktree/{domain,ports,adapters,app,cli}/**",
         "packages/lntt/src/worktree/live.ts",
         "packages/lntt/src/platform/**",
