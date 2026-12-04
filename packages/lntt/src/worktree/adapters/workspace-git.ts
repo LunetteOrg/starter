@@ -1,11 +1,14 @@
 // WorkspaceGitWorktree: the Workspace port on git's worktrees, in the WorkingDir
-// (platform/git.ts). The main checkout is slot 0; the slots of the linked worktrees are kept in
+// (platform/git.ts). A new workspace is `git worktree add` on a new branch with no upstream:
+// created from the base's origin/ ref, it would otherwise track the base. The main checkout is
+// slot 0; the slots of the linked worktrees are kept in
 // `<git common dir>/lunette/ports.json`, by path, shared by every worktree of the repository, and a
 // worktree git no longer lists frees its slot at the next write. Two worktrees asking at once
 // would read the same slots and take the same one: the read and the write hold a guard file
 // beside the slots, created exclusively.
 
 import * as Clock from 'effect/Clock'
+import * as Console from 'effect/Console'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -13,8 +16,11 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type * as PlatformError from 'effect/PlatformError'
+import { ChildProcessSpawner } from 'effect/process'
 import * as Random from 'effect/Random'
 import { Git } from '../../platform/git.ts'
+import { run } from '../../platform/process.ts'
+import { refusal } from '../domain/agent.ts'
 import { slotIn, slotsOf } from '../domain/slots.ts'
 import { Workspace, WorkspaceFailed } from '../ports/workspace.ts'
 
@@ -64,6 +70,7 @@ export const WorkspaceGitWorktree = Layer.effect(Workspace)(
     const git = yield* Git
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const slot = Effect.gen(function* () {
       const gitDir = yield* git.gitDir
       const common = yield* git.commonDir
@@ -101,6 +108,25 @@ export const WorkspaceGitWorktree = Layer.effect(Workspace)(
         () => fs.remove(guard, { force: true }).pipe(Effect.ignore),
       )
     }).pipe(Effect.mapError(failed))
-    return Workspace.of({ slot })
+    const main = git.commonDir.pipe(
+      Effect.map((common) => common.replace(/\/\.git$/, '')),
+      Effect.mapError(failed),
+    )
+    return Workspace.of({
+      slot,
+      main,
+      // What git says on stderr reaches the person after a success; a refusal carries it.
+      start: ({ branch, base, path: where }) =>
+        Effect.gen(function* () {
+          const root = yield* main
+          const args = ['worktree', 'add', '--no-track', '-b', branch, where, base]
+          const { out, err, code } = yield* run('git', args, { cwd: root }).pipe(
+            Effect.mapError((error) => new WorkspaceFailed({ message: `git could not start: ${error.message}` })),
+          )
+          if (code !== 0) return yield* new WorkspaceFailed({ message: refusal('git', args, out, err, code) })
+          if (err) yield* Console.error(err)
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)),
+      folder: (where) => fs.realPath(where).pipe(Effect.orElseSucceed(() => where)),
+    })
   }),
 )

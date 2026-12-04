@@ -1,18 +1,25 @@
+// The host adapters on the machine, as `lntt worktree start` runs them: a real git and real
+// processes in a temp dir. What each host is asked is ./host-steps.spec.ts's.
+
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, test } from 'node:test'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { SpawnerLive } from '../src/platform/process.ts'
-import { type Start, type Step, type Steps, startGit } from '../src/worktree/hosts.ts'
-import { runSteps } from '../src/worktree/steps.ts'
-
-// The adapters' steps on the machine, as `lntt worktree start` runs them (src/worktree/steps.ts):
-// a real git and real processes. What each host is asked is src/worktree/hosts.spec.ts's.
+import * as Path from 'effect/Path'
+import { afterEach, beforeEach, describe, test } from 'vitest'
+import { GitLive } from '../../platform/git.ts'
+import { SpawnerLive } from '../../platform/process.ts'
+import { WorkingDir } from '../../ports/working-dir.ts'
+import type { Start } from '../domain/start.ts'
+import { Host } from '../ports/host.ts'
+import { HostGit } from './host.ts'
+import type { Step, Steps } from './host-steps.ts'
+import { runSteps } from './steps-driver.ts'
+import { WorkspaceGitWorktree } from './workspace-git.ts'
 
 const START: Start = {
   issue: 78,
@@ -24,12 +31,26 @@ const START: Start = {
   brief: 'BRIEF',
 }
 
+const Machine = Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, Path.layer)
+
 // The steps run on the machine: their result, or the message of what failed.
 const drive = <A>(steps: Steps<A>) =>
   Effect.runPromise(
     runSteps(steps).pipe(
       Effect.catchTag('ToolFailed', (error) => Effect.succeed(new Error(error.message))),
-      Effect.provide(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer)),
+      Effect.provide(Machine),
+    ),
+  )
+
+// HostGit on git's worktrees in `repo`: what it started, or the message of what failed.
+const startGit = (repo: string, job: Start) =>
+  Effect.runPromise(
+    Effect.flatMap(Host, (host) => host.open(job)).pipe(
+      Effect.catchTag('StartFailed', (error) => Effect.succeed(new Error(error.message))),
+      Effect.provide(
+        HostGit.pipe(Layer.provide(WorkspaceGitWorktree), Layer.provide(GitLive), Layer.provideMerge(Machine)),
+      ),
+      Effect.provideService(WorkingDir, repo),
     ),
   )
 
@@ -50,7 +71,7 @@ describe('plain git', () => {
   test("adds the worktree on the branch, runs its own orca.yaml's setup in it, leaves the agent to the person", async () => {
     // The main checkout's working copy is not what the new worktree checks out.
     writeFileSync(join(repo, 'orca.yaml'), 'scripts:\n  setup: |\n    echo uncommitted > setup-ran\n')
-    const started = await drive(startGit({ ...START, root: repo, base: 'main' }))
+    const started = await startGit(repo, { ...START, root: repo, base: 'main' })
     const path = join(repo, '.worktrees', 'feat-78-start-agent')
     assert.deepEqual(started, { host: 'git', issue: 78, branch: 'feat/78/start-agent', path, agent: null })
     assert.equal(

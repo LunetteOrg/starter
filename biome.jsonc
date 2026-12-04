@@ -10,7 +10,7 @@
       // records, and formatting moves the lines.
       "!packages/lntt/test/fixtures/decisions",
       // Left as written: the coordinator's brief sets the issues and the waiting fragment
-      // inside list items, so their indent is the code's; src/worktree/coordinator.spec.ts reads the brief.
+      // inside list items, so their indent is the code's; src/worktree/domain/coordinator.spec.ts reads the brief.
       "!packages/lntt/agents/coordinator.md",
       "!packages/lntt/agents/coordinator-waiting.md",
       "packages/biome-config/**",
@@ -58,10 +58,7 @@
         "packages/lntt/src/refs/**",
         "packages/lntt/src/retro/**",
         "packages/lntt/src/sync/**",
-        // worktree/: its folders. worktree/start.ts, hosts.ts, steps.ts and coordinator.ts, the
-        // code of `lntt worktree start`, are outside these rules until #366 moves them in.
-        "packages/lntt/src/worktree/{domain,ports,adapters,app,cli}/**",
-        "packages/lntt/src/worktree/live.ts",
+        "packages/lntt/src/worktree/**",
         "packages/lntt/src/platform/**",
         "packages/lntt/src/ports/**",
         "packages/lntt/src/main.ts"

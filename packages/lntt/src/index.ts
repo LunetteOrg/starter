@@ -87,14 +87,13 @@ export { type InstalledSkill, SKILL_DIRS } from './sync/domain/skills.ts'
 export {
   type Agent,
   agentArgs,
-  type BriefValues,
-  type Start,
-  type Started,
   shellLaunch,
   toolFailure,
   type WorktreeHost,
   worktreeHost,
-} from './worktree.ts'
+} from './worktree/domain/agent.ts'
+export type { BriefValues } from './worktree/domain/brief.ts'
+export type { Start, Started } from './worktree/domain/start.ts'
 
 // The references of a text with their titles, the Promise form of `lntt refs`'s use case
 // (src/refs/app/resolve.ts) for a script: git and gh run through `run`, the cache is a file on this

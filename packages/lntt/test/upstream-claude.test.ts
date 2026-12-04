@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { headlessInvocation, parseReply } from '../src/headless.ts'
 import { agentEnv } from '../src/review/agent-env.ts'
-import { agentArgs } from '../src/worktree.ts'
+import { agentArgs } from '../src/worktree/domain/agent.ts'
 import {
   collect,
   federationMissing,

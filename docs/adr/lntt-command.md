@@ -36,10 +36,10 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** The groups that have taken the shape of
   [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command but four, `--help` and `-h` included: `lntt --help` prints
-  effect/cli's help on stdout and exits 0, and `help` is no command. The four groups whose code has
+  `bin/lntt.ts` sends every command but three, `--help` and `-h` included: `lntt --help` prints
+  effect/cli's help on stdout and exits 0, and `help` is no command. The three groups whose code has
   not yet taken that shape are dispatched by `bin/lntt.ts` to their own module: `src/check-cli.ts`,
-  `src/review-cli.ts`, `src/worktree-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
+  `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
   error exiting 2 before Effect loads, and runs them on Effect from the group's folder
   (`src/check/`, `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
@@ -175,7 +175,7 @@ rests on these criteria:
    template does not depend on it yet (#60), and this repo runs it from the workspace.
 3. **The configuration is a contract between versions.** The agent tools read
    `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`) and `coordinator`
-   (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
+   (`gateOf` in `packages/lntt/src/worktree/domain/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
    and `delivery.branches` through the gate's branch code; `lntt inbox --wait` and `--follow`
    read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`liveChildren` in
    `packages/lntt/src/messages/app/started.ts`); `lntt worktree start`,
@@ -197,7 +197,7 @@ rests on these criteria:
    the gate side. In the code, `lntt review` imports the check
    areas and runs them in-process (`packages/lntt/src/review-cli.ts`
    imports `runArea`), and `lntt worktree start` names branches with
-   the gate's code (`packages/lntt/src/worktree/start.ts` imports `branchName` and
+   the gate's code (`packages/lntt/src/worktree/app/start.ts` imports `branchName` and
    `checkBranch`).
 5. **The cost of a split.** A second package needs its placeholder published by hand
    ([publishing](./cli-runtime-and-publishing.md#one-version-for-every-published-package-one-release)),

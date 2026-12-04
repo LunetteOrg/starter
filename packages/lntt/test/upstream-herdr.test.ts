@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
-import { type Start, startHerdr } from '../src/worktree/hosts.ts'
+import { startHerdr } from '../src/worktree/adapters/host-steps.ts'
+import type { Start } from '../src/worktree/domain/start.ts'
 import {
   background,
   collect,

@@ -19,7 +19,7 @@ have live and in-memory layers. What the code does not have is one place for eac
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
   on GitLab would change the program. The use cases call `Git`'s commands directly, so the
   worktree workflow is git's worktree, by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends four command groups to parsers of
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends three command groups to parsers of
   their own, each with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
@@ -95,8 +95,8 @@ src/
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
 nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
-`live.ts`, the area's adapters already put together (`lntt review` and `lntt worktree start` the
-mailbox, `lntt check` what `lntt sync` writes).
+`live.ts`, the area's adapters already put together (`lntt review` the mailbox and the
+worktree's lock, `lntt check` what `lntt sync` writes).
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
@@ -155,6 +155,9 @@ that moves it.
 - **An adapter is a separate export, named `<Port><Technology>`:** `BoardStoreGitHub`,
   `BoardStoreMemory`, `LedgerFs`. A port's file imports none of its adapters; only the
   composing files (`live.ts`, `main.ts`, `lib/`) and the tests do.
+- **An adapter takes the services it uses when its layer is built**, and gives each effect it
+  returns only those, with `Effect.provideService`: the caller's Console, Clock and
+  configuration stay the caller's.
 - **Every port has a `memory` adapter**, which starts from a given state and records what it was
   asked, so a spec asserts the state that results, not the strings sent to a tool.
 
