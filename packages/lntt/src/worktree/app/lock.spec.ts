@@ -6,11 +6,11 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
-import type * as PlatformError from 'effect/PlatformError'
 import * as TestClock from 'effect/testing/TestClock'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { FRESH_MS, HEARTBEAT_MS, lockPath } from './holder.ts'
-import { type LockedError, lockWorktree, Pids } from './lock.ts'
+import { LockFilesMemory, lockFilesState, PidsMemory } from '../adapters/memory.ts'
+import { FRESH_MS, HEARTBEAT_MS, lockPath } from '../domain/holder.ts'
+import type { LockedError, LockFailed } from '../ports/lock-files.ts'
+import { lockWorktree } from './lock.ts'
 
 const GIT_DIR = '/repo/.git'
 const LOCK = lockPath(GIT_DIR)
@@ -21,21 +21,23 @@ const GONE = 999_999
 const OLD = FRESH_MS * 4
 const HOUR = 60 * 60 * 1000
 
-// The lock's git directory in memory, and the processes as the lock sees them.
-function inMemory(options: { linkFails?: boolean } = {}) {
-  const memory = memoryFileSystem({ dirs: [GIT_DIR], ...options })
-  const pids = Pids.of({ self: SELF, visible: (pid) => Effect.succeed(pid === LIVE || pid === SELF) })
+// The lock files in memory, and the processes as the lock sees them.
+function inMemory(options: { taken?: string } = {}) {
+  const state = lockFilesState(options)
   return {
-    ...memory,
+    files: state.files,
+    created: state.created,
     // A lock as another run wrote it, last touched `agoMs` ago.
-    held: (text: string, agoMs = 0) => memory.put(LOCK, text, agoMs),
-    layer: Layer.mergeAll(memory.layer, Layer.succeed(Pids)(pids)),
-    text: () => memory.text(LOCK),
+    held: (text: string, agoMs = 0) =>
+      Effect.map(Clock.currentTimeMillis, (now) => void state.files.set(LOCK, { text, touchedAt: now - agoMs })),
+    layer: Layer.mergeAll(LockFilesMemory(state), PidsMemory({ self: SELF, running: [LIVE] })),
+    text: () => state.files.get(LOCK)?.text,
+    touchedAt: () => state.files.get(LOCK)?.touchedAt,
   }
 }
 
 // The message a refusal carries, or `taken` when the lock was taken.
-const outcome = <R>(effect: Effect.Effect<void, LockedError | PlatformError.PlatformError, R>) =>
+const outcome = <R>(effect: Effect.Effect<void, LockedError | LockFailed, R>) =>
   effect.pipe(
     Effect.as('taken'),
     Effect.catchTag('LockedError', (error) => Effect.succeed(error.message)),
@@ -52,7 +54,7 @@ describe('lockWorktree', () => {
         }),
       )
       assert.strictEqual(fs.text(), undefined)
-      assert.deepStrictEqual([...fs.files.keys()], [], 'the file linked to the lock is gone too')
+      assert.deepStrictEqual([...fs.files.keys()], [])
     }).pipe(Effect.provide(fs.layer))
   })
 
@@ -98,7 +100,7 @@ describe('lockWorktree', () => {
         assert.strictEqual(refused, `${command} is already running in this worktree (pid ${LIVE})`)
         assert.strictEqual(fs.text(), `${LIVE} ${command}`)
       }
-      assert.deepStrictEqual([...fs.files.keys()], [LOCK], 'the file linked to the lock is gone')
+      assert.deepStrictEqual([...fs.files.keys()], [LOCK])
     }).pipe(Effect.provide(fs.layer))
   })
 
@@ -172,12 +174,12 @@ describe('lockWorktree', () => {
           yield* lockWorktree(GIT_DIR, 'lntt review')
           yield* TestClock.adjust(Duration.millis(HEARTBEAT_MS * 4 + 1))
           const now = yield* Clock.currentTimeMillis
-          const age = now - (fs.files.get(LOCK)?.mtime ?? 0)
+          const age = now - (fs.touchedAt() ?? 0)
           assert.ok(age >= 0 && age < HEARTBEAT_MS, `the heartbeat refreshed it to now, not ${age} ms from now`)
           yield* fs.held(`${LIVE} lntt review`, OLD)
-          const before = fs.files.get(LOCK)?.mtime
+          const before = fs.touchedAt()
           yield* TestClock.adjust(Duration.millis(HEARTBEAT_MS * 2))
-          assert.strictEqual(fs.files.get(LOCK)?.mtime, before)
+          assert.strictEqual(fs.touchedAt(), before)
         }),
       )
       assert.strictEqual(fs.text(), `${LIVE} lntt review`, 'the release leaves a lock that names another process')
@@ -197,11 +199,11 @@ describe('lockWorktree', () => {
       )
       yield* Deferred.await(taken)
       yield* TestClock.adjust(Duration.millis(3500))
-      assert.strictEqual(fs.files.get(LOCK)?.mtime, 3000, 'touched every second, the option given')
+      assert.strictEqual(fs.touchedAt(), 3000, 'touched every second, the option given')
       // The holder dies with its lock in place: the lock now names a pid that is gone.
-      const lock = fs.files.get(LOCK)
+      const touchedAt = fs.touchedAt() ?? 0
       yield* Fiber.interrupt(holder)
-      fs.files.set(LOCK, { text: `${GONE} lntt review`, mtime: lock?.mtime ?? 0 })
+      fs.files.set(LOCK, { text: `${GONE} lntt review`, touchedAt })
       assert.match(yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt review'))), /\(pid 999999\)/)
       yield* TestClock.adjust(Duration.millis(FRESH_MS))
       assert.strictEqual(yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt review'))), 'taken')
@@ -223,13 +225,13 @@ describe('lockWorktree', () => {
     }).pipe(Effect.provide(fs.layer))
   })
 
-  it.effect('gives up after 50 attempts with no holder to name, the file it linked removed', () => {
-    const fs = inMemory({ linkFails: true })
+  it.effect('gives up after 50 attempts with no holder to name', () => {
+    const fs = inMemory({ taken: LOCK })
     return Effect.gen(function* () {
       yield* fs.held(`${GONE} lntt review`, OLD)
       const refused = yield* outcome(Effect.scoped(lockWorktree(GIT_DIR, 'lntt review')))
       assert.strictEqual(refused, 'another lntt command is already running in this worktree (pid unknown)')
-      assert.strictEqual(fs.links.count, 50)
+      assert.strictEqual(fs.created.filter((path) => path === LOCK).length, 50)
       assert.deepStrictEqual([...fs.files.keys()], [])
     }).pipe(Effect.provide(fs.layer))
   })
@@ -239,7 +241,7 @@ describe('lockWorktree', () => {
     return Effect.gen(function* () {
       yield* fs.held(`${GONE} lntt review`, OLD)
       const now = yield* Clock.currentTimeMillis
-      fs.files.set(`${LOCK}.takeover`, { text: '', mtime: now - OLD })
+      fs.files.set(`${LOCK}.takeover`, { text: '', touchedAt: now - OLD })
       const fiber = yield* Effect.forkChild(Effect.scoped(lockWorktree(GIT_DIR, 'lntt review')))
       // The run that finds the guard waits 20 ms before it tries again.
       yield* TestClock.adjust(Duration.millis(20))

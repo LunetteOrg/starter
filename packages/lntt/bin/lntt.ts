@@ -25,6 +25,11 @@
 //                             Ready-eligible or with what is missing; --apply moves the eligible
 //                             ones to board.fields.status.ready
 //
+//   lntt env [--json] [--query <jq>]
+//                             the workspace's slot and ports: LNTT_SLOT (0 in the main checkout,
+//                             a stable one from 1 in each other worktree) and PORT_<NAME> = base +
+//                             10 x slot for each base port of local.ports, one NAME=value line each
+//
 //   lntt refs [--cached] [<text>...]
 //                             the issue and pull request references of the text (the arguments,
 //                             else stdin) with their titles, from gh, cached for a day: one JSON
