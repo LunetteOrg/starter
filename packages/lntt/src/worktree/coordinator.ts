@@ -7,7 +7,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Random from 'effect/Random'
-import { MailboxFailed } from '../messages/mailbox.ts'
+import { MailboxFailed } from '../messages/ports/mailbox.ts'
 import { fill } from '../template.ts'
 import { type Agent, type Templates, template, waitingSection } from './hosts.ts'
 

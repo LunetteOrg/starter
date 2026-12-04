@@ -30,7 +30,7 @@ import { retroComment } from '../pull-request/domain/retrospective.ts'
 import { type Query, runQuery } from '../query.ts'
 import { isCandidate } from '../retro/domain/append.ts'
 import { runCommand } from '../run-command.ts'
-import { agentsBlockHeld, installedSkills, settingsOf, workflowResults } from '../sync/project.ts'
+import { agentsBlockHeld, installedSkills, settingsOf, workflowResults } from '../sync/app/read.ts'
 import { agentsMdResults, bodyArea, CheckFailed, pluginResults, readText, skillsResults } from './areas.ts'
 import { checkDecisions, decisionBoardRefs, decisionFigures, givenPaths, NO_RECORDING } from './decisions.ts'
 import { projectTree } from './files.ts'
@@ -48,6 +48,7 @@ import {
   type Result,
 } from './results.ts'
 import { type TestRunner, TestRunnerLive } from './scratch.ts'
+import { synced } from './synced.ts'
 import { noTestsSection, runTests } from './tests.ts'
 import type { Tree } from './tree.ts'
 
@@ -76,15 +77,10 @@ export const runArea = Effect.fnUntraced(function* (
   tree: Effect.Effect<Tree, CheckFailed | PlatformError, FileSystem.FileSystem | Path.Path | Git>,
 ) {
   const { root } = options
-  if (area === 'agents-md') return agentsMdResults(yield* agentsBlockHeld(root))
-  if (area === 'skills') {
-    const installed = yield* installedSkills(root).pipe(
-      Effect.catchTag('SyncFailed', (error) => Effect.fail(new CheckFailed({ message: error.message }))),
-    )
-    return skillsResults(installed)
-  }
-  if (area === 'plugin') return pluginResults(yield* settingsOf(root))
-  if (area === 'workflows') return yield* workflowResults(root, options.data)
+  if (area === 'agents-md') return agentsMdResults(yield* synced(agentsBlockHeld(root)))
+  if (area === 'skills') return skillsResults(yield* synced(installedSkills(root)))
+  if (area === 'plugin') return pluginResults(yield* synced(settingsOf(root)))
+  if (area === 'workflows') return yield* synced(workflowResults(root, options.data))
   // What runs without the project's files says so before they are read: a project that is no git
   // repository is checked for what needs none.
   if (area === 'tests') return noTestsSection(check, options.data) ?? (yield* runTests(check, options, yield* tree))

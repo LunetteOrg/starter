@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { INSTALL_HOOK, MARKETPLACE, PLUGIN } from '../../src/claude-settings.ts'
+import { INSTALL_HOOK, MARKETPLACE, PLUGIN } from '../../src/sync/domain/claude-settings.ts'
 import { notice, settingsProblems } from './notices.mjs'
 
 // The terminal's dim sequence, stripped: what the person reads.

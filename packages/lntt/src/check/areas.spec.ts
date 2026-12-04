@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
-import { HOOK_LABELS, INVALID } from '../claude-settings.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
+import { HOOK_LABELS, INVALID } from '../sync/domain/claude-settings.ts'
 import {
   agentsMdResults,
   pluginResults,

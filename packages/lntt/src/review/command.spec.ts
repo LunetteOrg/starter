@@ -14,12 +14,14 @@ import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { Checks } from '../check/command.ts'
 import { ProjectConfigMemory } from '../config/adapters/memory.ts'
-import { Mailbox, MailboxFailed } from '../messages/mailbox.ts'
+import { MailboxFilesAt } from '../messages/adapters/files.ts'
+import { CheckedOutMemory } from '../messages/adapters/memory.ts'
+import { MailboxFailed } from '../messages/ports/mailbox.ts'
 import { Gh } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
+import { PackageDir } from '../ports/package-dir.ts'
 import type { Closed, ReviewState } from '../review.ts'
 import { branchKey } from '../review-store.ts'
-import { PackageDir } from '../sync/project.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { templateFiles } from '../testing/templates.ts'
 import { lockPath } from '../worktree/holder.ts'
@@ -317,7 +319,10 @@ function world() {
           repo.layer(),
           Gh.memory({}),
           checked,
-          Mailbox.at(project.noMailbox ? new MailboxFailed({ message: 'not a git repository' }) : BOX),
+          MailboxFilesAt(project.noMailbox ? new MailboxFailed({ message: 'not a git repository' }) : BOX).pipe(
+            Layer.provide(fs.layer),
+          ),
+          CheckedOutMemory({ worktrees: [] }),
           config,
           pids,
           AgentsProcesses.pipe(Layer.provideMerge(agent.layer)),

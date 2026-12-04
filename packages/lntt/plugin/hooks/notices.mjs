@@ -8,7 +8,7 @@ const dim = (text) => `${ESC}[2m${text}${ESC}[22m`
 // The first @lntt/lntt with `lntt refs`, which the issue titles call.
 export const REFS_SINCE = '0.6.3'
 
-// What lntt sync writes into .claude/settings.json (packages/lntt/src/claude-settings.ts):
+// What lntt sync writes into .claude/settings.json (packages/lntt/src/sync/domain/claude-settings.ts):
 // the marketplace, the plugin, and its hooks by event, each told by its status message.
 const MARKETPLACE_PATH = './node_modules/@lntt/lntt'
 const PLUGIN = 'lunette@lunette'
@@ -83,7 +83,7 @@ function parseJsonc(raw) {
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // The keys the plugin reads, in the shape Claude Code reads, as lntt check plugin requires
-// (wellShaped in packages/lntt/src/claude-settings.ts).
+// (wellShaped in packages/lntt/src/sync/domain/claude-settings.ts).
 function wellShaped(s) {
   if (!isObject(s)) return false
   if (['extraKnownMarketplaces', 'enabledPlugins', 'hooks'].some((k) => s[k] !== undefined && !isObject(s[k]))) return false
