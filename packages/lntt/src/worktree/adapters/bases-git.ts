@@ -4,8 +4,8 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { localRef, projectBase } from '../../base/base.ts'
-import type { Gh } from '../../platform/gh.ts'
-import type { Git } from '../../platform/git.ts'
+import { Gh } from '../../platform/gh.ts'
+import { Git } from '../../platform/git.ts'
 import { Bases } from '../ports/bases.ts'
 import { StartFailed } from '../ports/host.ts'
 
@@ -13,19 +13,20 @@ const failed = (error: { message: string }) => new StartFailed({ message: error.
 
 export const BasesGit = Layer.effect(Bases)(
   Effect.gen(function* () {
-    const context = yield* Effect.context<Git | Gh>()
+    const git = yield* Git
+    const gh = yield* Gh
+    const provided = <A, E>(effect: Effect.Effect<A, E, Git | Gh>) =>
+      effect.pipe(Effect.provideService(Git, git), Effect.provideService(Gh, gh))
     return Bases.of({
       given: (name) =>
-        localRef(name).pipe(
+        provided(localRef(name)).pipe(
           Effect.map((ref) => ref ?? name),
           Effect.mapError(failed),
-          Effect.provideContext(context),
         ),
       project: (rules, kind) =>
-        projectBase(rules, kind).pipe(
+        provided(projectBase(rules, kind)).pipe(
           Effect.map((base) => ({ ref: base.ref, said: base.warning ?? `base ${base.reason}` })),
           Effect.mapError(failed),
-          Effect.provideContext(context),
         ),
     })
   }),

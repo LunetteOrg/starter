@@ -34,6 +34,7 @@ const ORCA = '/opt/orca/bin/orca'
 const ISSUES: Record<number, IssueData> = {
   84: { title: 'Coordinator mode: a theme parent delegates', labels: [{ name: 'enhancement' }], type: null },
   89: { title: 'Board status for released issues', labels: [{ name: 'enhancement' }], type: null },
+  90: { title: 'The board loses its status', labels: [{ name: 'hotfix' }], type: null },
 }
 
 const CONFIG = {
@@ -376,6 +377,24 @@ describe('the jobs a start hands its host', () => {
         ['origin/main', 'origin/main', 'origin/feat/84/x', 'origin/feat/84/x'],
       )
       assert.deepStrictEqual(w.bases.asked, ['new', 'feat/84/x'])
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('a hotfix (by its label) goes on the hotfix base; the candidate’s rules reach the bases', () => {
+    const w = world({ delivery: { candidate: { base: 'main', prefix: 'candidate/' } } })
+    return Effect.gen(function* () {
+      w.bases.hotfix = 'origin/production'
+      const r = yield* w.lntt({ issues: [89, 90] })
+      assert.strictEqual(r.failure, null, r.err)
+      assert.deepStrictEqual(
+        w.opened().map((job) => [job.issue, job.base]),
+        [
+          [89, 'origin/main'],
+          [90, 'origin/production'],
+        ],
+      )
+      assert.deepStrictEqual(w.bases.asked, ['new', 'hotfix'])
+      assert.deepStrictEqual(w.bases.rules, { base: 'main', prefix: 'candidate/' })
     }).pipe(Effect.provide(w.layer))
   })
 

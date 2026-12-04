@@ -85,8 +85,8 @@ export const BriefsMemory = (templates: Templates) =>
 
 export interface BasesState {
   // The project's base for a new branch and for a hotfix.
-  readonly new: string
-  readonly hotfix: string
+  new: string
+  hotfix: string
   // The bases asked, in order: a name given, or the kind.
   readonly asked: string[]
   // What the rules were when the project's base was asked.

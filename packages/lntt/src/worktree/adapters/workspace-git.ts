@@ -16,7 +16,7 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type * as PlatformError from 'effect/PlatformError'
-import type { ChildProcessSpawner } from 'effect/process'
+import { ChildProcessSpawner } from 'effect/process'
 import * as Random from 'effect/Random'
 import { Git } from '../../platform/git.ts'
 import { run } from '../../platform/process.ts'
@@ -70,7 +70,7 @@ export const WorkspaceGitWorktree = Layer.effect(Workspace)(
     const git = yield* Git
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const spawner = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>()
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const slot = Effect.gen(function* () {
       const gitDir = yield* git.gitDir
       const common = yield* git.commonDir
@@ -125,7 +125,7 @@ export const WorkspaceGitWorktree = Layer.effect(Workspace)(
           )
           if (code !== 0) return yield* new WorkspaceFailed({ message: refusal('git', args, out, err, code) })
           if (err) yield* Console.error(err)
-        }).pipe(Effect.provideContext(spawner)),
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)),
       folder: (where) => fs.realPath(where).pipe(Effect.orElseSucceed(() => where)),
     })
   }),

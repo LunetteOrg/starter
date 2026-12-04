@@ -1,25 +1,25 @@
+// The host adapters on the machine, as `lntt worktree start` runs them: a real git and real
+// processes in a temp dir. What each host is asked is ./host-steps.spec.ts's.
+
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, test } from 'node:test'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { GitLive } from '../../src/platform/git.ts'
-import { SpawnerLive } from '../../src/platform/process.ts'
-import { WorkingDir } from '../../src/ports/working-dir.ts'
-import { HostGit } from '../../src/worktree/adapters/host.ts'
-import type { Step, Steps } from '../../src/worktree/adapters/host-steps.ts'
-import { runSteps } from '../../src/worktree/adapters/steps-driver.ts'
-import { WorkspaceGitWorktree } from '../../src/worktree/adapters/workspace-git.ts'
-import type { Start } from '../../src/worktree/domain/start.ts'
-import { Host } from '../../src/worktree/ports/host.ts'
-
-// The host adapters on the machine, as `lntt worktree start` runs them: a real git and real
-// processes. What each host is asked is src/worktree/adapters/host-steps.spec.ts's.
+import { afterEach, beforeEach, describe, test } from 'vitest'
+import { GitLive } from '../../platform/git.ts'
+import { SpawnerLive } from '../../platform/process.ts'
+import { WorkingDir } from '../../ports/working-dir.ts'
+import type { Start } from '../domain/start.ts'
+import { Host } from '../ports/host.ts'
+import { HostGit } from './host.ts'
+import type { Step, Steps } from './host-steps.ts'
+import { runSteps } from './steps-driver.ts'
+import { WorkspaceGitWorktree } from './workspace-git.ts'
 
 const START: Start = {
   issue: 78,

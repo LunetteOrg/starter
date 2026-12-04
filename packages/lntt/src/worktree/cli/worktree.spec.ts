@@ -66,7 +66,7 @@ function lnttIn(files: Record<string, string>, ...args: string[]) {
 const lntt = (...args: string[]) => lnttIn({}, ...args)
 
 describe('lntt worktree start', () => {
-  it.effect('the flags reach the job: the host asked, the agent, the base, the parent', () =>
+  it.effect('the flags reach the job: the host asked, the agent, the base, the parent, the prompt', () =>
     Effect.gen(function* () {
       const r = yield* lntt('--issue', '89', '--host', 'herdr', '--model', 'opus', '--base', 'feat/1/x')
       assert.strictEqual(r.error, null, r.err)
@@ -76,6 +76,15 @@ describe('lntt worktree start', () => {
         [job?.issue, job?.base, job?.agent],
         [89, 'origin/feat/1/x', { kind: 'claude', model: 'opus' }],
       )
+      const tuned = yield* lntt(
+        ...['--issue', '89', '--kind', 'codex', '--model', 'gpt-6', '--effort', 'high', '--prompt', 'extra'],
+        ...['--theme', 't', '--parent', 'current'],
+      )
+      assert.strictEqual(tuned.error, null, tuned.err)
+      const [child] = tuned.opened
+      assert.deepStrictEqual(child?.agent, { kind: 'codex', model: 'gpt-6', effort: 'high' })
+      assert.strictEqual(child?.parent, 'current')
+      assert.ok(child?.brief.endsWith('\n\n## Added at start\n\nextra\n'), child?.brief)
       const session = yield* lntt('--issue', '89', '--no-agent')
       assert.deepStrictEqual(session.asked, [undefined], 'no --host: the session’s, read by live.ts')
       assert.strictEqual(session.opened[0]?.agent, null)

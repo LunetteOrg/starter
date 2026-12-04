@@ -29,7 +29,7 @@ export interface BriefValues {
 }
 
 // The brief of a plain issue, from `brief` or the shipped brief.md; a child of a coordinator gets
-// childBrief (src/worktree/coordinator.ts).
+// childBrief, below.
 export function renderBrief(templates: Templates, brief: string | undefined, values: BriefValues): string {
   return fill(brief ?? template(templates, 'brief.md'), {
     theme: '',
