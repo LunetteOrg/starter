@@ -95,13 +95,21 @@ describe('the command line', () => {
     assert.equal(spawnSync('node', [BIN, 'frobnicate'], { cwd: root }).status, 2)
   })
 
-  for (const ask of ['--help', '-h', 'help']) {
+  for (const ask of ['--help', '-h']) {
     test(`${ask} prints the usage on stdout and exits 0, with no configuration`, () => {
       const run = spawnSync('node', [BIN, ask], { cwd: root, encoding: 'utf8' })
       assert.equal(run.status, 0)
-      assert.match(run.stdout, /^usage: lntt /)
+      assert.match(run.stdout, /^USAGE\n {2}lntt <subcommand>/m)
     })
   }
+
+  test('`help` is no command, and no command at all is a usage error: exit 2, the usage on stderr', () => {
+    assert.equal(spawnSync('node', [BIN, 'help'], { cwd: root }).status, 2)
+    const none = spawnSync('node', [BIN], { cwd: root, encoding: 'utf8' })
+    assert.equal(none.status, 2)
+    assert.match(none.stderr, /^USAGE\n {2}lntt <subcommand>/m)
+    assert.equal(none.stdout, '')
+  })
 })
 
 // local.apps and local.infra were removed with no replacement: for one release the error names

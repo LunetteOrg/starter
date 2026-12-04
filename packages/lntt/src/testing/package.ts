@@ -1,11 +1,11 @@
 // lntt's own package in memory, for the specs of what `lntt sync` writes and `lntt check` reads
-// (src/sync/project.ts): the source of AGENTS.md's managed block and three shared skills, under
+// (src/sync/app/read.ts): the source of AGENTS.md's managed block and three shared skills, under
 // PACKAGE, which a spec gives as PackageDir. Not published: tsconfig.build.json leaves src/testing/
 // out.
 
-import { managedBlock } from '../agents.ts'
-import { syncedSettings } from '../claude-settings.ts'
-import { stub } from '../skills.ts'
+import { managedBlock } from '../sync/domain/agents-file.ts'
+import { syncedSettings } from '../sync/domain/claude-settings.ts'
+import { stub } from '../sync/domain/skills.ts'
 
 export const PACKAGE = '/lntt'
 

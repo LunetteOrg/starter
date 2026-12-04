@@ -53,9 +53,11 @@
         "packages/lntt/src/board/**",
         "packages/lntt/src/branch/**",
         "packages/lntt/src/config/**",
+        "packages/lntt/src/messages/**",
         "packages/lntt/src/pull-request/**",
         "packages/lntt/src/refs/**",
         "packages/lntt/src/retro/**",
+        "packages/lntt/src/sync/**",
         // worktree/: the folders that have taken the shape; `lntt worktree start` moves into them
         // in the second change of #366.
         "packages/lntt/src/worktree/{domain,ports,adapters,app,cli}/**",
@@ -69,9 +71,10 @@
     {
       // domain/: plain types and functions, domain/ files only, and the package's schemas, data
       // the configuration's rules read (docs/adr/lntt-architecture.md). base/names.ts, the plain
-      // rules of the candidates' names, is shared across areas and not yet moved (#370).
+      // rules of the candidates' names, is shared across areas and not yet moved (#370);
+      // check/results.ts, the plain type of a check's result, moves with the check area (#368).
       "includes": [
-        "packages/lntt/src/{board,branch,config,pull-request,refs,retro,worktree}/domain/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/domain/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -86,6 +89,7 @@
                       "../**",
                       "!../../*/domain/**",
                       "!../../base/names.ts",
+                      "!../../check/results.ts",
                       "!../../../schema/*.json",
                       "node:*",
                       "effect",
@@ -104,7 +108,7 @@
     {
       // ports/: domain/, the shared src/ports/, Effect.
       "includes": [
-        "packages/lntt/src/{board,branch,config,pull-request,refs,retro,worktree}/ports/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/ports/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -137,7 +141,10 @@
       // and app/. review.ts gives config's validation the warnings of delivery.review until
       // review takes the shape (#369); retro reads delivery.candidate and the candidate's opening
       // comment from ci/ until ci takes it (#367), and the candidates' names from base/ (#370).
-      "includes": ["packages/lntt/src/{board,branch,config,pull-request,refs,retro,worktree}/app/**", "!**/*.spec.ts"],
+      "includes": [
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/app/**",
+        "!**/*.spec.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -174,7 +181,7 @@
       // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. base/ (the base and
       // the candidates read from git's refs) is shared across areas and not yet moved (#370).
       "includes": [
-        "packages/lntt/src/{board,branch,config,pull-request,refs,retro,worktree}/adapters/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/adapters/**",
         "!**/*.spec.ts",
         "!**/*.test.ts",
         "!**/*.sandbox.ts"
@@ -210,7 +217,10 @@
     {
       // cli/: domain/, ports/, Effect's CLI; app/ and live.ts only with import(), when a command
       // runs.
-      "includes": ["packages/lntt/src/{board,branch,config,pull-request,refs,retro,worktree}/cli/**", "!**/*.spec.ts"],
+      "includes": [
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/cli/**",
+        "!**/*.spec.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

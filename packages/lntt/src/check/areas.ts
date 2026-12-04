@@ -2,16 +2,16 @@
 // of AGENTS.md, the installed skills, the plugin's settings, the synced workflow lines, and the
 // retrospective block of a pull request's body and template.
 //
-// The first four read what `lntt sync` writes (src/sync/project.ts); what their results say is
+// The first four read what `lntt sync` writes (src/sync/app/read.ts); what their results say is
 // plain.
 
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { HOOK_LABELS, INVALID, SETTINGS, type SettingsEntry } from '../claude-settings.ts'
 import { checkBody, RETRO_START, retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
-import type { InstalledSkill } from '../skills.ts'
+import { HOOK_LABELS, INVALID, SETTINGS, type SettingsEntry } from '../sync/domain/claude-settings.ts'
+import type { InstalledSkill } from '../sync/domain/skills.ts'
 import type { CheckOptions, Result, Status } from './results.ts'
 
 // A check that cannot run at all (the project is not a git repository, git is missing, a pull

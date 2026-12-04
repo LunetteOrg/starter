@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { type Clone, clone } from '../clone.ts'
+import { lateWriter } from '../late-writer.ts'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
@@ -156,5 +157,27 @@ describe('lntt branch check on a detached HEAD', () => {
     const r = lntt(['branch', 'check'])
     assert.equal(r.status, 1)
     assert.match(r.stderr, /HEAD is detached/)
+  })
+})
+
+// A command that reads stdin waits for a writer that starts late and reads to its end.
+describe('lntt branch reads stdin to its end from a writer that starts late', () => {
+  let tmp: string
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-stdin-')))
+  })
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+  test('lntt branch check --pre-push', async () => {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: tmp, stdio: 'ignore' })
+    git('init', '-q', '-b', 'main')
+    const ZERO = '0'.repeat(40)
+    const SHA = '1'.repeat(40)
+    // The branch named on the second line is past the middle of the input: a read cut at the
+    // first piece never sees it.
+    const input = `refs/heads/a ${SHA} refs/heads/feat/1/ok ${ZERO}\nrefs/heads/b ${SHA} refs/heads/wip ${ZERO}\n`
+    const r = await lateWriter(['branch', 'check', '--pre-push'], tmp, input)
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /wip/)
   })
 })

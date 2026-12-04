@@ -1,12 +1,12 @@
 // lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
 // every area's command composed under `lntt`, and the exit codes of the lntt command
-// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here the commands whose area has taken
-// that record's shape; the others still go through its dispatch.
+// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `check`, `review`,
+// `worktree` and `ci`, whose areas have not yet taken that record's shape.
 //
 // Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
-// together) exits 2, after effect/cli has printed the help and the errors; an expected failure of
-// an area exits 1 with its message on stderr; a defect exits 1 with its stack, and an interrupt
-// 130 (run-command.ts).
+// together) exits 2, after effect/cli or the command has printed it; an expected failure of an area
+// exits with the code it carries, 1 when it carries none, its message on stderr; a defect exits 1
+// with its stack, and an interrupt 130 (run-command.ts).
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,6 +23,7 @@ import { board } from './board/cli/board.ts'
 import { branch } from './branch/cli/branch.ts'
 import { config } from './config/cli/config.ts'
 import { exit, printed } from './exit.ts'
+import { messages } from './messages/cli/messages.ts'
 import { FsLive } from './platform/fs.ts'
 import { SpawnerLive } from './platform/process.ts'
 import { type DocumentQuery, PendingQuery } from './ports/document.ts'
@@ -31,11 +32,12 @@ import { runQuery } from './query.ts'
 import { refs } from './refs/cli/refs.ts'
 import { retro } from './retro/cli/retro.ts'
 import { runCommand } from './run-command.ts'
+import { syncCommands } from './sync/cli/sync.ts'
 import { env } from './worktree/cli/env.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, env, pr, refs, retro]),
+  Command.withSubcommands([board, branch, ...config, ...messages, env, pr, refs, retro, ...syncCommands]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,
@@ -68,17 +70,20 @@ const Presenter = CliOutput.layerPresenter({
 // where it prints.
 const CliLive = Layer.mergeAll(NodeTerminal.layer, NodeStdio.layer, FsLive, SpawnerLive, Presenter)
 
-// The exit code of a command's failure: 2 for a usage error, which effect/cli has already printed;
-// 1 for an expected failure of an area, its message on stderr. The code leaves as exit.ts's Exit,
-// which run-command.ts's teardown turns into the process's exit code.
-export const withExitCodes = <A, R>(command: Effect.Effect<A, CliError.CliError | { readonly message: string }, R>) =>
+// The exit code of a command's failure: 2 for a usage error, which effect/cli or the command has
+// already printed; for an expected failure of an area, its message on stderr and the exit code it
+// carries, 1 when it carries none (`lntt inbox` with no child left to wait for carries 3). The code
+// leaves as exit.ts's Exit, which run-command.ts's teardown turns into the process's exit code.
+export const withExitCodes = <A, R>(
+  command: Effect.Effect<A, CliError.CliError | { readonly message: string; readonly exitCode?: number }, R>,
+) =>
   command.pipe(
     Effect.catch((error) =>
       CliError.isCliError(error)
         ? Effect.sync(() => exit(2))
         : Effect.andThen(
             Console.error(error.message),
-            Effect.sync(() => exit(1)),
+            Effect.sync(() => exit(error.exitCode ?? 1)),
           ),
     ),
   )

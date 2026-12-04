@@ -34,15 +34,14 @@ lntt ask | inbox | answer
 lntt ci local | candidate | proved
 ```
 
-- **One entry point, one module per command group.** This describes the groups whose code has
-  not yet taken the shape of [lntt-architecture](./lntt-architecture.md), where the entry point
-  is one `effect/cli` command in `src/main.ts`, to which `bin/lntt.ts` sends `lntt board`,
-  `lntt branch`, `lntt pr`, `lntt refs`, `lntt retro` and the configuration's commands (`path`,
-  `validate`, `get`, `set`, `operator`). For the others, `bin/lntt.ts` dispatches to `src/cli.ts`
-  (`sync`, `guide`), `src/check-cli.ts`, `src/review-cli.ts`, `src/worktree-cli.ts`,
-  `src/messages-cli.ts` (`ask`, `inbox`, `answer`) and `src/ci/cli.ts`. Each parses its commands, a usage error exiting 2 before
-  Effect loads, and runs them on Effect from the group's folder (`src/check/`,
-  `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+- **One entry point, one module per command group.** The groups that have taken the shape of
+  [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
+  `bin/lntt.ts` sends every command but four, `--help` and `-h` included: `lntt --help` prints
+  effect/cli's help on stdout and exits 0, and `help` is no command. The four groups whose code has
+  not yet taken that shape are dispatched by `bin/lntt.ts` to their own module: `src/check-cli.ts`,
+  `src/review-cli.ts`, `src/worktree-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
+  error exiting 2 before Effect loads, and runs them on Effect from the group's folder
+  (`src/check/`, `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -91,7 +90,7 @@ lntt ci local | candidate | proved
   through one exit path that lets stdout and stderr drain before the process exits: a
   pipe on macOS takes writes asynchronously, and an exit right after a long write cuts
   the document with no sign of it. A test fails on any other exit in the package's code. A command reads stdin to its end
-  with `readStdin` (`src/stdin.ts`) or, on `effect/cli`, the `Stdin` port (`src/ports/stdin.ts`), never with a synchronous read of the descriptor, which
+  with `readStdin` (`src/stdin.ts`, for `lntt check body -`) or, on `effect/cli`, the `Stdin` port (`src/ports/stdin.ts`), never with a synchronous read of the descriptor, which
   throws EAGAIN on a pipe whose writer has not written yet; a test fails on one.
   A reader that leaves early (`| head`, `2>&1 | head`) does not change the exit code: it
   stays the command's.
@@ -178,8 +177,8 @@ rests on these criteria:
    `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`) and `coordinator`
    (`gateOf` in `packages/lntt/src/worktree/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
    and `delivery.branches` through the gate's branch code; `lntt inbox --wait` and `--follow`
-   read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`checkedOutBranches` in
-   `packages/lntt/src/messages/mailbox.ts`); `lntt worktree start`,
+   read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`liveChildren` in
+   `packages/lntt/src/messages/app/started.ts`); `lntt worktree start`,
    `lntt review` and `lntt ci local` read `delivery.candidate` to find a branch's base
    (`projectBase` in `packages/lntt/src/base/base.ts`); `lntt retro add` reads
    `delivery.candidate` and `delivery.pullRequest.retrospective` (`candidateConfigOf` in

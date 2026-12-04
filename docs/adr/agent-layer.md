@@ -83,7 +83,7 @@ uses pnpm, and installs `lntt` in the project (`node_modules/.bin/lntt`), not gl
 bare `lntt` resolves only where that directory is on `PATH`. Prose that names the tool
 (the decision records' included), the usage lines that give a command's synopsis, the
 prefixes of its output, and the settings hooks, which run `node_modules/.bin/lntt`
-(`packages/lntt/src/claude-settings.ts`), keep the bare name.
+(`packages/lntt/src/sync/domain/claude-settings.ts`), keep the bare name.
 
 The starter's `mise.toml` puts `node_modules/.bin` on `PATH` (`[env] _.path`), for a
 shell where mise is fully activated. Observed in November 2026 with mise 2026.10.19 on
@@ -153,7 +153,7 @@ October 2026). The plugin cannot import `lntt`, so it reads `.claude/settings.js
 a reader of its own, which drops comments, trailing commas and a leading byte order mark
 as `lntt` does (`lntt sync` writes the file back without the mark).
 
-One settings hook is Lunette's (`packages/lntt/src/claude-settings.ts`), told
+One settings hook is Lunette's (`packages/lntt/src/sync/domain/claude-settings.ts`), told
 from the project's own by its `statusMessage`: `lntt sync` replaces a hook with that
 message and a different line, so the message of a hook stays the same across versions.
 

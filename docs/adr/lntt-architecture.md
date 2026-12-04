@@ -19,8 +19,8 @@ have live and in-memory layers. What the code does not have is one place for eac
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
   on GitLab would change the program. The use cases call `Git`'s commands directly, so the
   worktree workflow is git's worktree, by construction.
-- **Two dispatchers** (`bin/lntt.ts`, `src/cli.ts`) and the handling of a usage error copied in
-  six parsers.
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends four command groups to parsers of
+  their own, each with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
 - **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
@@ -70,7 +70,7 @@ the hexagon:
 src/
   main.ts                 the CLI: every area's command and the exit codes
   lib/                    the library a script imports (index.ts, ci.ts)
-  ports/                  what more than one area reads: WorkingDir, Stdin, --json and --query
+  ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
     domain/               plain types and functions: no Effect, no node:
     ports/                Context.Service interfaces, in the area's terms
@@ -94,7 +94,9 @@ src/
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
-nothing of `ci`.
+nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
+`live.ts`, the area's adapters already put together (`lntt review` and `lntt worktree start` the
+mailbox, `lntt check` what `lntt sync` writes).
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table

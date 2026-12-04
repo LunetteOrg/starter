@@ -156,6 +156,8 @@ describe('lntt worktree start --coordinator', () => {
       issue: null,
       to: 'orchestrator',
       theme: 'release-0-6-1',
+      // The folder orca made: the coordinator stays alive there whatever branch it checks out.
+      worktree: '/orca/chore-no-issue-release-0-6-1',
     })
   })
 
@@ -212,7 +214,13 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
     assert.doesNotMatch(r.stderr, /has no coordinator worktree/)
     const marker = started()
     assert.match(marker.branch, /^[a-z]+\/89\//)
-    assert.deepEqual(marker, { branch: marker.branch, issue: 89, to: 'coordinator', theme: 'release-0-6-1' })
+    assert.deepEqual(marker, {
+      branch: marker.branch,
+      issue: 89,
+      to: 'coordinator',
+      theme: 'release-0-6-1',
+      worktree: '/orca/feat-89-board-status-released-issues',
+    })
   })
 
   test('a child that is not approved waits for the orchestrator and starts on its approval', async () => {

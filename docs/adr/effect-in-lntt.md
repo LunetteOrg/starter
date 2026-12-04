@@ -89,7 +89,7 @@ already loaded reads it there (`GITHUB_REPOSITORY` in the base, `CLAUDE_CODE_SES
 round). The files `lntt` ships beside its code (`agents/`, `skills/`) are read
 through the FileSystem from a directory a `Context.Reference` gives, beside `src/` in the
 repository and in `dist/`, which a spec places in memory (`PackageDir` in
-`packages/lntt/src/sync/project.ts`).
+`packages/lntt/src/ports/package-dir.ts`).
 
 ### Errors
 
@@ -190,9 +190,7 @@ This section describes the areas whose code has not yet taken the shape of
   answer in `askAll`; an ask, a brief or a cited line that throws rejects `runRound` with what it
   threw. A command that does not call it loads no Effect for it.
 - **What reaches nothing is plain functions** in modules that import no Effect, with plain specs,
-  and the Effect form beside them reads and writes what they compute: what `lntt sync` writes
-  (`packages/lntt/src/agents.ts`, `packages/lntt/src/skills.ts`, read and written by
-  `packages/lntt/src/sync/project.ts`), the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
+  and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
   `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the
