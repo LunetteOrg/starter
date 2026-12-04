@@ -5,8 +5,8 @@
 // module when the command runs.
 //
 // The logic reaches the machine only through services: git (Git), GitHub for the open candidate
-// (Gh), the files of the place and of the lock (FileSystem, Path), the processes the lock names
-// (Pids), the project's configuration (ProjectConfig) and the terminal (Console).
+// (Gh), the files of the place (FileSystem, Path), the lock's files and the processes it names
+// (LockFiles, Pids), the project's configuration (ProjectConfig) and the terminal (Console).
 // src/review/status.spec.ts runs it on in-memory layers.
 
 import * as Console from 'effect/Console'
@@ -26,8 +26,9 @@ import { type Query, runQuery } from '../query.ts'
 import { type Ledger, type ReviewState, reviewConfig, reviewCost } from '../review.ts'
 import { branchesIn, ledgerPathIn, parseRefs, pruneReason, statePathIn } from '../review-store.ts'
 import { runCommand } from '../run-command.ts'
-import type { Holder } from '../worktree/holder.ts'
-import { heldBy, PidsLive } from '../worktree/lock.ts'
+import { heldBy } from '../worktree/app/lock.ts'
+import type { Holder } from '../worktree/domain/holder.ts'
+import { LockLive } from '../worktree/live.ts'
 import { placeLive, placeOf } from './place.ts'
 import { closedIn, legacyRounds, noRoundLine, stateView, summary, withDefaults } from './view.ts'
 
@@ -368,7 +369,7 @@ export const command = (parsed: StatusCommand, home: string) =>
 
 // The services on the machine: git, gh and the place's in the current directory, the operator's
 // profiles under `home`, the lock's pids.
-const live = (home: string) => Layer.mergeAll(placeLive(home), GhLive.pipe(Layer.provide(SpawnerLive)), PidsLive)
+const live = (home: string) => Layer.mergeAll(placeLive(home), GhLive.pipe(Layer.provide(SpawnerLive)), LockLive)
 
 // Runs a command as the process's main program (src/run-command.ts); a query runs once the runner
 // has let go of the signals, as `after`.

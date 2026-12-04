@@ -333,6 +333,34 @@ The host is the innermost one the session runs in, detected from the environment
 - **Plain git** otherwise, Wave and Claude desktop included: `git worktree add` under
   `<main checkout>/.worktrees/`, the setup, and the brief printed for the person.
 
+## A worktree's slot and ports (`lntt env`)
+
+```jsonc
+// .agents/config.jsonc
+{ "local": { "ports": { "web": 3000, "api": 4000 } } }
+```
+
+```sh
+lntt env                      # LNTT_SLOT=2, PORT_API=4020, PORT_WEB=3020: one NAME=value line each
+lntt env --json               # {"LNTT_SLOT":2,"PORT_API":4020,"PORT_WEB":3020}
+node --env-file=<(lntt env) server.js
+set -a; eval "$(lntt env)"; set +a
+```
+
+Every worktree of a repository has a slot: the main checkout is 0, every linked worktree
+takes the lowest free one from 1 the first time `lntt env` runs in it, and keeps it while
+it exists; a worktree removed frees its slot for the next one. The slots are kept in
+`<git common dir>/lunette/ports.json`, shared by every worktree. Each base port of
+`local.ports` becomes `PORT_<NAME>` = base + 10 × slot, so several worktrees run the same
+app at once, whatever reads environment variables (a dotenv file, `node --env-file`,
+`docker --env-file`, mise, direnv). Names are lower case letters, digits and `_`, ports
+1024 to 65535, checked by `lntt validate`; a port past 65535 in a high slot is an error
+that names the base. Two bases whose difference is a multiple of 10 meet at some slot,
+and the e2e ports of `@lntt/test-utils` take 20000 to 29999: keep the bases apart from
+both, as nothing checks it. Exit codes: 0 with the variables, 1 when the configuration or
+the slots file cannot be read, one line on stderr; 2 a usage error or a failing jq
+expression (`--query`).
+
 ## Coordinating a theme
 
 A theme is several issues at once. Its coordinator is a worktree that writes no code and

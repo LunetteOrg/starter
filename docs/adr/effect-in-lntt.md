@@ -146,7 +146,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   for the job's next steps keeps running, as on a CI runner
   (`packages/lntt/src/ci/runner.ts`).
 - **The worktree's lock is a resource of the command's scope** in `lntt review` (a round,
-  a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/lock.ts`), its heartbeat
+  a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/app/lock.ts`), its heartbeat
   a fiber of the same scope. The agents are fibers of `askAll` inside it, so they are
   released before the lock. The scratch worktree `lntt check tests touched` runs coverage in
   is a resource of the command's scope the same way (`packages/lntt/src/check/scratch.ts`).
@@ -192,7 +192,7 @@ This section describes the areas whose code has not yet taken the shape of
 - **What reaches nothing is plain functions** in modules that import no Effect, with plain specs,
   and the Effect form beside them reads and writes what they compute: what `lntt sync` writes
   (`packages/lntt/src/agents.ts`, `packages/lntt/src/skills.ts`, read and written by
-  `packages/lntt/src/sync/project.ts`), the rules of the locks (`packages/lntt/src/worktree/holder.ts`,
+  `packages/lntt/src/sync/project.ts`), the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
   `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the

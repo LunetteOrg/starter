@@ -22,8 +22,9 @@ import { branchKey } from '../review-store.ts'
 import { PackageDir } from '../sync/project.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
 import { templateFiles } from '../testing/templates.ts'
-import { lockPath } from '../worktree/holder.ts'
-import { Pids } from '../worktree/lock.ts'
+import { LockFilesFs } from '../worktree/adapters/lock-files.ts'
+import { lockPath } from '../worktree/domain/holder.ts'
+import { Pids } from '../worktree/ports/lock-files.ts'
 import { AgentsProcesses } from './agents.ts'
 import { command, type ReviewCommand } from './command.ts'
 import { PlaceInvalid } from './place.ts'
@@ -320,6 +321,7 @@ function world() {
           Mailbox.at(project.noMailbox ? new MailboxFailed({ message: 'not a git repository' }) : BOX),
           config,
           pids,
+          LockFilesFs.pipe(Layer.provide(fs.layer)),
           AgentsProcesses.pipe(Layer.provideMerge(agent.layer)),
           Path.layer,
           // Fresh: each run is a process with its own terminal.

@@ -22,17 +22,20 @@ import * as Layer from 'effect/Layer'
 import { board } from './board/cli/board.ts'
 import { branch } from './branch/cli/branch.ts'
 import { config } from './config/cli/config.ts'
-import { exit } from './exit.ts'
+import { exit, printed } from './exit.ts'
 import { FsLive } from './platform/fs.ts'
 import { SpawnerLive } from './platform/process.ts'
+import { type DocumentQuery, PendingQuery } from './ports/document.ts'
 import { pr } from './pull-request/cli/pr.ts'
+import { runQuery } from './query.ts'
 import { refs } from './refs/cli/refs.ts'
 import { retro } from './retro/cli/retro.ts'
 import { runCommand } from './run-command.ts'
+import { env } from './worktree/cli/env.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, pr, refs, retro]),
+  Command.withSubcommands([board, branch, ...config, env, pr, refs, retro]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,
@@ -84,7 +87,11 @@ export const withExitCodes = <A, R>(command: Effect.Effect<A, CliError.CliError 
 export const runMain = (args: ReadonlyArray<string>) =>
   withExitCodes(Command.runWith(lntt, { version: version() })(args)).pipe(Effect.provide(CliLive))
 
-// Runs `args` as the process's main program: it never returns.
+// Runs `args` as the process's main program: it never returns. A --query the command left runs
+// once the runner has let go of the signals (src/ports/document.ts), its code the exit code.
 export function main(args: ReadonlyArray<string>): Promise<never> {
-  return runCommand(runMain(args))
+  const pending: { query: DocumentQuery | null } = { query: null }
+  return runCommand(runMain(args).pipe(Effect.provideService(PendingQuery, pending)), {
+    after: async () => (pending.query === null ? 0 : printed(await runQuery({ ...pending.query, code: 0 }))),
+  })
 }
