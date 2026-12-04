@@ -13,7 +13,6 @@ export {
   slugify,
   typeFor,
 } from './branch/domain/convention.ts'
-export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './claude-settings.ts'
 export { commitlintConfig } from './commitlint.ts'
 export { ConfigError, type Format, type Located, NoConfigError } from './config/domain/files.ts'
 export type { Operator } from './config/domain/operator.ts'
@@ -83,7 +82,8 @@ export {
   verdict,
   verifiersFor,
 } from './review.ts'
-export { type InstalledSkill, SKILL_DIRS } from './skills.ts'
+export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './sync/domain/claude-settings.ts'
+export { type InstalledSkill, SKILL_DIRS } from './sync/domain/skills.ts'
 export {
   type Agent,
   agentArgs,

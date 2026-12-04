@@ -6,8 +6,8 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
+import { PackageDir } from '../ports/package-dir.ts'
 import type { Templates } from '../review.ts'
-import { PackageDir } from '../sync/project.ts'
 
 // The frame and what development adds, beside the lenses' briefs in agents/review/.
 const FRAME = ['common.md', 'before-production.md']

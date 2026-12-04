@@ -22,16 +22,10 @@ import { candidateConfigOf } from '../ci/config.ts'
 import { ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit } from '../exit.ts'
-import {
-  forgetStarted,
-  mailboxIn,
-  mailboxRoot,
-  recordStarted,
-  send,
-  startedBy,
-  waitForAnswer,
-} from '../messages/mailbox.ts'
-import type { Started as Marker } from '../messages/rules.ts'
+import { waitForAnswer } from '../messages/app/ask.ts'
+import type { Started as Marker } from '../messages/domain/rules.ts'
+import { messagesLive } from '../messages/live.ts'
+import { Mailbox } from '../messages/ports/mailbox.ts'
 import { Gh, GhLive } from '../platform/gh.ts'
 import { Git, GitLive } from '../platform/git.ts'
 import { run, SpawnerLive } from '../platform/process.ts'
@@ -117,9 +111,11 @@ export function marker(job: Start, coordinator: boolean, theme: string | undefin
   return { branch: job.branch, issue: job.issue, to: 'orchestrator' }
 }
 
+const mailboxRoot = Effect.flatMap(Mailbox, (mailbox) => mailbox.root)
+
 // A marker that cannot be written costs the review limit its message, not the start: it is said.
 const recordMarker = (started: Marker) =>
-  Effect.flatMap(mailboxRoot, (root) => recordStarted(root, started)).pipe(
+  Effect.flatMap(Mailbox, (mailbox) => mailbox.recordStarted(started)).pipe(
     Effect.catch((error) =>
       Console.error(`lntt worktree start: could not record who ${started.branch} reports to: ${error.message}`),
     ),
@@ -181,8 +177,7 @@ const passTheGate = Effect.fnUntraced(function* (
   if (proposed.length === 0) return
   const list = proposed.map((job) => `- #${job.issue}: ${job.title} (on ${job.base})`).join('\n')
   const issues = proposed.map((job) => job.issue as number)
-  const sent = yield* send(
-    root,
+  const sent = yield* (yield* Mailbox).send(
     'orchestrator',
     `Coordinator ${theme} proposes to start${size ? ` (size ${size})` : ''}:\n${list}\nAnswer "approve" (or "yes", "ok") alone to start; anything else declines.`,
     { topic: `start-${issues.join('-')}` },
@@ -198,7 +193,7 @@ const passTheGate = Effect.fnUntraced(function* (
 // its marker for. A child started with --theme for the context and the Size alone has none, and
 // reports to the orchestrator.
 const hasCoordinator = Effect.fnUntraced(function* (theme: string) {
-  const found = yield* startedBy(yield* mailboxRoot, branchName('chore', null, theme))
+  const found = yield* (yield* Mailbox).startedBy(branchName('chore', null, theme))
   return found?.issue === null && found.theme === theme
 })
 
@@ -306,8 +301,9 @@ const start = Effect.fnUntraced(function* (parsed: StartCommand) {
   for (const job of jobs) {
     // Before the host starts: a start that fails once the worktree exists still leaves it. A second
     // start of a coordinator that fails must not take the live one's marker with it.
-    const earlier = coordinator ? yield* startedBy(yield* mailboxRoot, job.branch) : null
-    yield* recordMarker(marker(job, coordinator, theme, coordinated))
+    const earlier = coordinator ? yield* (yield* Mailbox).startedBy(job.branch) : null
+    const reports = marker(job, coordinator, theme, coordinated)
+    yield* recordMarker(reports)
     const started = yield* runSteps(startOn(host, job)).pipe(
       // A coordinator whose start failed is none: later children of the theme must not wait on it.
       // The marker of an earlier start of it stays.
@@ -316,9 +312,20 @@ const start = Effect.fnUntraced(function* (parsed: StartCommand) {
           ? Effect.void
           : earlier
             ? recordMarker(earlier)
-            : Effect.flatMap(mailboxRoot, (root) => forgetStarted(root, job.branch)).pipe(Effect.ignore),
+            : Effect.flatMap(Mailbox, (mailbox) => mailbox.forgetStarted(job.branch)).pipe(Effect.ignore),
       ),
     )
+    // The worktree exists: the marker learns its folder, where the child stays alive whatever
+    // branch it checks out next (docs/adr/coordinator-mode.md). Its real path, as git lists the
+    // worktrees and names the one it runs in: a host's path through a symlink (/tmp on macOS) would
+    // match neither.
+    if (started.path !== null) {
+      const path = started.path
+      const folder = yield* Effect.flatMap(FileSystem.FileSystem, (fs) => fs.realPath(path)).pipe(
+        Effect.orElseSucceed(() => path),
+      )
+      yield* recordMarker({ ...reports, worktree: folder })
+    }
     yield* Console.log(JSON.stringify(started))
     // Nobody was asked to start an agent: the command and the brief are for the person who will.
     if (job.agent === null) {
@@ -349,7 +356,7 @@ export const command = (parsed: StartCommand) => {
 
 // The services on the machine; `messagesDir` is LNTT_MESSAGES_DIR.
 const live = (messagesDir: string | undefined) =>
-  mailboxIn(messagesDir).pipe(
+  messagesLive(messagesDir).pipe(
     Layer.provideMerge(Layer.mergeAll(GitLive, GhLive, ProjectConfigLive)),
     Layer.provideMerge(Layer.mergeAll(SpawnerLive, NodeFileSystem.layer, Path.layer)),
   )

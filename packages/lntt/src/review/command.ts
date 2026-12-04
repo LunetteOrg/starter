@@ -36,7 +36,8 @@ import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, Exit as LnttExit } from '../exit.ts'
 import { type HeadlessAgent as Agent, type Progress, type Question, timerMs } from '../headless.ts'
-import { askAtLimit, mailboxIn, reportsTo } from '../messages/mailbox.ts'
+import { askAtLimit, reportsTo } from '../messages/app/started.ts'
+import { messagesLive } from '../messages/live.ts'
 import { GhLive } from '../platform/gh.ts'
 import { Git, type GitError, GitLive } from '../platform/git.ts'
 import { start } from '../platform/process.ts'
@@ -557,7 +558,7 @@ export const command = (parsed: ReviewCommand) =>
 const live = (home: string, env: Record<string, string | undefined>) =>
   Layer.mergeAll(
     ReviewStoreLive(home).pipe(Layer.provide(operatorProfileLive(home))),
-    mailboxIn(env.LNTT_MESSAGES_DIR || undefined),
+    messagesLive(env.LNTT_MESSAGES_DIR || undefined),
     ChecksLive,
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(GitLive, GhLive, TestRunnerLive)),

@@ -47,15 +47,17 @@ small adapter that makes the calls it understands.
   per role.
 - **Each start leaves a marker** in the mailbox,
   `<git common dir>/lntt-messages/started/<branch, URL-encoded>.json`: the branch, its issue
-  (none for a coordinator), and who it reports to (`coordinator` with the theme for a
+  (none for a coordinator), who it reports to (`coordinator` with the theme for a
   child of a theme that has a coordinator, `orchestrator` otherwise, a child of a theme
-  with no coordinator included), written before the host starts and dropped when a coordinator's start fails (an
+  with no coordinator included) and, once the host has made it, the worktree's folder;
+  written before the host starts and dropped when a coordinator's start fails (an
   earlier start's marker stays); a marker that cannot be written is a warning, not a
   failed start, and deleted by `lntt inbox --wait` and `--follow` once its worktree is gone
   and it is older than a minute (the live children of a mailbox,
   [coordinator mode](./coordinator-mode.md)). At `lntt review: limit:` the round
   reads it (a branch still on the name Orca gave it reads the marker of its conventional
-  name) and sends the open findings there with the mailbox, without waiting for the
+  name, and a branch the child checked out after the one it was started on reads the
+  marker of the worktree it runs in) and sends the open findings there with the mailbox, without waiting for the
   answer, and prints the id to wait on (`lntt ask --wait <id>`). A branch with no marker, or
   whose mailbox cannot be found or read, stops at the limit with what is open on stdout and
   stderr only.

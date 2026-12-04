@@ -34,7 +34,7 @@ pre-commit:
     claude-settings:
       glob:
         - ".claude/settings.json"
-        - "packages/lntt/src/claude-settings.ts"
+        - "packages/lntt/src/sync/domain/claude-settings.ts"
       run: pnpm exec lntt check plugin
 
 pre-push:

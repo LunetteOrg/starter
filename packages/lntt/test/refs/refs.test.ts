@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { lateWriter } from '../late-writer.ts'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')
 
@@ -161,5 +162,24 @@ describe('lntt refs', () => {
     assert.equal(r.status, 2)
     assert.match(r.stderr, /USAGE\n {2}lntt refs /)
     assert.match(r.stderr, /Unrecognized flag: --nope/)
+  })
+})
+
+// A command that reads stdin waits for a writer that starts late and reads to its end.
+describe('lntt refs reads stdin to its end from a writer that starts late', () => {
+  let tmp: string
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), 'lntt-stdin-')))
+  })
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+  test('lntt refs', async () => {
+    const input = `${'x'.repeat(40)} and then C#5 at the end\n`
+    const r = await lateWriter(['refs'], tmp, input)
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(
+      JSON.parse(r.stdout).mentions.map((m: { text: string }) => m.text),
+      ['C#5'],
+    )
   })
 })

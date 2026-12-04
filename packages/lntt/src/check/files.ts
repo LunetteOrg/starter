@@ -5,8 +5,9 @@
 
 import * as Effect from 'effect/Effect'
 import { Git } from '../platform/git.ts'
-import { stubFolders } from '../sync/project.ts'
+import { stubFolders } from '../sync/app/read.ts'
 import { CheckFailed } from './areas.ts'
+import { synced } from './synced.ts'
 import { readTree } from './tree.ts'
 
 // The files of git's listing a check reads, sorted: what is below a nested project or a stub
@@ -37,7 +38,7 @@ export const listedFiles = Effect.fnUntraced(function* (root: string, attrs?: st
         }),
     ),
   )
-  return keptFiles(listed, yield* stubFolders(root))
+  return keptFiles(listed, yield* synced(stubFolders(root)))
 })
 
 // The project read: its files, and `also`, the paths a command names besides them.

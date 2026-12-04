@@ -38,9 +38,9 @@
 // Adapted from DiscenTech/pelion `scripts/ci/release-candidate.mjs`; the branch
 // prefix, base and hotfix markers come from the configuration.
 
-import { type Automated, matchAutomated } from '../automated.ts'
 import { candidateNumber as numberOf } from '../base/names.ts'
 import type { ReadyRules } from '../board/domain/ready.ts'
+import { type Automated, matchAutomated } from '../sync/domain/automated.ts'
 
 export interface CandidateConfig {
   // The branch candidates merge into (main).

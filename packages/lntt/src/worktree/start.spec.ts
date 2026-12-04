@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
@@ -9,10 +10,12 @@ import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfigMemory } from '../config/adapters/memory.ts'
-import { answer, Mailbox, MailboxFailed, pending } from '../messages/mailbox.ts'
+import { MailboxFilesAt } from '../messages/adapters/files.ts'
+import { type Mailbox, MailboxFailed } from '../messages/ports/mailbox.ts'
 import { Gh, GhError, type Issue } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
+import { answer, pending } from '../testing/messages.ts'
 import { AgentsDir, command, type StartCommand } from './start.ts'
 
 const BOX = '/repo/.git/lntt-messages'
@@ -46,7 +49,7 @@ function world(config: Record<string, unknown> = CONFIG) {
   for (const name of readdirSync(shipped).filter((name) => name.endsWith('.md'))) {
     fs.files.set(`${AGENTS}/${name}`, { text: readFileSync(new URL(name, shipped), 'utf8'), mtime: 0 })
   }
-  const state = { orca: [] as string[][], orcaFails: false, mailbox: BOX as string | MailboxFailed }
+  const state = { orca: [] as string[][], orcaFails: false, orcaNoPath: false, mailbox: BOX as string | MailboxFailed }
   const spawn = (cmd: ChildProcess.Command) =>
     Effect.gen(function* () {
       if (cmd._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
@@ -64,7 +67,10 @@ function world(config: Record<string, unknown> = CONFIG) {
         } else {
           const name = args[args.indexOf('--name') + 1]
           out = JSON.stringify({
-            result: { worktree: { path: `/orca/${name}` }, launch: { outcome: { handle: 'term_1' } } },
+            result: {
+              worktree: state.orcaNoPath ? {} : { path: `/orca/${name}` },
+              launch: { outcome: { handle: 'term_1' } },
+            },
           })
         }
       } else return yield* Effect.die(`not expected: ${cmd.command}`)
@@ -117,7 +123,7 @@ function world(config: Record<string, unknown> = CONFIG) {
     }).pipe(
       Effect.provideService(AgentsDir, AGENTS),
       Effect.provide(Layer.fresh(TestConsole.layer)),
-      Effect.provide(Layer.suspend(() => Mailbox.at(state.mailbox))),
+      Effect.provide(Layer.suspend(() => MailboxFilesAt(state.mailbox))),
     )
   const creates = () => state.orca.filter((a) => a[0] === 'worktree' && a[1] === 'create' && !a.includes('--help'))
   const markers = () =>
@@ -207,11 +213,37 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
         assert.match(brief, /lntt ask --to orchestrator --issue 89 "#89 ready: /)
         assert.notMatch(brief, /--to coordinator|your coordinator|the coordinator/i)
         const [marker] = w.markers()
-        assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
+        assert.deepStrictEqual(marker, {
+          branch: marker?.branch,
+          issue: 89,
+          to: 'orchestrator',
+          worktree: '/orca/feat-89-board-status-released-issues',
+        })
         assert.match(r.err, /theme release-0-6-1 has no coordinator worktree/)
       }).pipe(Effect.provide(w.layer))
     },
   )
+
+  it.effect('the marker records the worktree by its real path; a host that names no folder leaves it out', () => {
+    const w = world()
+    // A host's folder reached through a symlink, as /tmp is /private/tmp on macOS.
+    const real = Layer.effect(FileSystem.FileSystem)(
+      Effect.map(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        realPath: (path: string) => Effect.succeed(`/private${path}`),
+      })),
+    )
+    return Effect.gen(function* () {
+      const linked = yield* w.lntt(w.child({ size: 'M' })).pipe(Effect.provide(real.pipe(Layer.provide(w.layer))))
+      assert.strictEqual(linked.code, 0, linked.err)
+      assert.strictEqual(w.markers()[0]?.worktree, '/private/orca/feat-89-board-status-released-issues')
+      w.state.orcaNoPath = true
+      const r = yield* w.lntt(w.child({ size: 'M' }))
+      assert.strictEqual(r.code, 0, r.err)
+      const [marker] = w.markers()
+      assert.deepStrictEqual(marker, { branch: marker?.branch, issue: 89, to: 'orchestrator' })
+    }).pipe(Effect.provide(w.layer))
+  })
 
   it.effect('a marker of the theme that is not the coordinator’s (a child’s, on an issue) is no coordinator', () => {
     const w = world()
@@ -266,19 +298,22 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
     }).pipe(Effect.provide(w.layer))
   })
 
+  // The mailbox the command writes to, on the world's file system.
+  const inBox = <A, E>(effect: Effect.Effect<A, E, Mailbox>) => effect.pipe(Effect.provide(MailboxFilesAt(BOX)))
+
   // The proposal waits for the orchestrator's answer on the mailbox; the answer comes on the TestClock.
   const proposed = (w: ReturnType<typeof world>, reply: string) =>
     Effect.gen(function* () {
       yield* w.coordinated()
       const starting = yield* Effect.forkChild(w.lntt(w.child()))
       yield* TestClock.adjust('10 millis')
-      const [message] = yield* pending(BOX, 'orchestrator')
+      const [message] = yield* inBox(pending('orchestrator'))
       assert.match(
         message?.question ?? '',
         /^Coordinator release-0-6-1 proposes to start:\n- #89: Board status for released issues \(on origin\/main\)/,
       )
       assert.deepStrictEqual(w.creates(), [], 'nothing is created while the answer is awaited')
-      yield* answer(BOX, message?.id as string, reply)
+      yield* inBox(answer(message?.id as string, reply))
       yield* TestClock.adjust('100 millis')
       return yield* Fiber.join(starting)
     })
@@ -294,7 +329,7 @@ describe('lntt worktree start --theme (a coordinator’s child)', () => {
       const again = yield* w.lntt(w.child())
       assert.strictEqual(again.code, 0, again.err)
       assert.strictEqual(w.creates().length, 2)
-      assert.strictEqual((yield* pending(BOX, 'orchestrator')).length, 0)
+      assert.strictEqual((yield* inBox(pending('orchestrator'))).length, 0)
       assert.notInclude(again.err, 'sent to the orchestrator')
       assert.strictEqual(w.fs.text(`${BOX}/approved-${THEME}.txt`), '89\n', 'the list is not written again')
     }).pipe(Effect.provide(w.layer))

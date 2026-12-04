@@ -3,10 +3,10 @@
 // only, a machine-wide lock, 30 minutes per step) and `delivery.candidate` (without
 // it: no candidate).
 
-import { automatedEntries } from '../automated.ts'
 import { readyRules } from '../board/domain/ready.ts'
 import { CANDIDATE_STATUS } from '../config/domain/defaults.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
+import { automatedEntries } from '../sync/domain/automated.ts'
 import type { CandidateConfig } from './candidate.ts'
 import type { LockScope } from './lock-rules.ts'
 
