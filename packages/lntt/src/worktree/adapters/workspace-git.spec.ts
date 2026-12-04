@@ -19,19 +19,22 @@ const GUARD = `${SLOTS}.lock`
 // The project at MAIN and its linked worktree at LINKED, git as it answers in `at`, and the files.
 function world(at: string, files: Record<string, string> = {}) {
   const fs = memoryFileSystem({ dirs: [MAIN, LINKED, `${MAIN}/.git`] })
+  const listed = { count: 0 }
   const git = Git.memory({
     root: Effect.succeed(at),
     gitDir: Effect.succeed(at === LINKED ? `${MAIN}/.git/worktrees/a` : `${MAIN}/.git`),
     commonDir: Effect.succeed(`${MAIN}/.git`),
     worktrees: () =>
-      Effect.succeed(`worktree ${MAIN}\nHEAD abc\nbranch refs/heads/main\n\nworktree ${LINKED}\nHEAD abc\ndetached\n`),
+      Effect.sync(() => void listed.count++).pipe(
+        Effect.as(`worktree ${MAIN}\nHEAD abc\nbranch refs/heads/main\n\nworktree ${LINKED}\nHEAD abc\ndetached\n`),
+      ),
     originUrl: Effect.succeed(''),
   })
   const slot = Effect.gen(function* () {
     for (const [path, text] of Object.entries(files)) yield* fs.put(path, text)
     return yield* (yield* Workspace).slot
   }).pipe(Effect.provide(WorkspaceGitWorktree.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git)))))
-  return { fs, slot }
+  return { fs, slot, listed }
 }
 
 describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
@@ -76,13 +79,14 @@ describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
     }),
   )
 
-  it.effect('waits while another run holds the guard of the slots, and releases its own', () =>
+  it.effect('waits while another run holds the guard of the slots, reads the worktrees under it, and releases it', () =>
     Effect.gen(function* () {
       const w = world(LINKED)
       yield* w.fs.put(GUARD, '')
       const fiber = yield* Effect.forkChild(w.slot)
       yield* TestClock.adjust(Duration.millis(100))
       assert.strictEqual(w.fs.text(SLOTS), undefined, 'nothing written while the guard is held')
+      assert.strictEqual(w.listed.count, 0, 'the worktrees are read once the guard is taken')
       w.fs.files.delete(GUARD)
       yield* TestClock.adjust(Duration.millis(20))
       assert.strictEqual(yield* Fiber.join(fiber), 1)

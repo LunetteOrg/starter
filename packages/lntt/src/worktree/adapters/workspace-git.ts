@@ -69,11 +69,13 @@ export const WorkspaceGitWorktree = Layer.effect(Workspace)(
       const common = yield* git.commonDir
       if (gitDir === common) return 0
       const here = yield* git.root
-      const live = liveWorktrees(yield* git.worktrees(gitDir))
       const file = path.join(common, ...SLOTS_FILE)
       const guard = `${file}.lock`
       yield* fs.makeDirectory(path.dirname(file), { recursive: true })
+      // The worktrees git lists are read under the guard too: read before it, they could miss
+      // one created and given a slot meanwhile, whose slot this write would free.
       const assign = Effect.gen(function* () {
+        const live = liveWorktrees(yield* git.worktrees(gitDir))
         const text = (yield* fs.exists(file)) ? yield* fs.readFileString(file) : '{}'
         const known = slotsOf(text)
         if (known === null) {
