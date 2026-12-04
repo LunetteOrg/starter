@@ -256,10 +256,11 @@ describe('the steps on Effect', () => {
     }).pipe(Effect.provide(host), Effect.provide(Layer.fresh(TestConsole.layer)))
   })
 
-  it.effect('HostOrca with no orca on the PATH names none', () => {
-    const t = tools({ sh: { code: 1 } })
-    return Effect.gen(function* () {
-      assert.strictEqual(yield* (yield* Host).cli, null)
-    }).pipe(Effect.provide(HostOrca.pipe(Layer.provide(t.layer))))
-  })
+  it.effect('HostOrca names no orca when the shell does not find one, whatever it printed', () =>
+    Effect.forEach([{ code: 1 }, { out: '/somewhere/orca\n', code: 127 }, { out: '  \n' }], (reply) =>
+      Effect.gen(function* () {
+        assert.strictEqual(yield* (yield* Host).cli, null, JSON.stringify(reply))
+      }).pipe(Effect.provide(HostOrca.pipe(Layer.provide(tools({ sh: reply }).layer)))),
+    ),
+  )
 })
