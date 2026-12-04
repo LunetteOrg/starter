@@ -126,8 +126,9 @@ small adapter that makes the calls it understands.
 - **Each worktree has a slot, and its ports follow it.** The main checkout is slot 0; a
   linked worktree takes the lowest free slot from 1 the first time `lntt env` runs in it,
   whatever tool created it, and keeps it while git lists it; a removed worktree frees its
-  slot. The slots are kept in `<git common dir>/lunette/ports.json`, read and written under
-  a guard file so that two worktrees asking at once get two slots. `lntt env` gives
+  slot. The slots are kept in `<git common dir>/lunette/ports.json`; the worktrees git
+  lists, the slots read and the slots written are all under one guard file, so that two
+  worktrees asking at once get two slots and a worktree created meanwhile keeps its own. `lntt env` gives
   `LNTT_SLOT` and, for each base port of `local.ports`, `PORT_<NAME>` = base + 10 × slot,
   as `NAME=value` lines: environment variables, which any technology reads. Names are
   lower case letters, digits and `_`, ports 1024 to 65535 (the schema); a port past 65535

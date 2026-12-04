@@ -19,22 +19,25 @@ const GUARD = `${SLOTS}.lock`
 // The project at MAIN and its linked worktree at LINKED, git as it answers in `at`, and the files.
 function world(at: string, files: Record<string, string> = {}) {
   const fs = memoryFileSystem({ dirs: [MAIN, LINKED, `${MAIN}/.git`] })
+  // How many times git listed the worktrees; `live`, the worktrees it lists, which a spec may add to.
   const listed = { count: 0 }
+  const live = [MAIN, LINKED]
   const git = Git.memory({
     root: Effect.succeed(at),
     gitDir: Effect.succeed(at === LINKED ? `${MAIN}/.git/worktrees/a` : `${MAIN}/.git`),
     commonDir: Effect.succeed(`${MAIN}/.git`),
     worktrees: () =>
-      Effect.sync(() => void listed.count++).pipe(
-        Effect.as(`worktree ${MAIN}\nHEAD abc\nbranch refs/heads/main\n\nworktree ${LINKED}\nHEAD abc\ndetached\n`),
-      ),
+      Effect.sync(() => {
+        listed.count++
+        return live.map((path) => `worktree ${path}\nHEAD abc\ndetached\n`).join('\n')
+      }),
     originUrl: Effect.succeed(''),
   })
   const slot = Effect.gen(function* () {
     for (const [path, text] of Object.entries(files)) yield* fs.put(path, text)
     return yield* (yield* Workspace).slot
   }).pipe(Effect.provide(WorkspaceGitWorktree.pipe(Layer.provide(Layer.mergeAll(fs.layer, Path.layer, git)))))
-  return { fs, slot, listed }
+  return { fs, slot, listed, live }
 }
 
 describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
@@ -90,7 +93,25 @@ describe('WorkspaceGitWorktree: the slot of the worktree git runs in', () => {
       w.fs.files.delete(GUARD)
       yield* TestClock.adjust(Duration.millis(20))
       assert.strictEqual(yield* Fiber.join(fiber), 1)
+      assert.strictEqual(w.listed.count, 1, 'read once, under the guard')
       assert.strictEqual(w.fs.files.has(GUARD), false)
+    }),
+  )
+
+  it.effect('a worktree created and given a slot while this run waits for the guard keeps its slot', () =>
+    Effect.gen(function* () {
+      const w = world(LINKED)
+      yield* w.fs.put(GUARD, '')
+      const fiber = yield* Effect.forkChild(w.slot)
+      yield* TestClock.adjust(Duration.millis(100))
+      // Meanwhile another run creates /work/b and gives it slot 1, then lets the guard go.
+      w.live.push('/work/b')
+      yield* w.fs.put(SLOTS, '{"/work/b": 1}')
+      w.fs.files.delete(GUARD)
+      yield* TestClock.adjust(Duration.millis(20))
+      assert.strictEqual(yield* Fiber.join(fiber), 2)
+      assert.deepStrictEqual(JSON.parse(w.fs.text(SLOTS) as string), { '/work/b': 1, [LINKED]: 2 })
+      assert.strictEqual(w.listed.count, 1)
     }),
   )
 
