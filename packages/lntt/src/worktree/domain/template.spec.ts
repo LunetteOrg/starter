@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict'
-import { describe, test } from 'node:test'
-import { fill } from '../src/template.ts'
+import { assert, describe, it as test } from '@effect/vitest'
+import { fill } from './template.ts'
 
 describe('fill', () => {
   test('replaces every placeholder in one pass: a value holding braces is not read again', () => {

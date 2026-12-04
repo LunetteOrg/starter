@@ -1,4 +1,4 @@
-// The driver on Effect of the worktree adapters' steps (src/worktree/hosts.ts): a tool through the
+// The driver on Effect of the host adapters' steps (./host-steps.ts): a tool through the
 // spawner, the setup's script through bash, a pause on the Clock, a worktree's orca.yaml through
 // the FileSystem. What a step or an adapter throws is a ToolFailed, reported by its message.
 
@@ -9,8 +9,9 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import type { ChildProcessSpawner } from 'effect/process'
 import * as Stream from 'effect/Stream'
-import { run as runProcess, start } from '../platform/process.ts'
-import { refusal, type Step, type Steps, setupOf } from './hosts.ts'
+import { run as runProcess, start } from '../../platform/process.ts'
+import { refusal } from '../domain/agent.ts'
+import { type Step, type Steps, setupOf } from './host-steps.ts'
 
 // A tool that refused or could not start, a setup that failed, what an adapter threw.
 export class ToolFailed extends Data.TaggedError('ToolFailed')<{ message: string }> {}
