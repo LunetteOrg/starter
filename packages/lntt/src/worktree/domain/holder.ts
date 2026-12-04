@@ -1,8 +1,7 @@
-// The rules of who holds a worktree's lock (src/worktree/lock.ts takes it on Effect), as plain
-// functions: no Effect and no node: here, so a command that only reads the holder loads neither.
-// One lock per worktree, shared by every command that reads or rewrites the worktree while it runs:
-// `lntt review` (a round, a reply, `allow`). The file sits in the
-// worktree's git directory and holds `<pid> <command>`.
+// The rules of who holds a worktree's lock, as plain functions (../app/lock.ts takes the lock
+// through the LockFiles port). One lock per worktree, shared by every command that reads or
+// rewrites the worktree while it runs: `lntt review` (a round, a reply, `allow`). The file sits in
+// the worktree's git directory and holds `<pid> <command>`.
 
 // A holder touches its lock this often, and a lock touched within FRESH_MS counts as held
 // even when its pid cannot be seen (another pid namespace answers ESRCH for a live process).
@@ -50,7 +49,7 @@ export function lockedMessage(holder: Holder | null): string {
   return `${holder.command ?? 'another lntt command'} is already running in this worktree (pid ${holder.pid ?? 'starting'})`
 }
 
-// A lock refused because another command holds it (LockedError of src/worktree/lock.ts), told
+// A lock refused because another command holds it (LockedError of ../ports/lock-files.ts), told
 // apart without loading Effect.
 export function isLocked(error: unknown): error is Error {
   return error instanceof Error && (error as { _tag?: unknown })._tag === 'LockedError'

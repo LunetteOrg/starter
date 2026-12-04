@@ -12,8 +12,9 @@ import { Git } from '../platform/git.ts'
 import type { ReviewState } from '../review.ts'
 import { ledgerPathIn, statePathIn } from '../review-store.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
-import { lockPath } from '../worktree/holder.ts'
-import { Pids } from '../worktree/lock.ts'
+import { LockFilesFs } from '../worktree/adapters/lock-files.ts'
+import { lockPath } from '../worktree/domain/holder.ts'
+import { Pids } from '../worktree/ports/lock-files.ts'
 import { command, type StatusCommand } from './status.ts'
 
 const ROOT = '/r'
@@ -105,6 +106,7 @@ function world(
     : fs.layer
   const layer = Layer.mergeAll(
     files,
+    LockFilesFs.pipe(Layer.provide(files)),
     Path.layer,
     Digest.layerWebCrypto,
     git,

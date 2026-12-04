@@ -7,11 +7,12 @@
 // (an answer, a failure, an interrupt), the agents are released first, then the lock.
 //
 // The logic reaches the machine only through services: git (Git), GitHub (Gh), the agents (Agents), the state
-// store and the progress file (ReviewStore), the working tree (FileSystem, Path), the clock
+// store and the progress file (ReviewStore), the working tree (FileSystem, Path), the worktree's lock (LockFiles, Pids), the clock
 // (Clock), processes (ChildProcessSpawner), the terminal (Console), the environment (Config, HostEnv), the
 // project's configuration (ProjectConfig), the agents' mailbox (Mailbox), and lntt check's areas
 // (Checks, src/check/command.ts). src/review/command.spec.ts runs it on their in-memory layers.
 
+import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Clock from 'effect/Clock'
 import * as Config from 'effect/Config'
 import * as Console from 'effect/Console'
@@ -62,7 +63,9 @@ import {
   roundRange,
 } from '../review.ts'
 import { runCommand } from '../run-command.ts'
-import { type LockedError, lockWorktree, Pids, WorktreeLockLive } from '../worktree/lock.ts'
+import { lockWorktree } from '../worktree/app/lock.ts'
+import { LockLive } from '../worktree/live.ts'
+import { type LockedError, type LockFailed, type LockFiles, Pids } from '../worktree/ports/lock-files.ts'
 import { AgentsLive } from './agents.ts'
 import { Agents, askAll } from './asking.ts'
 import { HostEnv, orcaSubagents } from './orca.ts'
@@ -114,7 +117,7 @@ export class ReviewRefused extends Data.TaggedError('ReviewRefused')<{ message: 
 // What a command is given: the worktree's lock, taken in the command's scope whichever step
 // takes it.
 export type Tools = {
-  lock: (command: string) => Effect.Effect<void, GitError | LockedError | PlatformError, FileSystem.FileSystem | Pids>
+  lock: (command: string) => Effect.Effect<void, GitError | LockedError | LockFailed, LockFiles | Pids>
 }
 
 const say = (line: string) => Console.error(`lntt review: ${line}`)
@@ -525,7 +528,7 @@ export const command = (parsed: ReviewCommand) =>
     const scope = yield* Scope.Scope
     const git = yield* Git
     // One round (or reply) at a time per worktree: a second would overwrite the
-    // state and the progress of the first, or change the tree it reads (src/worktree/lock.ts).
+    // state and the progress of the first, or change the tree it reads (src/worktree/app/lock.ts).
     const lock = (name: string) =>
       git.gitDir.pipe(
         Effect.flatMap((gitDir) => lockWorktree(gitDir, name)),
@@ -545,6 +548,7 @@ export const command = (parsed: ReviewCommand) =>
         CheckFailed: failure,
         ReviewRefused: failure,
         LockedError: failure,
+        LockFailed: failure,
         PlatformError: failure,
         GitError: failure,
         ConfigInvalid: failure,
@@ -563,7 +567,7 @@ const live = (home: string, env: Record<string, string | undefined>) =>
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(GitLive, GhLive, TestRunnerLive)),
     Layer.provideMerge(ProjectConfigLive),
-    Layer.provideMerge(Layer.mergeAll(AgentsLive, WorktreeLockLive, Path.layer, Digest.layerWebCrypto)),
+    Layer.provideMerge(Layer.mergeAll(AgentsLive, LockLive, NodeFileSystem.layer, Path.layer, Digest.layerWebCrypto)),
   )
 
 // Runs a round, a reply or `allow` as the process's main program (src/run-command.ts): its exit

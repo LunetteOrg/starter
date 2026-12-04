@@ -58,6 +58,10 @@
         "packages/lntt/src/refs/**",
         "packages/lntt/src/retro/**",
         "packages/lntt/src/sync/**",
+        // worktree/: its folders. worktree/start.ts, hosts.ts, steps.ts and coordinator.ts, the
+        // code of `lntt worktree start`, are outside these rules until #366 moves them in.
+        "packages/lntt/src/worktree/{domain,ports,adapters,app,cli}/**",
+        "packages/lntt/src/worktree/live.ts",
         "packages/lntt/src/platform/**",
         "packages/lntt/src/ports/**",
         "packages/lntt/src/main.ts"
@@ -70,7 +74,7 @@
       // rules of the candidates' names, is shared across areas and not yet moved (#370);
       // check/results.ts, the plain type of a check's result, moves with the check area (#368).
       "includes": [
-        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync}/domain/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/domain/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -104,7 +108,7 @@
     {
       // ports/: domain/, the shared src/ports/, Effect.
       "includes": [
-        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync}/ports/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/ports/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -138,7 +142,7 @@
       // review takes the shape (#369); retro reads delivery.candidate and the candidate's opening
       // comment from ci/ until ci takes it (#367), and the candidates' names from base/ (#370).
       "includes": [
-        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync}/app/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/app/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -177,7 +181,7 @@
       // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. base/ (the base and
       // the candidates read from git's refs) is shared across areas and not yet moved (#370).
       "includes": [
-        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync}/adapters/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/adapters/**",
         "!**/*.spec.ts",
         "!**/*.test.ts",
         "!**/*.sandbox.ts"
@@ -214,7 +218,7 @@
       // cli/: domain/, ports/, Effect's CLI; app/ and live.ts only with import(), when a command
       // runs.
       "includes": [
-        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync}/cli/**",
+        "packages/lntt/src/{board,branch,config,messages,pull-request,refs,retro,sync,worktree}/cli/**",
         "!**/*.spec.ts"
       ],
       "linter": {

@@ -70,7 +70,7 @@ the hexagon:
 src/
   main.ts                 the CLI: every area's command and the exit codes
   lib/                    the library a script imports (index.ts, ci.ts)
-  ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir
+  ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
     domain/               plain types and functions: no Effect, no node:
     ports/                Context.Service interfaces, in the area's terms
@@ -163,7 +163,9 @@ that moves it.
 - **The CLI is `effect/cli`.** Each area exports a `Command` (its flags, arguments, description
   and handler); `main.ts` composes them under `lntt`. Help and shell completion are generated
   from them. `--json` and `--query` are one shared pair of flags that every command printing a
-  document declares, so they keep their place after the command (`lntt board --json`).
+  document declares, so they keep their place after the command (`lntt env --json`):
+  `documentFlags` in the shared `src/ports/document.ts`, whose query `main.ts` runs once the
+  runner has let go of the signals.
 - **A command's declaration loads its use case when it runs.** The handler imports `app/` and
   the area's `live.ts` with `import()`, so `main.ts` loads every declaration and only the
   code of the command that runs, as [lntt-command](./lntt-command.md#decision) asks of a

@@ -1,7 +1,7 @@
-// The worktree's lock on the real machine: lockWorktree, a resource of a scope, over Node's file
-// system and the pids of running processes, as lntt review holds it.
-// The rules of who holds the lock, the takeover and the scoped release are tested in memory beside
-// the module (src/worktree/lock.spec.ts).
+// The worktree's lock on the real machine: lockWorktree, a resource of a scope, over LockFilesFs on
+// Node's file system and PidsNode, the pids of running processes, as lntt review holds it, in a
+// temp dir. The rules of who holds the lock, the takeover and the scoped release are tested in
+// memory (../app/lock.spec.ts).
 
 import assert from 'node:assert/strict'
 import { type ChildProcess, spawn } from 'node:child_process'
@@ -18,10 +18,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, test } from 'node:test'
 import * as Effect from 'effect/Effect'
-import { FRESH_MS, lockPath } from '../src/worktree/holder.ts'
-import { heldBy, lockWorktree, WorktreeLockLive } from '../src/worktree/lock.ts'
+import { afterEach, beforeEach, describe, test } from 'vitest'
+import { heldBy, lockWorktree } from '../app/lock.ts'
+import { FRESH_MS, lockPath } from '../domain/holder.ts'
+import { LockLive } from '../live.ts'
 
 let gitDir: string
 const sleepers: ChildProcess[] = []
@@ -46,13 +47,13 @@ function hold<A>(command: string, during: () => A = () => undefined as A): Promi
   return Effect.runPromise(
     Effect.scoped(Effect.andThen(lockWorktree(gitDir, command), Effect.sync(during))).pipe(
       Effect.catchTag('LockedError', (error) => Effect.succeed(error.message)),
-      Effect.provide(WorktreeLockLive),
+      Effect.provide(LockLive),
     ),
   )
 }
 
 // Who holds the lock now, read as lntt review status reads it.
-const holder = () => Effect.runPromise(heldBy(gitDir).pipe(Effect.provide(WorktreeLockLive)))
+const holder = () => Effect.runPromise(heldBy(gitDir).pipe(Effect.provide(LockLive)))
 
 const OLD = FRESH_MS * 4
 
@@ -122,7 +123,7 @@ describe('the lock of a worktree on Node', () => {
             yield* Effect.sleep('10 millis')
           return Date.now() - statSync(lock).mtimeMs
         }),
-      ).pipe(Effect.provide(WorktreeLockLive)),
+      ).pipe(Effect.provide(LockLive)),
     )
     assert.ok(ages >= 0 && ages < FRESH_MS, `touched to now, not ${ages} ms from now`)
     assert.equal(existsSync(lock), false)

@@ -70,7 +70,8 @@ lntt ci local | candidate | proved
   candidate workflow runs `node packages/lntt/bin/lntt.ts`, because it installs only
   this package and its dependencies.
 - **Output for scripts.** stdout carries only the result: a bare value (`lntt path`,
-  `lntt branch name`), JSON (`lntt get`, `lntt operator`, `lntt refs`), or one JSON line per item
+  `lntt branch name`), environment variables (`lntt env`: one `NAME=value` line each, as
+  dotenv files and `node --env-file` read them), JSON (`lntt get`, `lntt operator`, `lntt refs`), or one JSON line per item
   (`lntt worktree start`, whose `issue` is null for a coordinator and which names the `parent`
   of a child, followed by the brief when no agent was started, for the
   person who will start one; `lntt check --json`), a document for an agent (`lntt guide

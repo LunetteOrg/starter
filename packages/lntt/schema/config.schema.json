@@ -924,7 +924,14 @@
       "type": "object",
       "description": "How the project runs on a developer's machine.",
       "additionalProperties": false,
-      "properties": {}
+      "properties": {
+        "ports": {
+          "type": "object",
+          "description": "The base port of each server a developer runs, by name, read by lntt env: each workspace gets PORT_<NAME> = base + 10 x its slot (the main checkout is slot 0), so several worktrees run the same app at once. { \"web\": 3000 } gives PORT_WEB=3020 in slot 2. Two bases whose difference is a multiple of 10 meet at some slot, and the e2e ports take 20000 to 29999 (@lntt/test-utils): keep the bases apart from both; nothing checks it.",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "integer", "minimum": 1024, "maximum": 65535 }
+        }
+      }
     },
     "coordinator": {
       "type": "object",
