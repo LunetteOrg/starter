@@ -85,8 +85,8 @@ and is written in `delivery.pullRequest.language`:
   reason.
 - **Review**: the rounds of `lntt review`, and what each found.
 - **Findings**: the lines `lntt review status --body` prints, one per finding dropped,
-  followed up by an issue or pre-existing, each with how it ended. `lntt check body` fails
-  on one that does not say it.
+  withdrawn, followed up by an issue or pre-existing, each with how it ended. `lntt check
+  body` fails on one that does not say it, as on the `open` of a finding left open.
 - **Checks**: `pnpm ci:local` on the commit pushed, with its outcome.
 - **The retrospective block**: the labels of `delivery.pullRequest.retrospective`
   between `<!-- retro:start -->` and `<!-- retro:end -->`, each with a value or the

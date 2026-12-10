@@ -266,6 +266,8 @@ describe('lntt review, end to end with a fake agent', () => {
       result.preexisting.map((c: Closed) => [c.id, c.outcome, c.cited]),
       [['f1', 'pre-existing', 'Orca 1.2']],
     )
+    const early = lntt(['reply', 'f1', '--fixed'])
+    assert.match(early.err, /error: f1: no commit since the round that found it/)
 
     // The same mark on a line the branch changed is dropped: verified, and it blocks.
     // A diff with a header lntt cannot read (git quotes a control character in octal): no
@@ -1880,6 +1882,66 @@ describe('reading a part of the review state', () => {
       const r = lntt(['--base', 'main'], blocker)
       assert.match(r.err, /round 1 done in \d+s: 1 findings, 0 refuted/)
       assert.match(r.err, /lntt review: branch total: 1 round/)
+    })
+
+    test('a reply that says how a finding ended takes its flag right after the id; the rest is a usage error', () => {
+      const note = { FAKE_REVIEW: '- [note] a.ts:1 — n — a\\n- [note] (no anchor) — m — a' }
+      assert.equal(lntt(['--base', 'main'], note).code, 1)
+      const before = readFileSync(stateFile(), 'utf8')
+      for (const args of [
+        ['--fixed', 'now'],
+        ['--issue'],
+        ['--issue', '0'],
+        ['--issue', 'x'],
+        ['--issue', '1', '2'],
+        ['--decided'],
+        ['--decided', ' '],
+        [],
+        [''],
+      ]) {
+        assert.equal(lntt(['reply', 'f1', ...args]).code, 2, args.join(' '))
+      }
+      assert.equal(lntt(['reply', '--fixed', 'f1']).code, 2, 'the id comes first')
+      for (const flag of ['--json', '--query=.', '--clear', '--prune', '--dry-run']) {
+        assert.equal(lntt(['status', '--body', flag]).code, 2, flag)
+      }
+      assert.equal(readFileSync(stateFile(), 'utf8'), before)
+
+      const early = lntt(['reply', 'f1', '--fixed'])
+      assert.equal(early.code, 1)
+      assert.match(early.err, /error: f1: no commit since the round that found it/)
+      const dropped = lntt(['reply', 'f1', 'no', '--issue', 'covers', 'it'])
+      assert.deepEqual(JSON.parse(dropped.out), { id: 'f1', outcome: 'dropped', reason: 'no --issue covers it' })
+      const decided = lntt(['reply', 'f2', '--decided', 'out', 'of', 'scope'])
+      assert.deepEqual(JSON.parse(decided.out), {
+        id: 'f2',
+        outcome: 'dropped',
+        reason: 'out of scope',
+        decided: true,
+      })
+      const body = lntt(['status', '--body'])
+      assert.equal(body.code, 0, body.err)
+      assert.equal(
+        body.out,
+        [
+          '- f1 [note] (no anchor) — m — dropped: no --issue covers it',
+          '- f2 [note] `a.ts:1` — n — dropped: out of scope (decided by a person)',
+          '',
+        ].join('\n'),
+      )
+    })
+
+    test('--issue takes the number with or without its mark, and asks gh for it', () => {
+      const note = { FAKE_REVIEW: '- [note] a.ts:1 — n — a' }
+      assert.equal(lntt(['--base', 'main'], note).code, 1)
+      writeFileSync(
+        join(bin, 'gh'),
+        `#!/bin/sh\necho "$*" >> "${log}"\nprintf 't\\thttps://github.com/o/r/issues/12\\n'\n`,
+      )
+      chmodSync(join(bin, 'gh'), 0o755)
+      const r = lntt(['reply', 'f1', '--issue', '#12'])
+      assert.deepEqual(JSON.parse(r.out), { id: 'f1', outcome: 'followed-up', issue: 12 }, r.err)
+      assert.match(readFileSync(log, 'utf8'), /^api repos\/\{owner\}\/\{repo\}\/issues\/12 /m)
     })
 
     test('a reply answers in JSON, as it did', () => {

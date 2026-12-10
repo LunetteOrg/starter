@@ -124,6 +124,14 @@ describe('who can end a finding', () => {
     })
   })
 
+  it('a finding of a state or a ledger with no head kept is taken as fixed on the author’s word', () => {
+    const [old] = openFindings(result(), [entry('f3', 'pre-existing')])
+    assert.ok(old)
+    assert.deepStrictEqual(replyTo(old, { kind: 'fixed' }, [...blocking], 'h2'), {
+      end: { outcome: 'fixed', commit: 'h2' },
+    })
+  })
+
   it('an issue or a decision ends any finding, a blocking one as decided by a person', () => {
     const issue = { kind: 'issue', issue: 12 } as const
     assert.deepStrictEqual(replyTo(open(note), issue, [...blocking], 'h1'), {

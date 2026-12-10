@@ -1004,6 +1004,24 @@ describe('lntt review, how a finding that does not block ends', () => {
     })
   })
 
+  it.effect('a fix in a commit with no file to read stays unread until a round reads one', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      w.agent.answers.REVIEW = NOTES.split('\n')[0] as string
+      yield* w.round()
+      const empty = w.repo.commit({})
+      assert.strictEqual((yield* w.reply('f1', { kind: 'fixed' })).code, 0)
+      const calls = w.agent.calls.length
+      assert.strictEqual((yield* w.round()).code, 1)
+      assert.strictEqual(w.agent.calls.length, calls, 'no reviewer had anything to read')
+      assert.strictEqual(w.state().unread, empty)
+      w.repo.commit({ 'a.ts': 'export const a = 3' })
+      w.agent.answers.REVIEW = 'no findings'
+      assert.strictEqual((yield* w.round()).code, 0)
+      assert.strictEqual(w.state().unread, undefined)
+    })
+  })
+
   it.effect('--issue ends it with the issue, read on GitHub first; a number that names none changes nothing', () => {
     const w = world()
     return Effect.gen(function* () {
@@ -1244,6 +1262,36 @@ describe('lntt review at delivery.review.maxRounds, and allow', () => {
       assert.strictEqual(lost.code, 3)
       assert.notInclude(lost.err, 'limit: sent')
       assert.strictEqual(w.sent().length, 2)
+    })
+  })
+
+  it.effect('the open findings of the ledger are named at the limit, and sent with the others', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      w.withConfig((review) => {
+        review.maxRounds = 1
+      })
+      w.agent.answers.REVIEW = '- [note] a.ts:1 — n — act'
+      assert.strictEqual((yield* w.round()).code, 1)
+      const old = { round: 1, path: 'c.md', line: 2, what: 'old', cited: 'x', reason: 'r' }
+      yield* w.putLedger(
+        JSON.stringify({
+          branch: 'feat/1/x',
+          closed: [
+            { ...old, id: 'f8', severity: 'warning', outcome: 'accepted' },
+            { ...old, id: 'f9', severity: 'blocker', outcome: 'pre-existing' },
+          ],
+        }),
+      )
+      yield* w.parent({ to: 'orchestrator', issue: null })
+      w.repo.commit({ 'a.ts': 'export const a = 3' })
+      const r = yield* w.round()
+      assert.strictEqual(r.code, 3)
+      assert.include(r.err, 'still open: f1 (note, unverified), f8 (warning, known), f9 (blocker, pre-existing)')
+      const text = w.sent()[0]?.text ?? ''
+      assert.include(text, '- f1 [note, unverified] a.ts:1 — n — act\n')
+      assert.include(text, '- f8 [warning, known] c.md:2 — old\n')
+      assert.include(text, '- f9 [blocker, pre-existing] c.md:2 — old')
     })
   })
 

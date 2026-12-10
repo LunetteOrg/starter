@@ -400,8 +400,9 @@ export const round = Effect.fnUntraced(function* (
     ...(state?.branch === branch && state.allowed ? { allowed: state.allowed } : {}),
     rounds: roundCosts(state, branch, result, range.round, files.length > 0),
   }
-  // A declared fix is read once the reviewed commit has moved to the head.
-  if (state?.branch === branch && state.unread !== undefined && saved.reviewed !== head) saved.unread = state.unread
+  // A declared fix is read once a round has read files up to the head.
+  const read = files.length > 0 && saved.reviewed === head
+  if (state?.branch === branch && state.unread !== undefined && !read) saved.unread = state.unread
   yield* store.writeState(saved)
   // Only a round that read its range whole closes anything: the next one reads it again.
   if (files.length > 0 && result.failed.length === 0 && result.partial.length === 0)

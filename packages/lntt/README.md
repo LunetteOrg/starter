@@ -563,7 +563,7 @@ withdraw it, and one whose reviewer cannot be resumed is refused: the person dec
 On any other finding (a note, a warning past `warningRounds`, a pre-existing one) the answer
 is the reason it is dropped, and no agent runs. `--fixed`, refused on a blocking finding and
 with no commit since the round that found it, ends it at the head. `--issue <n>` asks GitHub
-for the issue, and closes nothing when it is not there, is a pull request or GitHub does not
+for the issue, in the repository `gh` works on (`gh repo set-default`), and closes nothing when it is not there, is a pull request or GitHub does not
 answer. `--decided "<reason>"` drops any finding. On a blocking finding `--issue` and
 `--decided` are a person's decision, which lntt records and cannot prove. The flag goes right
 after the id. stdout is JSON: `id`, `withdrawn` and `replies` when reviewers answered, else

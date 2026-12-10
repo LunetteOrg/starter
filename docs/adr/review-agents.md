@@ -160,7 +160,8 @@ same way every time; the `review` skill keeps the judgement.
     commit that fixes it.
   - **A declared fix is read by a round.** `lntt review reply <finding> --fixed` closes the
     finding at the head, and refuses when no commit came after the round that found it;
-    while no round has read that head, the branch is not clean.
+    while no round has read that head, the branch is not clean. A round with no file to
+    read (an empty commit, vendored files alone) has not read it.
   - **An issue follows up a finding when a person confirms it.** The author proposes the
     effect and the title; with no confirmation the finding is fixed or dropped.
     `lntt review reply <finding> --issue <n>` reads on GitHub that the issue exists.
@@ -169,7 +170,8 @@ same way every time; the `review` skill keeps the judgement.
     `lntt review allow`, so the pull request body shows each with its severity and
     `decided by a person`.
   - `lntt review status --body` prints the findings the pull request body lists: the
-    dropped, the followed up and the pre-existing, each with its end. `lntt check body`
+    dropped, the ones their reviewers withdrew, the followed up and the pre-existing, each
+    with its end, and any finding still open, as `open`. `lntt check body`
     fails on a list item that starts with a finding's id and does not say how it ended; a
     finding named only in prose is not recognised.
 - **The branch keeps a ledger**, next to its state, in the place described above: every
