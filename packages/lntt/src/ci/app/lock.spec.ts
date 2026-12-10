@@ -7,8 +7,9 @@ import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import { CiLockFilesMemory, CiProcessesMemory, LocalCommitMemory } from '../adapters/memory.ts'
 import type { Owner } from '../domain/lock.ts'
+import { CiLockError } from '../domain/lock.ts'
 import { CiProcesses } from '../ports/ci-processes.ts'
-import { acquire, CiLockError, ciLock, recordGroup, release } from './lock.ts'
+import { acquire, ciLock, recordGroup, release } from './lock.ts'
 
 const START = Date.parse('2026-10-21T10:00:00Z')
 const DIR = '/cache/lntt'
