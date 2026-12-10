@@ -164,7 +164,8 @@ same way every time; the `review` skill keeps the judgement.
     read (an empty commit, vendored files alone) has not read it.
   - **An issue follows up a finding when a person confirms it.** The author proposes the
     effect and the title; with no confirmation the finding is fixed or dropped.
-    `lntt review reply <finding> --issue <n>` reads on GitHub that the issue exists.
+    `lntt review reply <finding> --issue <n>` reads on GitHub that the issue exists, in the
+    repository `gh` works on (`gh repo set-default`).
   - **A person's decision is declared, not proven.** `--decided "<reason>"`, and `--issue` on
     a blocking finding, are the person's: lntt cannot tell who typed them, as with
     `lntt review allow`, so the pull request body shows each with its severity and
@@ -207,16 +208,16 @@ same way every time; the `review` skill keeps the judgement.
   it is verified as a new finding, and the verifier is not given the pre-existing entry
   as a reason to refute it. `lntt review` and `lntt review status` list the open ones
   after the branch's own (`--json`: `preexisting` has every one, with how it ended).
-- **A run with no new commit** is not a round and does not count toward `maxRounds`: it
-  blocks as the round whose number it keeps. A branch with no state of its own starts at
+- **A run with no file to read** (no new commit, an empty one, vendored files alone) is not a
+  round and does not count toward `maxRounds`: it blocks as the round whose number it keeps. A branch with no state of its own starts at
   round 1. A `warningRounds` not below `maxRounds` leaves no round where only
   blockers block: the schema cannot compare two keys, so `lntt validate` says it as a
   warning (the file stays valid), and so do `lntt review --plan` and every round.
 - **A branch takes at most `maxRounds` rounds:** later rounds find ever smaller things,
   and most of a pull request's time and cost went into them. Every round counts, one
   with a failure too. The round past the limit does not start; `lntt review` exits 3
-  with what is still open (the findings and the failures of the last
-  round), and the person decides: more rounds for that
+  with what is still open (every open finding of the branch, the ledger's included, and the
+  failures of the last round), and the person decides: more rounds for that
   branch (`lntt review allow <rounds>`, kept in its state, the configuration
   unchanged), or how each open finding ends. A branch `lntt worktree start` started gets
   them sent to whoever it reports to, without waiting
@@ -224,8 +225,8 @@ same way every time; the `review` skill keeps the judgement.
   (`already sent <id>` while that branch's earlier message waits for its answer), and the
   `limit` event carries `asked` (`id`, `to`, `path`). stdout is the last round's summary;
   stderr and the message carry the branch's review cost so far, the line
-  `lntt review cost` prints. A run with no new
-  commit to read is not a round and is never stopped.
+  `lntt review cost` prints. A run with no
+  file to read is never stopped.
 - **Load:** at most `perProvider` required agents of one provider run at once, and as
   many optional ones in a queue of their own, the others waiting their turn; a provider
   given dozens of sessions at once queues them until they time out. A slow optional

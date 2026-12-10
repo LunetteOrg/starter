@@ -563,8 +563,8 @@ withdraw it, and one whose reviewer cannot be resumed is refused: the person dec
 On any other finding (a note, a warning past `warningRounds`, a pre-existing one) the answer
 is the reason it is dropped, and no agent runs. `--fixed`, refused on a blocking finding and
 with no commit since the round that found it, ends it at the head. `--issue <n>` asks GitHub
-for the issue, in the repository `gh` works on (`gh repo set-default`), and closes nothing when it is not there, is a pull request or GitHub does not
-answer. `--decided "<reason>"` drops any finding. On a blocking finding `--issue` and
+for the issue, in the repository `gh` works on (`gh repo set-default`), and closes nothing when
+it is not there, is a pull request or GitHub does not answer. `--decided "<reason>"` drops any finding. On a blocking finding `--issue` and
 `--decided` are a person's decision, which lntt records and cannot prove. The flag goes right
 after the id. stdout is JSON: `id`, `withdrawn` and `replies` when reviewers answered, else
 `id`, `outcome` (`fixed`, `dropped`, `followed-up`) and its `commit`, `reason` or `issue`,
@@ -577,8 +577,8 @@ last round's summary on stdout, a `limit` event in the progress file, exit 3. On
 orchestrator as a message the round does not wait for (`asked` in the event,
 `lntt review: limit: sent <id>` on stderr). `allow`
 gives the current branch more rounds, kept in its state; the configuration and the
-other branches stay as they are. A run with no new commit is not a round and is never
-stopped.
+other branches stay as they are. A run with no file to read (no new commit, or an
+empty one) is not a round and is never stopped.
 
 ### Where the state is kept
 
