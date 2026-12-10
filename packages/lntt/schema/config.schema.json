@@ -693,7 +693,7 @@
             "warningRounds": {
               "type": "integer",
               "minimum": 1,
-              "description": "The rounds of a branch in which a warning blocks. From the next round only a blocker does: the round is clean with warnings left, which go in the pull request as open items and stop being carried. Default 2."
+              "description": "The rounds of a branch in which a warning blocks: it ends when a round finds it fixed, its reviewers withdraw it or a person decides. From the next round only a blocker does, and the author alone can drop a warning, with a reason. A round is clean with no finding open, whatever its severity. Default 2."
             }
           }
         }

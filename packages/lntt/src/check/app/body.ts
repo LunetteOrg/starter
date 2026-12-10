@@ -1,4 +1,4 @@
-// `lntt check body`: the retrospective block of the body given, and (alone or `template`) of the
+// `lntt check body`: the retrospective block of the body given and the review findings it lists, and (alone or `template`) of the
 // pull request template. What it says is ../domain/body.ts.
 
 import * as Effect from 'effect/Effect'
@@ -7,7 +7,7 @@ import { Stdin } from '../../ports/stdin.ts'
 import { retroComment } from '../../pull-request/domain/retrospective.ts'
 import { isCandidate } from '../../retro/domain/append.ts'
 import type { CheckOptions } from '../domain/areas.ts'
-import { type RetroText, retrospectiveResults, templatePath, templateResult } from '../domain/body.ts'
+import { findingResults, type RetroText, retrospectiveResults, templatePath, templateResult } from '../domain/body.ts'
 import type { Result } from '../domain/results.ts'
 import { ProjectTree } from '../ports/project-tree.ts'
 import { PullRequests } from '../ports/pull-requests.ts'
@@ -40,7 +40,9 @@ export const bodyArea = Effect.fnUntraced(function* (
   body?: RetroText,
 ) {
   const results: Result[] = []
-  if (check !== 'template') results.push(...retrospectiveResults({ data, ...(body === undefined ? {} : { body }) }))
+  if (check !== 'template') {
+    results.push(...retrospectiveResults({ data, ...(body === undefined ? {} : { body }) }), ...findingResults(body))
+  }
   if (check === undefined || check === 'template') {
     const path = templatePath(data)
     results.push(templateResult(path, yield* (yield* ProjectTree).text(root, path), data))

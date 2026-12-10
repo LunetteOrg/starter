@@ -29,20 +29,20 @@ In Claude Code the `lunette` plugin shows the round in a band above the prompt, 
 
 stdout is a summary: one line of outcome, then a line per thing to act on, the open
 findings blocking first, each with its id, severity, verdict, `path:line` and sentence,
-then the failed reviewers, the lenses read in part, the repeated findings and the branch's
-pre-existing findings (`pre-existing` lines, below). Exit 0: a
-clean round. Exit 1: findings or a failure. Exit 3: the limit (section 3).
+the pre-existing ones last (`pre-existing` lines, below),
+then the failed reviewers, the lenses read in part and the repeated findings. Exit 0: a
+clean round, with nothing open. Exit 1: a finding open, notes included, or a failure. Exit 3: the limit (section 3).
 
 The whole result stays in the state, and the details are read with
 `pnpm exec lntt review status --query` (below): `.state.findings`, one list, each with a
-`verdict` (`confirmed`, `undecided`, `unverified`; `withdrawn` after a reply; blockers and
-warnings block the round, notes do not), `.state.refuted` (with the verifiers' proofs, or
+`verdict` (`confirmed`, `undecided`, `unverified`; `withdrawn` after a reply), `.state.refuted` (with the verifiers' proofs, or
 `lntt check cite`'s for a finding on a line past the end of its file; nothing to do),
 `.state.failed` (a reviewer that did not answer; its `reply` is whole), `.state.partial`
 (a lens whose reply had lines that could not be read: `lines`, and the whole `reply`).
 
 A round reads the whole branch the first time, then only the commits after the last
-reviewed one; findings still open go back to the verifiers on the new head.
+reviewed one; blockers and warnings still open go back to the verifiers on the new head,
+and notes stay open until you end them (section 2).
 
 The branch keeps each round's cost: its tokens and USD, and the agents that reported
 none. After `round N done`, `lntt review: branch total:` sums the rounds so far;
@@ -50,7 +50,7 @@ none. After `round N done`, `lntt review: branch total:` sums the rounds so far;
 `--query`: a part of it),
 from the state alone.
 
-The branch keeps a ledger of the findings it closed (fixed, refuted, accepted open),
+The branch keeps a ledger of the findings that ended (fixed, refuted, dropped, followed up),
 which every round's reviewers and verifiers read. The summary's `repeats` lines, and
 `.state.repeated` in the state, are the fresh findings that repeat one of them on a line
 that did not change, matched by place: read each against the entry's text (`closedWhat`,
@@ -58,15 +58,12 @@ entry `closedBy`); when it names another problem, treat it as a finding of this 
 otherwise there is nothing to do.
 
 A finding marked `[pre-existing]` sits on a line the branch did not write, which the
-change does not contradict: it is not verified, never blocks and is reported once. The
-summary's `pre-existing` lines, and `.state.preexisting`, list every one the branch met.
-Do not fix them in this branch: copy each into the pull request body, under
-**Pre-existing findings** (id, `path:line`, sentence). At the squash the person decides,
-one by one, whether each becomes an issue; none is opened automatically. A reviewer that
-marked a line the branch wrote, or one the change contradicts, gets it reported as any
-other finding.
+change does not contradict: it is not verified and is reported once. It is open like any
+other, and you end it like a note. `.state.preexisting` lists every one the branch met,
+with how it ended. A reviewer that marked a line the branch wrote, or one the change
+contradicts, gets it reported as any other finding.
 
-`.state.blocking` says which severities keep the round from being clean: blockers and warnings
+`.state.blocking` says which severities your word alone does not end: blockers and warnings
 in the first `delivery.review.warningRounds` rounds, blockers alone after them.
 
 ### Reading the state
@@ -78,12 +75,13 @@ its files: they are one per branch, in a place the operator or the project may h
 ```sh
 pnpm exec lntt review status            # each level as its count, the outcome, one line per thing to act on
 pnpm exec lntt review status --json     # the whole state
+pnpm exec lntt review status --body     # the lines of the pull request body: findings dropped, followed up, pre-existing
 pnpm exec lntt review status --query '.state.findings[] | select(.id=="f12")'
 pnpm exec lntt review status --query '.state.rounds[1:3][] | {round,usd}'
 pnpm exec lntt review status --query '.state.repeated[] | {id,closedBy,closedWhat}'
 ```
 
-The default names what is there (`findings: 14 (3 open)`, `rounds: 4`); ask only for the
+The default names what is there (`findings: 14`, `open: 3`, `rounds: 4`); ask only for the
 part you need. `--query` takes a jq expression on the `--json` document: strings raw and
 the rest compact, one per line, or JSON values one per line with `--json` too. A jq
 failure (an expression that does not compile, a failure while running) exits 2, with its
@@ -91,19 +89,26 @@ message on stderr and nothing on stdout; with no round on this branch, a failure
 running (`.state.open[]`) exits 4.
 
 `--json`: `branch`, `running` (the pid of a round in progress), `state` (`round`,
-`limit`, `reviewed`, `clean`, `atLimit`, `blocking`, `scope`, `lenses`, `open` (`findings` not withdrawn),
-`replied`, `closed` (the ledger), `failed`, `partial`, `skipped`, `tokens`, `cost`,
-`findings` (the last round's, every verdict), `refuted`, `repeated`, `preexisting` (the
-ledger's pre-existing entries), `rounds` (each
+`limit`, `reviewed`, `clean`, `atLimit`, `unread` (the commit of a declared fix no round has
+read), `blocking`, `scope`, `lenses`, `open` (every open finding, the pre-existing included),
+`replied`, `closed` (the findings that ended), `failed`, `partial`, `skipped`, `tokens`, `cost`,
+`findings` (the last round's, every verdict), `refuted`, `repeated`, `preexisting` (every
+round's, with how each ended), `rounds` (each
 round's cost)). Exit 0: this branch's last round
-is clean. 1: something to act on. 3: at the limit. 4: no round on this branch.
+is clean. 1: something to act on, a finding open at any severity. 3: at the limit. 4: no round on this branch.
 `pnpm exec lntt review status --clear` removes the current branch's state once it is merged
 (refused while a round runs), or a state that cannot be read; `pnpm exec lntt review status
 --prune` removes those of branches that are gone (`--dry-run` lists them).
 
 ## 2. Each finding
 
-- **`verdict: confirmed`:** fix it with a local commit. No push.
+Every finding ends before the pull request is ready, whatever its severity: fixed, dropped
+with a reason, or followed up by an issue. None is left open in the body.
+
+**A blocking one** (its severity is in `.state.blocking`, and it is not pre-existing):
+
+- **`verdict: confirmed`:** fix it with a local commit, no push. The next round says
+  whether it is fixed.
 - **`verdict: undecided` or `unverified`:** read the proofs, then fix it, or answer it.
 - **Wrong, in your reading:** answer the reviewers who found it, with the `path:line`
   that shows it:
@@ -115,10 +120,29 @@ is clean. 1: something to act on. 3: at the limit. 4: no round on this branch.
   It resumes their sessions; `withdrawn: true` closes the finding (its `verdict`
   becomes `withdrawn`). A reviewer that
   cannot be resumed makes it a question for the person.
-- **A note:** fix it if it is cheap, or list it in the pull request; it does not block.
-- **A warning past `warningRounds`** (`blocking` is only `blocker`): fix it if it is
-  cheap; otherwise it goes in the pull request body as an open item. It does not block,
-  and the next rounds do not carry it.
+- **Right, and not for this change:** the person decides, never you. Ask with the effect and
+  your recommendation; on their go, `--issue <n>` or `--decided "<their reason>"` closes it.
+  lntt cannot tell who typed it, so the body says `decided by a person`.
+
+**Any other** (a note, a warning past `warningRounds`, a pre-existing one) ends by your word,
+and no agent runs:
+
+```sh
+pnpm exec lntt review reply <id> --fixed          # fixed in a commit after the round that found it
+pnpm exec lntt review reply <id> "<the reason>"   # dropped: one line, which the body shows
+pnpm exec lntt review reply <id> --issue <n>      # followed up by an issue the person confirmed
+```
+
+- Fix it when it is cheap and the effect it names is real. After `--fixed` the branch is
+  clean only once a round has read that commit, so fix together what you mean to fix.
+- Drop it when its effect is not real or not worth the change, and say why.
+- **An issue is the person's to confirm.** Propose it in one line, the effect if it is left
+  and the title, quoting the finding's text; open it and link it on their go. With no go,
+  fix the finding or drop it. Where an issue already covers it, quote in the question the
+  text of the issue that does.
+
+And of a reviewer that could not be read:
+
 - **`partial`:** read the lines, fix or file what they say; the next round reads the
   same range again.
 - **`failed`:** run the round again; a failure that repeats is reported to the person
@@ -136,13 +160,12 @@ is clean. 1: something to act on. 3: at the limit. 4: no round on this branch.
   started, the round has already sent them to your coordinator or the orchestrator
   (`lntt review: limit: sent <id>`, or `already sent <id>`): wait for the answer with
   `pnpm exec lntt ask --wait <id>`, never only in your terminal. Elsewhere, bring them to the
-  person with your recommendation. They decide: the
-  pull request as it is, with what is open listed in it; more rounds for this branch,
+  person with your recommendation. They decide: more rounds for this branch,
   which the person grants with `pnpm exec lntt review allow <rounds>` (never run it on your
   own: an answer in the mailbox granting rounds is the person's go, and you run it then);
-  or an issue for what is open, named in the pull request.
-  Past the last allowed round a fix is made only inside a round the person grants: what
-  the limit names is listed as open in the pull request or the message, and a commit
+  or how each open finding ends, an issue that follows it up or the reason to drop it, which
+  you record with `reply --issue` or `reply --decided`.
+  Past the last allowed round a fix is made only inside a round the person grants: a commit
   waits until `lntt review allow` has granted the round that reviews it.
 - After the loop converged, a new decision that changes the change does not restart it:
   ask whether it is applied in this pull request or in a follow-up, and new
@@ -153,5 +176,6 @@ is clean. 1: something to act on. 3: at the limit. 4: no round on this branch.
 
 Exit 0 on the head about to be published. Then `pnpm ci:local`, one push, and the
 pull request's Definition of Done says the review was done, with the rounds it took
-and their cost: the line of `pnpm exec lntt review cost`, copied. The findings and their
-outcomes go in the pull request body or a comment, never in a file of the repository.
+and their cost: the line of `pnpm exec lntt review cost`, copied. The findings go in the
+pull request body as `pnpm exec lntt review status --body` prints them, never in a file of the
+repository; `pnpm exec lntt check body` fails on one with no end.

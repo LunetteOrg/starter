@@ -40,7 +40,7 @@ import { exit, Exit as LnttExit } from '../exit.ts'
 import { type HeadlessAgent as Agent, type Progress, type Question, timerMs } from '../headless.ts'
 import { askAtLimit, reportsTo } from '../messages/app/started.ts'
 import { messagesLive } from '../messages/live.ts'
-import { GhLive } from '../platform/gh.ts'
+import { Gh, GhLive } from '../platform/gh.ts'
 import { Git, type GitError, GitLive } from '../platform/git.ts'
 import { start } from '../platform/process.ts'
 import {
@@ -58,7 +58,6 @@ import {
   reviewCost,
   reviewedAfter,
   reviewWarnings,
-  roundClean,
   roundCosts,
   roundLimit,
   roundRange,
@@ -69,6 +68,7 @@ import { LockLive } from '../worktree/live.ts'
 import { type LockedError, type LockFailed, type LockFiles, Pids } from '../worktree/ports/lock-files.ts'
 import { AgentsLive } from './agents.ts'
 import { Agents, askAll } from './asking.ts'
+import { type Ending, endings, openFindings, type Reply, replyTo } from './findings.ts'
 import { HostEnv, orcaSubagents } from './orca.ts'
 import { reporting } from './reporter.ts'
 import { runRound } from './round.ts'
@@ -108,7 +108,7 @@ const comparedWith = Effect.fnUntraced(function* (given: string | undefined, can
 // A command as review-cli.ts parsed it.
 export type ReviewCommand =
   | { kind: 'round'; base: string | undefined; plan: boolean }
-  | { kind: 'reply'; id: string; answer: string }
+  | { kind: 'reply'; id: string; reply: Reply }
   | { kind: 'allow'; rounds: number }
 
 // A command refused by one of its own checks: a dirty tree, a detached HEAD, a configuration that
@@ -199,18 +199,18 @@ const stopAtLimit = Effect.fnUntraced(function* (
   const store = yield* ReviewStore
   const own = state?.branch === branch ? withDefaults(state) : null
   const allowed = own?.allowed ?? 0
-  const open = (own?.result.findings ?? []).filter((f) => f.verdict !== 'withdrawn')
+  const closed = yield* store.closed(branch)
+  const open = own ? openFindings(own.result, closed) : []
+  const kind = (f: (typeof open)[number]) =>
+    `${f.severity}, ${f.preexisting ? 'pre-existing' : 'verdict' in f ? f.verdict : 'known'}`
   const failed = own?.result.failed ?? []
-  const listed = [
-    ...open.map((f) => `${f.id} (${f.severity}, ${f.verdict})`),
-    ...failed.map((f) => `${f.lens} · ${f.agent} failed`),
-  ]
+  const listed = [...open.map((f) => `${f.id} (${kind(f)})`), ...failed.map((f) => `${f.lens} · ${f.agent} failed`)]
   const cost = reviewCost(own?.rounds ?? [], legacyRounds(own))
   const passing = `round ${round} would pass delivery.review.maxRounds (${config.maxRounds})${allowed > 0 ? ` and ${allowed} allowed` : ''}`
   const still = listed.length === 0 ? 'nothing' : listed.join(', ')
   yield* say(`limit: ${passing} on ${branch}; still open: ${still}`)
   yield* say(
-    'the person decides: the pull request as it is, more rounds for this branch (pnpm exec lntt review allow <rounds>), or an issue for what is open',
+    'the person decides: more rounds for this branch (pnpm exec lntt review allow <rounds>), or how each open finding ends (pnpm exec lntt review reply <finding> --issue <n> or --decided "<reason>")',
   )
   yield* say(`branch total: ${cost.line}`)
   // A branch lntt worktree start started reports to its parent as well: the open
@@ -218,14 +218,14 @@ const stopAtLimit = Effect.fnUntraced(function* (
   const marker = yield* reportsTo(branch, rules)
   const details = open.map((f) => {
     const anchor = f.path === null ? '(no anchor)' : `${f.path}${f.line === null ? '' : `:${f.line}`}`
-    return `- ${f.id} [${f.severity}, ${f.verdict}] ${anchor} — ${f.what} — ${f.action}`
+    return `- ${f.id} [${kind(f)}] ${anchor} — ${f.what}${'action' in f && f.action ? ` — ${f.action}` : ''}`
   })
   const sent = marker
     ? yield* askAtLimit(
         marker,
         branch,
         [
-          `${marker.issue === null ? '' : `#${marker.issue} `}${branch}: lntt review limit, ${passing}; still open: ${still}; decide: the pull request as it is, pnpm exec lntt review allow <rounds>, or an issue for what is open`,
+          `${marker.issue === null ? '' : `#${marker.issue} `}${branch}: lntt review limit, ${passing}; still open: ${still}; decide: pnpm exec lntt review allow <rounds>, or how each open finding ends (an issue that follows it up, or the reason to drop it)`,
           '',
           `review cost: ${cost.line}`,
           ...(details.length > 0 ? ['', ...details] : []),
@@ -245,7 +245,7 @@ const stopAtLimit = Effect.fnUntraced(function* (
   // No own state never gets here (a first round is round 1, and maxRounds is at least 1);
   // the type allows it.
   const lines = own
-    ? summary(own, stateView(own, config.maxRounds, yield* store.closed(branch)), `round ${round} refused at the limit`)
+    ? summary(own, stateView(own, config.maxRounds, closed), `round ${round} refused at the limit`)
     : [noRoundLine(branch, '')]
   yield* Console.log(lines.join('\n'))
   return 3
@@ -400,47 +400,94 @@ export const round = Effect.fnUntraced(function* (
     ...(state?.branch === branch && state.allowed ? { allowed: state.allowed } : {}),
     rounds: roundCosts(state, branch, result, range.round, files.length > 0),
   }
+  // A declared fix is read once a round has read files up to the head.
+  const read = files.length > 0 && saved.reviewed === head
+  if (state?.branch === branch && state.unread !== undefined && !read) saved.unread = state.unread
   yield* store.writeState(saved)
   // Only a round that read its range whole closes anything: the next one reads it again.
   if (files.length > 0 && result.failed.length === 0 && result.partial.length === 0)
-    yield* store.writeLedger(branch, closeRound(ledger, result, open, config.warningRounds))
+    yield* store.writeLedger(branch, closeRound(ledger, result, open))
   const ended = yield* Clock.currentTimeMillis
   const tokens = result.tokens === null ? '' : `, ${formatTokens(result.tokens)}`
   yield* say(
     `round ${saved.round} done in ${duration(ended - began)}: ${result.findings.length} findings, ${result.refuted.length} refuted, ${result.failed.length} failed, ${result.partial.length} partial, ${result.skipped.length} skipped, ${result.closed.length} closed${tokens}`,
   )
   yield* say(`branch total: ${reviewCost(saved.rounds ?? []).line}`)
-  // Past delivery.review.warningRounds a warning does not block: it goes in the pull
-  // request as an open item.
-  if (!result.blocking.includes('warning') && result.findings.some((f) => f.severity !== 'blocker'))
+  const view = stateView(saved, config.maxRounds, yield* store.closed(branch))
+  // Past delivery.review.warningRounds the author ends a warning as they end a note.
+  if (!result.blocking.includes('warning') && view.open.some((f) => f.severity !== 'blocker' && !f.preexisting))
     yield* say(
-      `round ${saved.round} is past delivery.review.warningRounds (${config.warningRounds}): only blockers block; warnings and notes go in the pull request as open items`,
+      `round ${saved.round} is past delivery.review.warningRounds (${config.warningRounds}): only blockers block; a warning ends by the author's word, as a note does (pnpm exec lntt review reply)`,
     )
   yield* store.emit({
     type: 'done',
     round: saved.round,
     findings: result.findings.length,
+    open: view.open.length,
     refuted: result.refuted.length,
     failed: result.failed.length,
     partial: result.partial.length,
     skipped: result.skipped.length,
     tokens: result.tokens,
-    clean: roundClean(result),
+    clean: view.clean,
   })
   // The summary alone: the round's whole result is in the state, read with lntt review status.
-  const view = stateView(saved, config.maxRounds, yield* store.closed(branch))
   yield* Console.log(summary(saved, view, '').join('\n'))
-  return roundClean(result) ? 0 : 1
+  return view.clean ? 0 : 1
 })
 
-// The reviewers that found it, each resumed in its own session with the author's
-// answer. Withdrawn when every one of them withdraws it.
-export const reply = Effect.fnUntraced(function* ({ id, answer }: { id: string; answer: string }, { lock }: Tools) {
+// The issue a finding is followed up by, read on GitHub: a number that names none is refused, and so
+// is a pull request's. An answer gh could not get says so, and says nothing of the issue.
+const issueThere = Effect.fnUntraced(function* (issue: number) {
+  const gh = yield* Gh
+  const { url } = yield* gh.issueLink({ repo: '{owner}/{repo}', number: issue }).pipe(
+    Effect.mapError((error) => {
+      const said = error.output.trim().split('\n')[0]
+      return new ReviewRefused({
+        message: /HTTP 404/.test(error.output)
+          ? `no issue #${issue} in this repository`
+          : `GitHub could not be asked whether issue #${issue} exists${said ? ` (${said})` : ''}: nothing closed`,
+      })
+    }),
+  )
+  if (/\/pull\/\d+$/.test(url))
+    return yield* new ReviewRefused({ message: `#${issue} is a pull request, not an issue` })
+})
+
+// The author's reply to an open finding, of the last round or of the ledger. It ends the finding, or
+// goes to the reviewers who found it (src/review/findings.ts says which).
+export const reply = Effect.fnUntraced(function* ({ id, reply: given }: { id: string; reply: Reply }, { lock }: Tools) {
   const store = yield* ReviewStore
-  const state = yield* store.readState(yield* headBranch)
-  const finding = state?.result.findings.find((f) => f.id === id)
-  if (!state || !finding) return yield* new ReviewRefused({ message: `no open finding ${id} in the last round` })
+  const git = yield* Git
+  const branch = yield* headBranch
+  const find = Effect.gen(function* () {
+    const saved = yield* store.readState(branch)
+    const state = saved && withDefaults(saved)
+    const ledger = state ? yield* store.readLedger(branch) : []
+    const open = state ? openFindings(state.result, ledger).find((f) => f.id === id) : undefined
+    if (!state || !open) return yield* new ReviewRefused({ message: `no open finding ${id} on this branch` })
+    return { state, ledger, open }
+  })
+  // A finding that is not there is said whoever holds the lock; what the reply writes over is read
+  // again once the lock is its own.
+  yield* find
   yield* lock('lntt review reply')
+  const { state, ledger, open } = yield* find
+  const head = yield* git.short('HEAD')
+  const next = replyTo(open, given, state.result.blocking, head)
+  if ('refused' in next) return yield* new ReviewRefused({ message: next.refused })
+  if ('end' in next) {
+    const end: Ending = next.end
+    if (end.issue !== undefined) yield* issueThere(end.issue)
+    // A fix in a commit no round has read keeps the branch from being clean until one does: said
+    // before the finding ends, so a write cut short never leaves the branch clean.
+    if (end.outcome === 'fixed' && head !== state.reviewed) yield* store.writeState({ ...state, unread: head })
+    yield* store.writeLedger(branch, endings(ledger, open, state.round, end))
+    yield* Console.log(JSON.stringify({ id, ...end }, null, 2))
+    return 0
+  }
+  const answer = next.ask
+  const finding = state.result.findings.find((f) => f.id === id) as Checked
   const config = yield* validConfig(yield* (yield* ProjectConfig).data)
   const known = new Map<string, Agent>()
   for (const lens of Object.values(config.reviewers)) for (const a of lens.with) known.set(agentLabel(a), a)
@@ -472,14 +519,13 @@ export const reply = Effect.fnUntraced(function* ({ id, answer }: { id: string; 
   }))
   const withdrawn = replies.every((r) => r.withdrawn)
   // Kept or withdrawn, the answer stays with the finding: lntt review status lists it.
-  ;(finding as Checked).reply = { answer, withdrawn }
+  finding.reply = { answer, withdrawn }
   if (withdrawn) {
-    ;(finding as Checked).verdict = 'withdrawn'
+    finding.verdict = 'withdrawn'
     const proof = `withdrawn by its reviewers after the answer: ${answer}`
-    const ledger = yield* store.readLedger(state.branch)
     yield* store.writeLedger(state.branch, [
       ...ledger.filter((c) => c.id !== id),
-      closedEntry(finding, state.round, 'refuted', { proof }),
+      closedEntry(finding, state.round, 'refuted', { proof, reason: answer.trim().replace(/\s+/g, ' ') }),
     ])
   }
   yield* store.writeState(state)

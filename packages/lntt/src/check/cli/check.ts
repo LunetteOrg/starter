@@ -198,7 +198,7 @@ const body = Command.make(
     return Effect.void
   }),
   Command.withDescription(
-    "the retrospective block of a pull request body (of a candidate's retrospective comment), and of the template",
+    "the retrospective block of a pull request body (of a candidate's retrospective comment) and of the template, and that every review finding the body lists says how it ended",
   ),
   Command.withSubcommands([
     check('body', 'template', 'the pull request template holds the block lntt pr block prints'),

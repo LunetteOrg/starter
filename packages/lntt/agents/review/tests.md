@@ -16,7 +16,8 @@ not re-report a FAIL there; judge what it cannot.
   ```
 
   A path that holds a space goes between backticks, as in every finding: `` `docs/my notes.md:12` ``.
-  At most a handful, the ones most likely to go unnoticed.
+  Only for a line whose failure someone would feel (wrong output, lost data, a check that
+  passes when it should not), at most a handful, the ones most likely to go unnoticed.
 - **Level:** whether a test sits at the lowest level where its assertion can fail for
   the right reason (the levels are in the results above); a jsdom test that drives a
   stub of the Web API instead of the code, an expected value copied from the output

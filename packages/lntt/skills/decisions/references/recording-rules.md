@@ -30,6 +30,11 @@ where, which language, what each one is for) are in the `recording` section of
   guidance or the configuration already says spends the reader's attention twice;
   cite the source instead. A configuration value is cited by its key
   (`recording.language`), never copied.
+- **A fact of another tool or service says where it comes from and when it holds**: the
+  version it was observed with, the date it was read, or the command or page that gives it
+  (`observed with Foo 2.1 on 2026-03-01`). Such a fact is true as written even after the
+  tool changes, and a reader knows what to check again. With none of them it goes stale
+  unseen: add one, or leave the fact out.
 
 ## The shape of a record
 

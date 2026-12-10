@@ -43,6 +43,16 @@ describe('the body lntt check reads', () => {
       })
     }),
   )
+
+  it.effect('a friction of the batch that names a finding is no finding the candidate lists', () =>
+    Effect.gen(function* () {
+      const text = BLOCK.replace('** none', '**\n  - f31 was never accepted')
+      const results = yield* bodyArea('-', { root: '/repo', data: {} }, { text, from: 'x' }).pipe(
+        Effect.provide(checkWorld({}).layer),
+      )
+      assert.strictEqual(results.find((r) => r.check === 'findings')?.status, 'PASS')
+    }),
+  )
 })
 
 describe('lntt check body', () => {
@@ -55,12 +65,12 @@ describe('lntt check body', () => {
   it.effect('alone checks the body and the template, - the body alone', () =>
     Effect.gen(function* () {
       const checks = (found: string[]) => [
-        ...new Set(found.map((line) => (line.includes(' retrospective ') ? 'retrospective' : 'template'))),
+        ...new Set(found.map((line) => line.split(' ')[line.startsWith('NOT RUN') ? 2 : 1])),
       ]
-      assert.deepStrictEqual(checks(yield* area(undefined)), ['retrospective', 'template'])
+      assert.deepStrictEqual(checks(yield* area(undefined)), ['retrospective', 'findings', 'template'])
       const piped = yield* area('-')
       assert.ok(
-        piped.every((line) => /^\S+ retrospective stdin: /.test(line)),
+        piped.every((line) => /^\S+ (retrospective|findings) stdin: /.test(line)),
         piped.join('\n'),
       )
     }),

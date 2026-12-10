@@ -110,6 +110,29 @@ describe('applyStep: the writes of a view', () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it.effect('an existing issue type takes the new description, by its id', () => {
+    const { calls, layer } = recorder(() => ({ updateIssueType: { issueType: { id: 'T_bug' } } }))
+    return Effect.gen(function* () {
+      yield* applyStep(live, { kind: 'describeIssueType', id: 'T_bug', name: 'Bug', description: 'Something broken' })
+      assert.strictEqual(calls.length, 1)
+      assert.match(calls[0]?.query ?? '', /updateIssueType\(/)
+      assert.deepStrictEqual(calls[0]?.variables, {
+        input: { issueTypeId: 'T_bug', description: 'Something broken' },
+      })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect('a view created with no fields named sends no configuration', () => {
+    const { calls, layer } = recorder()
+    return Effect.gen(function* () {
+      yield* applyStep(live, { kind: 'createView', name: 'A', layout: 'TABLE_LAYOUT' })
+      assert.deepStrictEqual(
+        calls.map((c) => c.variables),
+        [{ input: { projectId: 'PVT_1', name: 'A', layout: 'TABLE_LAYOUT' } }],
+      )
+    }).pipe(Effect.provide(layer))
+  })
+
   it.effect("a user's Project creates no issue type", () => {
     const { calls, layer } = recorder()
     return Effect.gen(function* () {
@@ -528,6 +551,24 @@ describe('BoardStoreGitHub: read', () => {
     }),
   )
 
+  it.effect('a view is read with its name, layout and filter; one with no filter has a blank one', () =>
+    Effect.gen(function* () {
+      const g = github()
+      g.state.live.views = [
+        liveView({ name: 'Plan', layout: 'BOARD_LAYOUT', filter: 'is:open' }),
+        liveView({ id: 'V_2', filter: null }),
+      ]
+      const { views } = yield* g.run((store) => store.read(ORG))
+      assert.deepStrictEqual(
+        views.map((v) => [v.id, v.name, v.layout, v.filter]),
+        [
+          ['V_old', 'Plan', 'BOARD_LAYOUT', 'is:open'],
+          ['V_2', 'Old', 'TABLE_LAYOUT', ''],
+        ],
+      )
+    }),
+  )
+
   it.effect("a user's Project: no issue types are read, and the board has none", () =>
     Effect.gen(function* () {
       const state = yield* github().run((store) => store.read({ owner: 'someone', ownerType: 'user', number: 1 }))
@@ -592,6 +633,17 @@ describe('BoardStoreGitHub: countHolders', () => {
       assert.strictEqual(counts.get(removalKey({ type: 'Chore' })), 4)
     }),
   )
+
+  it.effect("the search for a type's issues stays in the Project's organization", () => {
+    const { calls, layer } = recorder(() => ({ search: { issueCount: 4 } }))
+    return Effect.gen(function* () {
+      yield* Effect.flatMap(BoardStore, (store) => store.countHolders(live, [{ type: 'Chore' }]))
+      assert.deepStrictEqual(
+        calls.map((c) => c.variables),
+        [{ q: 'org:DemoOrg type:"Chore"' }],
+      )
+    }).pipe(Effect.provide(layer))
+  })
 })
 
 describe('BoardStoreGitHub: apply', () => {
@@ -868,6 +920,20 @@ describe('BoardStoreGitHub: the issues at the first status', () => {
         field: 'F_status',
         option: 'o_ready',
       })
+    }),
+  )
+
+  it.effect('an issue with more blockers than one read holds is not eligible, though none it read is open', () =>
+    Effect.gen(function* () {
+      const g = readyGitHub()
+      g.state.items = [
+        item('I_40', 'Todo', 40, { content: { blockedBy: { pageInfo: { hasNextPage: true }, nodes: [] } } }),
+      ]
+      const issues = yield* g.run((store) => store.atFirstStatus(readyRulesOf(BOARD), 'o/r'))
+      assert.deepStrictEqual(
+        issues.map((i) => [i.number, i.verdict]),
+        [[40, { kind: 'missing', missing: ['more blockers than one read holds'] }]],
+      )
     }),
   )
 
