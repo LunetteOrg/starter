@@ -124,6 +124,32 @@ describe('lntt ci local', () => {
     assert.match(out.stdout, /☁ release\.yml\/release {2}cloud-only: publishes to npm/)
   })
 
+  // The folder it starts in has a configuration of its own, which would leave the job to the cloud.
+  test('started below the root, it runs the steps and reads the configuration at the root', () => {
+    root = repo({
+      '.github/workflows/ci.yml': `
+on: [pull_request]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pwd -P >> "$RUNNER_LOG"
+      - run: pwd -P >> "$RUNNER_LOG"
+        working-directory: pkg
+`,
+      '.agents/config.jsonc': '{}',
+      'pkg/.agents/config.jsonc': JSON.stringify({ ci: { local: { cloudOnly: { 'ci.yml/ci': 'nested' } } } }),
+    })
+    const out = spawnSync(process.execPath, [BIN, 'ci', 'local'], {
+      cwd: join(root, 'pkg'),
+      encoding: 'utf8',
+      env: env(),
+    })
+    assert.equal(out.status, 0, out.stdout + out.stderr)
+    assert.match(out.stdout, /✔ ci\.yml\/ci /)
+    assert.equal(readFileSync(join(root, '.git', 'runner.log'), 'utf8'), `${root}\n${join(root, 'pkg')}\n`)
+  })
+
   test('a usage error exits 2', () => {
     root = repo({})
     assert.equal(ci('nothing').status, 2)
