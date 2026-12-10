@@ -1,11 +1,11 @@
 // What `lntt sync` writes, read back: the managed block of AGENTS.md, the stubs of the shared
 // skills, the entries of .claude/settings.json and the synced lines of the workflows, as `lntt
-// check`'s areas read them (src/check/command.ts, src/check/files.ts). It asks only for ports:
+// check`'s areas read them (src/check/app/synced.ts, src/check/app/project.ts). It asks only for ports:
 // Shipped and ProjectFiles.
 
 import * as Effect from 'effect/Effect'
 import { holdsManagedBlock, managedBlock } from '../domain/agents-file.ts'
-import { automatedResults, WORKFLOWS, type Workflow, workflowFiles } from '../domain/automated.ts'
+import { syncedLines, WORKFLOWS, type Workflow, workflowFiles } from '../domain/automated.ts'
 import { SETTINGS, settingsEntries } from '../domain/claude-settings.ts'
 import { type Folder, type InstalledSkill, SKILL_DIRS, skillState, stub, stubNames } from '../domain/skills.ts'
 import { ProjectFiles } from '../ports/project-files.ts'
@@ -82,6 +82,7 @@ export const workflowsOf = Effect.fnUntraced(function* (root: string) {
   return workflows
 })
 
-export const workflowResults = Effect.fnUntraced(function* (root: string, data: Record<string, unknown>) {
-  return automatedResults(yield* workflowsOf(root), data)
+// The lines lntt sync writes in the workflows, each in step with the configuration or not.
+export const workflowLines = Effect.fnUntraced(function* (root: string, data: Record<string, unknown>) {
+  return syncedLines(yield* workflowsOf(root), data)
 })

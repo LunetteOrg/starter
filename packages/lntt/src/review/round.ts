@@ -6,7 +6,7 @@
 
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import type { Cited } from '../check/results.ts'
+import type { Cited } from '../check/domain/cite.ts'
 import type { HeadlessAgent as Agent, Answer, Question } from '../headless.ts'
 import { FsLive } from '../platform/fs.ts'
 import {

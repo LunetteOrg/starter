@@ -5,7 +5,7 @@
 // check's facts, GitHub's limits (one page of fields, types and views; a pause between writes).
 //
 // The candidate's merge (src/ci/candidate-steps.ts) runs the queries of one issue below over its
-// own two tokens: its area has not taken the shape of docs/adr/lntt-architecture.md yet, and #368
+// own two tokens: its area has not taken the shape of docs/adr/lntt-architecture.md yet, and #367
 // replaces these imports with the board's port.
 
 import * as Clock from 'effect/Clock'

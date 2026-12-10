@@ -674,7 +674,7 @@ export function prFromEvent(event: { pull_request: EventPullRequest }): PullRequ
 }
 
 // Every comment of a pull request, in order, read page by page, through a synchronous client of gh
-// (lntt check body, src/check-cli.ts).
+// (lntt check body, src/check/app/body.ts).
 export function comments(gh: { read: (args: string[]) => string }, repo: string, number: number): Comment[] {
   return gh
     .read(['api', '--paginate', `repos/${repo}/issues/${number}/comments`, '--jq', '.[] | {id, body}'])

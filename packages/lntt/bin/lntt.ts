@@ -55,7 +55,6 @@
 //                             level's harness; the pyramid and what the diff adds are INFO
 //     tests focus             .only, a new .skip or todo, a test with no assertion
 //     tests rules             the patterns tests.rules forbids in tests
-//     tests touched           (needs --base) the changed lines and the tests that run them
 //     body [--pr <n> | -]     the retrospective block of a pull request body (default: the
 //                             current branch's, with gh; -: stdin): FAIL for a missing block, a
 //                             missing, repeated or empty label; alone, lntt check does not run it
@@ -196,13 +195,11 @@ import { finish } from '../src/exit.ts'
 
 // Every command ends through finish: stdout and stderr drain before the process exits, so a
 // long document through a pipe arrives whole (src/exit.ts).
-// `lntt check`, `lntt review` and `lntt ci` still dispatch from here to their own
-// parser; every other command, `--help` and `-h` included, runs on effect/cli from src/main.ts, the
+// `lntt review` and `lntt ci` still dispatch from here to their own parser; every other command, `--help` and `-h` included, runs on effect/cli from src/main.ts, the
 // entry point of the areas that have taken the shape of docs/adr/lntt-architecture.md.
 const args = argv.slice(2)
 await finish(async () => {
   if (args[0] === 'ci') await (await import('../src/ci/cli.ts')).main(args.slice(1))
-  else if (args[0] === 'check') await (await import('../src/check-cli.ts')).main(args.slice(1))
   else if (args[0] === 'review') await (await import('../src/review-cli.ts')).main(args.slice(1))
   else await (await import('../src/main.ts')).main(args)
 })

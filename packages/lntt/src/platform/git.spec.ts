@@ -65,26 +65,20 @@ describe('Git on the machine', () => {
       const g = git((args) => {
         if (args.includes('ls-files')) return { out: 'a.ts\0dir/b c.ts\0' }
         if (args.includes('--name-status')) return args.includes('nowhere...HEAD') ? { code: 128 } : { out: 'M\ta.ts' }
-        if (args.includes('--show-toplevel')) return { out: '/top\n' }
         if (args.includes('--absolute-git-dir')) return { out: '/top/.git\n' }
-        if (args.includes('--name-only')) return { out: 'x.ts\0' }
         return { out: '' }
       })
       return Effect.gen(function* () {
         const repo = yield* Git
         assert.deepStrictEqual(yield* repo.listFiles('/p'), ['a.ts', 'dir/b c.ts'])
         yield* repo.listFiles('/p', { others: true, attrs: 'main' })
-        yield* repo.ignoredDirectories('/p')
         yield* repo.addedFrom('/p', 'main')
         assert.strictEqual(yield* repo.nameStatus('/p', 'main...HEAD', 'main'), 'M\ta.ts')
         assert.strictEqual(yield* repo.nameStatus('/p', 'nowhere...HEAD'), null)
-        assert.deepStrictEqual(yield* repo.changedFromHead('/top'), ['x.ts'])
-        assert.strictEqual(yield* repo.topOf('/p'), '/top')
         assert.strictEqual(yield* repo.gitDirOf('/p'), '/top/.git')
         yield* repo.addWorktree('/top', '/tmp/s/tree')
         yield* repo.addWorktree('.', '/tmp/f', { rev: 'abc', hooks: false })
         yield* repo.removeWorktree('/top', '/tmp/s/tree')
-        yield* repo.pruneWorktrees('/top')
         assert.deepStrictEqual(g.asked, [
           [
             'git',
@@ -112,7 +106,6 @@ describe('Git on the machine', () => {
             '.',
             ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
-          ['git', '-C', '/p', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
           [
             'git',
             '-C',
@@ -166,8 +159,6 @@ describe('Git on the machine', () => {
             '.',
             ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
-          ['git', '-C', '/top', 'diff', '-z', '--name-only', '--no-renames', 'HEAD'],
-          ['git', '-C', '/p', 'rev-parse', '--show-toplevel'],
           ['git', '-C', '/p', 'rev-parse', '--absolute-git-dir'],
           ['git', '-C', '/top', 'worktree', 'add', '--detach', '--quiet', '/tmp/s/tree', 'HEAD'],
           [
@@ -184,7 +175,6 @@ describe('Git on the machine', () => {
             'abc',
           ],
           ['git', '-C', '/top', 'worktree', 'remove', '--force', '/tmp/s/tree'],
-          ['git', '-C', '/top', 'worktree', 'prune'],
         ])
       }).pipe(Effect.provide(g.layer))
     },

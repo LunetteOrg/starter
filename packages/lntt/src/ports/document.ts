@@ -24,6 +24,8 @@ export interface DocumentQuery {
   readonly json: boolean
   // `lntt <command>`, for jq's own failures.
   readonly command: string
+  // The command's exit code, kept when the query succeeds: 0 when absent.
+  readonly code?: number
 }
 
 // Where a command leaves its query: src/main.ts gives each run a box of its own.

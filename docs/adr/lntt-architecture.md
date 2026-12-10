@@ -19,7 +19,7 @@ have live and in-memory layers. What the code does not have is one place for eac
   sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
   on GitLab would change the program. The use cases call `Git`'s commands directly, so the
   worktree workflow is git's worktree, by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends three command groups to parsers of
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends two command groups to parsers of
   their own, each with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
@@ -72,7 +72,7 @@ src/
   lib/                    the library a script imports (index.ts, ci.ts)
   ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
-    domain/               plain types and functions: no Effect, no node:
+    domain/               data, errors and rules: plain functions over values, nothing of the machine
     ports/                Context.Service interfaces, in the area's terms
     adapters/             one file per technology: github.ts, memory.ts
     app/                  the use cases: Effect programs that ask only for ports
@@ -83,7 +83,7 @@ src/
 
 | Folder | May import |
 |---|---|
-| `domain/` | other `domain/` files, the package's JSON schemas, plain libraries (a parser, a validator): no Effect, no `node:` |
+| `domain/` | other `domain/` files, the package's JSON schemas, plain libraries (a parser, a validator), and of Effect `effect/Data`, `effect/Result`, `effect/Schema` and `effect/Glob` alone: no `node:` |
 | the shared `src/ports/` | Effect: nothing of `lntt` |
 | `ports/` | `domain/`, the shared `src/ports/`, Effect |
 | `app/` | `domain/`, `ports/`, the shared `src/ports/`, Effect |
@@ -95,8 +95,8 @@ src/
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
 nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
-`live.ts`, the area's adapters already put together (`lntt review` the mailbox and the
-worktree's lock, `lntt check` what `lntt sync` writes).
+`live.ts`, the area's adapters already put together (`lntt review` the mailbox, the
+worktree's lock and the areas of `lntt check` its lenses are named after).
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
@@ -111,6 +111,22 @@ takes this shape beside the code that has not moved; a fix to existing code keep
 the code it fixes. A piece shared across areas that has not moved yet (`review.ts`) is
 imported from where it is, as a named exception to the table in `biome.jsonc` with the issue
 that moves it.
+
+### The domain: data, errors and rules
+
+- **`domain/` takes from Effect only modules that work on values**, allowed one by one:
+  `effect/Data`, `effect/Result`, `effect/Schema`, `effect/Glob`. `Effect`, `Context`, `Layer` and
+  what touches the machine (`FileSystem`, `Path`, processes, `Clock`) stay out: a domain function
+  returns a value, never a program, and an id, the time or the machine's state reaches it as an
+  argument. Another module joins the list here and in `biome.jsonc` together.
+- **Of `Schema`, only the functions that give a value** (`decodeUnknownResult`,
+  `decodeUnknownOption`, `is`), not those that give an `Effect`. Biome sees imports, not calls, so
+  the review checks this.
+- **A domain function's expected failure is a `Data.TaggedError` in a `Result`**, declared in the
+  domain file that finds it; `app/` brings it into the program with `Effect.fromResult`. What a
+  check finds wrong in a project is its result, not a failure. The domains of `board`, `config`,
+  `messages`, `sync` and `worktree` throw plain errors, which their ports, use cases or adapters
+  turn into the area's failure; new domain functions there return a `Result`.
 
 ### Ports in the domain's terms
 
@@ -132,9 +148,8 @@ that moves it.
   recorded and published: commits and a push, Jujutsu changes and bookmarks, a store that is
   published at the end). A use case never names `git add`, a staging area or a worktree.
 - **A port's expected failure is declared in the port's file** (`BoardFailed` in
-  `board/ports/board-store.ts`), as a `Data.TaggedError`: `domain/` imports no Effect, so what a
-  domain function finds wrong it throws as a plain error, and the port's file turns it into the
-  port's failure.
+  `board/ports/board-store.ts`), as a `Data.TaggedError`: it says what went wrong in reaching
+  outside, where a domain error says which rule the values break.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; only its adapters read the files. A process
   is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case

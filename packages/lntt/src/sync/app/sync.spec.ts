@@ -12,7 +12,7 @@ import { AUTOMATED_MARKER, automatedLine } from '../domain/automated.ts'
 import { SKILL_DIRS } from '../domain/skills.ts'
 import type { ProjectFiles } from '../ports/project-files.ts'
 import { Shipped } from '../ports/shipped.ts'
-import { agentsBlockHeld, installedSkills, settingsOf, stubFolders, workflowResults } from './read.ts'
+import { agentsBlockHeld, installedSkills, settingsOf, stubFolders, workflowLines } from './read.ts'
 import { syncAgentsBlock, syncProject, syncSkills } from './sync.ts'
 
 const ROOT = '/project'
@@ -281,7 +281,7 @@ describe('lntt sync on a whole project', () => {
       Effect.gen(function* () {
         yield* w.put('.github/workflows/ci.yml', workflow(`AUTOMATED: '[]' ${AUTOMATED_MARKER}`))
         yield* w.put('.github/workflows/other.yml', 'name: Other\n')
-        assert.strictEqual((yield* workflowResults(ROOT, data))[0]?.status, 'FAIL')
+        assert.strictEqual((yield* workflowLines(ROOT, data))[0]?.inStep, false)
         yield* syncProject(ROOT, data)
         assert.deepStrictEqual(yield* off(), [])
         assert.isTrue(yield* agentsBlockHeld(ROOT))
@@ -295,8 +295,8 @@ describe('lntt sync on a whole project', () => {
         )
         assert.strictEqual(w.text('.github/workflows/other.yml'), 'name: Other\n')
         assert.deepStrictEqual(
-          (yield* workflowResults(ROOT, data)).map((r) => [r.status, r.path]),
-          [['PASS', '.github/workflows/ci.yml']],
+          (yield* workflowLines(ROOT, data)).map((l) => [l.inStep, l.path]),
+          [[true, '.github/workflows/ci.yml']],
         )
         const once = [...w.memory.files].map(([path, file]) => [path, file.text])
         yield* syncProject(ROOT, data)
@@ -314,10 +314,7 @@ describe('lntt sync on a whole project', () => {
       Effect.gen(function* () {
         yield* syncProject(ROOT, data)
         assert.isFalse(yield* w.exists('.github'))
-        assert.deepStrictEqual(
-          (yield* workflowResults(ROOT, data)).map((r) => r.status),
-          ['NOT RUN'],
-        )
+        assert.deepStrictEqual(yield* workflowLines(ROOT, data), [])
       }),
     )
   })
