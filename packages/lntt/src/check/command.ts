@@ -30,8 +30,16 @@ import { retroComment } from '../pull-request/domain/retrospective.ts'
 import { type Query, runQuery } from '../query.ts'
 import { isCandidate } from '../retro/domain/append.ts'
 import { runCommand } from '../run-command.ts'
-import { agentsBlockHeld, installedSkills, settingsOf, workflowResults } from '../sync/app/read.ts'
-import { agentsMdResults, bodyArea, CheckFailed, pluginResults, readText, skillsResults } from './areas.ts'
+import { agentsBlockHeld, installedSkills, settingsOf, workflowLines } from '../sync/app/read.ts'
+import {
+  agentsMdResults,
+  bodyArea,
+  CheckFailed,
+  pluginResults,
+  readText,
+  skillsResults,
+  workflowsResults,
+} from './areas.ts'
 import { checkDecisions, decisionBoardRefs, decisionFigures, givenPaths, NO_RECORDING } from './decisions.ts'
 import { projectTree } from './files.ts'
 import {
@@ -80,7 +88,7 @@ export const runArea = Effect.fnUntraced(function* (
   if (area === 'agents-md') return agentsMdResults(yield* synced(agentsBlockHeld(root)))
   if (area === 'skills') return skillsResults(yield* synced(installedSkills(root)))
   if (area === 'plugin') return pluginResults(yield* synced(settingsOf(root)))
-  if (area === 'workflows') return yield* synced(workflowResults(root, options.data))
+  if (area === 'workflows') return workflowsResults(yield* synced(workflowLines(root, options.data)))
   // What runs without the project's files says so before they are read: a project that is no git
   // repository is checked for what needs none.
   if (area === 'tests') return noTestsSection(check, options.data) ?? (yield* runTests(check, options, yield* tree))

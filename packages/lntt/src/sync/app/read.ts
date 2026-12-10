@@ -5,7 +5,7 @@
 
 import * as Effect from 'effect/Effect'
 import { holdsManagedBlock, managedBlock } from '../domain/agents-file.ts'
-import { automatedResults, WORKFLOWS, type Workflow, workflowFiles } from '../domain/automated.ts'
+import { syncedLines, WORKFLOWS, type Workflow, workflowFiles } from '../domain/automated.ts'
 import { SETTINGS, settingsEntries } from '../domain/claude-settings.ts'
 import { type Folder, type InstalledSkill, SKILL_DIRS, skillState, stub, stubNames } from '../domain/skills.ts'
 import { ProjectFiles } from '../ports/project-files.ts'
@@ -82,6 +82,7 @@ export const workflowsOf = Effect.fnUntraced(function* (root: string) {
   return workflows
 })
 
-export const workflowResults = Effect.fnUntraced(function* (root: string, data: Record<string, unknown>) {
-  return automatedResults(yield* workflowsOf(root), data)
+// The lines lntt sync writes in the workflows, each in step with the configuration or not.
+export const workflowLines = Effect.fnUntraced(function* (root: string, data: Record<string, unknown>) {
+  return syncedLines(yield* workflowsOf(root), data)
 })

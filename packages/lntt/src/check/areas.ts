@@ -10,6 +10,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import { checkBody, RETRO_START, retrospectiveBlock, retrospectiveRules } from '../pull-request/domain/retrospective.ts'
+import { AUTOMATED_MARKER, type SyncedLine, WORKFLOWS } from '../sync/domain/automated.ts'
 import { HOOK_LABELS, INVALID, SETTINGS, type SettingsEntry } from '../sync/domain/claude-settings.ts'
 import type { InstalledSkill } from '../sync/domain/skills.ts'
 import type { CheckOptions, Result, Status } from './results.ts'
@@ -90,6 +91,26 @@ export function pluginResults(entries: SettingsEntry[]): Result[] {
         invalid: INVALID,
       }[e.state as 'missing' | 'elsewhere' | 'off' | 'edited' | 'invalid'],
     ),
+  )
+}
+
+// The workflow lines lntt sync writes, which hold delivery.automated.
+export function workflowsResults(lines: SyncedLine[]): Result[] {
+  const result = (status: Status, path: string | null, line: number | null, message: string): Result => ({
+    area: 'workflows',
+    check: 'automated',
+    status,
+    path,
+    line,
+    message,
+  })
+  if (lines.length === 0) {
+    return [result('NOT RUN', null, null, `no line of ${WORKFLOWS} ends with ${AUTOMATED_MARKER}`)]
+  }
+  return lines.map(({ path, line, inStep }) =>
+    inStep
+      ? result('PASS', path, line, 'the line holds delivery.automated as lntt sync writes it')
+      : result('FAIL', path, line, 'the line differs from delivery.automated; run pnpm exec lntt sync'),
   )
 }
 

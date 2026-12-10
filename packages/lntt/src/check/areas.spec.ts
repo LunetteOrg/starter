@@ -8,6 +8,7 @@ import {
   skillsResults,
   templatePath,
   templateResult,
+  workflowsResults,
 } from './areas.ts'
 
 describe("lntt sync's areas", () => {
@@ -61,6 +62,26 @@ describe("lntt sync's areas", () => {
         `${hook}: the ${HOOK_LABELS[hook]} hook differs from the one lntt sync writes; run pnpm exec lntt sync`,
         INVALID,
       ],
+    )
+  })
+})
+
+describe('the synced workflow lines', () => {
+  it('a line in step passes; one that drifted fails, naming the fix; with none the area does not run', () => {
+    const path = '.github/workflows/ci.yml'
+    assert.deepStrictEqual(
+      workflowsResults([
+        { path, line: 6, inStep: true },
+        { path, line: 9, inStep: false },
+      ]).map((r) => `${r.status} ${r.area}/${r.check} ${r.path}:${r.line} ${r.message}`),
+      [
+        `PASS workflows/automated ${path}:6 the line holds delivery.automated as lntt sync writes it`,
+        `FAIL workflows/automated ${path}:9 the line differs from delivery.automated; run pnpm exec lntt sync`,
+      ],
+    )
+    assert.deepStrictEqual(
+      workflowsResults([]).map((r) => `${r.status} ${r.message}`),
+      ['NOT RUN no line of .github/workflows ends with # lntt sync: delivery.automated'],
     )
   })
 })
