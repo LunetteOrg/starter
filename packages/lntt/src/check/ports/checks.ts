@@ -19,8 +19,7 @@ export interface LensOptions {
 export class Checks extends Context.Service<
   Checks,
   {
-    // Each area's results, as the lines `lntt check --json` prints. A round runs no test: `touched`
-    // places the lines from the imports, never by coverage.
+    // Each area's results, as the lines `lntt check --json` prints. No area runs a test.
     readonly lenses: (areas: Area[], options: LensOptions) => Effect.Effect<Record<string, string>, CheckFailed>
   }
 >()('@lntt/lntt/check/Checks') {}

@@ -10,7 +10,7 @@ tags: [lntt, tests, review]
 
 The `tests` lens of `lntt review` judges tests by reading them. Part of that is
 computable: which level a test file sits at, whether it opens what its level needs, a
-forgotten `.only`, which tests run a changed line. A suite can be fully green and hide an
+forgotten `.only`. A suite can be fully green and hide an
 inverted flag, an id dropped from a call to a vendor or a guard removed: a test that
 would still pass with its line wrong. A run of the tests costs the files that import the
 changed one, minutes each where the tests spawn processes, and work runs in parallel:
@@ -24,7 +24,7 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
 
 - **The levels are configuration.** `tests.levels` lists them lowest first: `name`,
   `files` (globs) and `exclude`, `environment` (reported), `harness` (identifiers a
-  file at that level must open: `tx`, `withTestDb`), and the commands that run them
+  file at that level must open: `tx`, `withTestDb`), and the commands that run them by hand
   (`run`, `coverage`, `cwd`, `timeoutSeconds`). `tests.rules` lists the
   patterns the project forbids, each with the `anchor` of its record and, when its own
   suite already asserts the pattern, `assertedBy`, which cites that test instead of
@@ -46,29 +46,10 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
     heading is indented by up to three spaces, a repeated heading is numbered `-1`,
     `-2`, and a fence closes on a bare run of the same character at least as long as
     its opening, so fenced lines are no heading.
-  - `touched` (needs `--base`): the lines the diff changes and the tests that run them,
-    from the `coverage` of the test files that import the changed file, or from imports
-    alone when a level has no `coverage`. A review round asks for no coverage
-    (`coverage: false` in the options it passes) and gets the tests from imports alone:
-    the message says `coverage not run` for a level that has `coverage`, and `no coverage
-    for their level` for one that has none; `lntt check tests touched` run by hand keeps
-    coverage where a level has it, and a run past its level's `timeoutSeconds` leaves the
-    tests to the imports too, the message naming its file and that limit. Coverage says which tests to run and which lines no
-    test reaches; it is not an acceptance criterion. Coverage of the project belongs to
-    a periodic check of the whole project (#311), not to a review round or a pull
-    request.
-- **Coverage runs in a scratch git worktree** of the head, with the uncommitted files laid
-  over it and the dependencies shared, removed when the run ends, on SIGINT and on SIGTERM
-  too (exit 130 for both: the scratch worktree and the test files' process groups are
-  resources of the command's scope, released by an interrupt as by any ending,
-  [Effect in `lntt`](./effect-in-lntt.md)): the working tree is never written. Each test
-  file runs in a command of its own, its level's `coverage`, for at most the level's
-  `timeoutSeconds` (default 120). A run starts by pruning the registrations of scratch
-  worktrees whose folder is gone.
-- **A review round runs no test.** It reads the static checks of `lntt check`, which the `Checks`
-  port runs with `coverage: false` (`packages/lntt/src/check/app/lenses.ts`), and the `tests` lens
-  judges by reading. A test the reviewer suspects would still pass with
-  the line wrong is a note that says, in words, which change to the line no test would
+- **Neither `lntt check` nor a review round runs a test.** The checks read the files; the
+  `tests` lens reads their results and judges by reading. The commands of a level (`run`,
+  `coverage`, `cwd`, `timeoutSeconds`) are for whoever runs the tests. A test the reviewer
+  suspects would still pass with the line wrong is a note that says, in words, which change to the line no test would
   catch; no finding is confirmed or refuted by a run. The brief asks for the changes
   that matter (a polarity flipped, an argument dropped, a guard or early return removed,
   the optimistic constant returned, the call removed), wiring before units.
@@ -95,15 +76,9 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
 
 - A test that would still pass with its line wrong is found by reading only; a note the
   lens leaves is a doubt the pull request carries until the author answers it.
-- A coverage run killed by SIGKILL, or a machine that stops, leaves its scratch worktree
-  registered under the system's temp folder; the working tree is untouched, and the next
-  run prunes a registration whose folder is gone. A timeout stops the process group of
-  the test file.
 - A run-time `t.skip('<reason>')` passes `focus` whatever the condition that reaches it,
   so a test that skips on a condition always true is seen only as skipped in the report;
   the reason written beside the call is what a reviewer reads.
-- Each scratch worktree copies the links of `node_modules`; a project whose tests need
-  built output that is not committed gets no coverage for them.
 
 ### When to deviate (revisit triggers)
 
@@ -128,9 +103,10 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
 - **A mutation run by hand (`lntt check tests mutate` and the `mutation-check` skill).**
   It applied a reviewer's proposed change in a scratch worktree and ran the test files
   the author named. No project used it; it comes back, redesigned, when one needs it.
-- **Coverage for `touched` in a review round.** It runs every test file of a level with
-  `coverage` on a scratch copy of the head, every round, to place lines that the imports
-  already tie to their tests.
+- **The tests of each changed line (`lntt check tests touched`).** From imports alone it says
+  nothing: measured on 2026-12-10, a source file of `packages/lntt/src` is reached by a median of 34
+  test files, and by 2 at least. From coverage it runs every one of those files, on a scratch copy of
+  the head, for one change. Coverage belongs to a periodic check of the whole project (#311).
 - **A mutation required for every test that guards a line,** reported in the pull
   request body. It runs tests a reading already accepts, on every change; which line a
   test guards is a judgement, and a count of mutations per test file would pass on a
@@ -138,19 +114,12 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
 - **Automated mutation testing (Stryker and similar).** Every mutant reruns the whole
   suite, the score weighs every line alike, and the useful changes are few and chosen
   by whoever knows what the line guards.
-- **Running coverage in the working tree.** An interrupt or a crash in the middle of a
-  run would leave what the tests wrote there; the scratch worktree cannot.
-- **A second process that removes the scratch once `lntt` has ended.** `lntt` handles
-  SIGINT and SIGTERM itself; only SIGKILL or a power cut leaves a scratch behind, and a
-  watcher for that adds a platform dependency (`kill -0`, a fractional `sleep`), a race
-  with the tests still writing, and its own tests, for a leftover folder in the temp
-  directory that the next run prunes.
 - **A `test-levels` guard in `@lntt/test-utils`**, an architecture test that every
   `.test` file opens an integration harness, as pelion's does. The `levels` check
   decides the same from `tests.levels`, with the harness per level in configuration
   instead of a regular expression in a spec, in every project that runs `lntt check`.
 - **Coverage as an acceptance criterion.** A line run is not a line checked; coverage
-  only names the tests to run.
+  names the lines no test reaches, not those a test would catch wrong.
 - **A run-time skip reported as a diagnostic (`t.diagnostic` and `return`).** The test
   would end green while it proved nothing, which is what `focus` exists to stop; the
   reasoned `t.skip` keeps the skip visible in every reporter.

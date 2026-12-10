@@ -15,7 +15,4 @@ export interface CheckOptions {
   // The tree the vendored marking of .gitattributes is read from (docs/adr/review-agents.md): `base`
   // when absent, a round's merge base in lntt review; the working tree with neither.
   attrs?: string
-  // `tests touched`: false places the lines from the imports alone and runs no test, as
-  // lntt review does; by default a level with `coverage` runs it.
-  coverage?: boolean
 }

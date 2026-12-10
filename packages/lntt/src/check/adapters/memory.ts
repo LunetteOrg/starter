@@ -1,17 +1,15 @@
 // The check area's ports in memory, for the specs: a project given as texts, the changes from a
-// base, pull requests, coverage by test file and the areas' results, each with what it was asked.
+// base, pull requests and the areas' results, each with what it was asked.
 
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type { Area } from '../domain/areas.ts'
 import type { Touched } from '../domain/diff.ts'
-import type { Coverage } from '../domain/touched.ts'
 import { memoryTree } from '../domain/tree.ts'
 import { Changes } from '../ports/changes.ts'
 import { Checks } from '../ports/checks.ts'
 import { CheckFailed, ProjectTree } from '../ports/project-tree.ts'
 import { PullRequests } from '../ports/pull-requests.ts'
-import { TestRunner } from '../ports/test-runner.ts'
 
 // The project's files by their path from the root, whatever root a call names. `unlisted`: why its
 // files cannot be listed. `attrs` records the ref each listing read the vendored marking from.
@@ -37,7 +35,6 @@ export function ProjectTreeMemory(texts: Record<string, string>, unlisted?: stri
           )
         }),
       text: (_root, file) => Effect.sync(() => texts[file] ?? null),
-      exists: (_root, file) => Effect.sync(() => file in texts),
     }),
   )
   return { layer, attrs }
@@ -86,37 +83,6 @@ export function PullRequestsMemory(
     }),
   )
   return { layer, asked }
-}
-
-// The copy of the project, at /copy.
-export const COPY = '/copy'
-
-// What the coverage of each test file says, null for any other. `ran` records the test files run,
-// `copies` the copies open now and made in all.
-export function TestRunnerMemory(coverage: Record<string, Coverage> = {}) {
-  const ran: string[] = []
-  const copies = { open: 0, made: 0 }
-  const layer = Layer.succeed(TestRunner)(
-    TestRunner.of({
-      copy: () =>
-        Effect.acquireRelease(
-          Effect.sync(() => {
-            copies.open++
-            copies.made++
-            return {
-              root: COPY,
-              coverage: (_level, test) =>
-                Effect.sync(() => {
-                  ran.push(test)
-                  return coverage[test] ?? null
-                }),
-            }
-          }),
-          () => Effect.sync(() => void copies.open--),
-        ),
-    }),
-  )
-  return { layer, ran, copies }
 }
 
 // The results of each area, as JSON lines, read on each call; `asked` records the areas of each.

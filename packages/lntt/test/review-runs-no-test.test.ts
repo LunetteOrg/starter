@@ -85,7 +85,7 @@ describe('lntt review runs no test', () => {
     // The clone has fetched main: the round reads from origin/main.
     git('update-ref', 'refs/remotes/origin/main', 'main')
     git('switch', '-qc', 'feat/1/x')
-    // A source line and its test both change: touched has a line to place.
+    // A source line and its test both change: the lens has both to read.
     writeFileSync(join(repo, 'src/price.ts'), `// changed\n${readFileSync(join(repo, 'src/price.ts'), 'utf8')}`)
     writeFileSync(
       join(repo, 'test/price.test.ts'),
@@ -101,7 +101,7 @@ describe('lntt review runs no test', () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
-  test('a round of the tests lens starts no test process and adds no worktree; touched comes from the imports', () => {
+  test('a round of the tests lens starts no test process and adds no worktree; the prompt holds the static checks', () => {
     const review = [
       '- [warning] src/price.ts:8 — the boundary is untested — assert 100',
       '- [note] src/price.ts:4 — no test fails when the discount goes — assert a member total',
@@ -123,10 +123,9 @@ describe('lntt review runs no test', () => {
     assert.equal(r.status, 1, r.stderr)
     assert.equal(readFileSync(join(repo, '.runlog'), 'utf8'), '')
     assert.equal(git('worktree', 'list').split('\n').length, 1)
-    assert.match(
-      readFileSync(join(repo, '.fakeprompt'), 'utf8'),
-      /src\/price\.ts[^\n]*from imports \(coverage not run\): test\/price\.test\.ts/,
-    )
+    const prompt = readFileSync(join(repo, '.fakeprompt'), 'utf8')
+    const checks = [...prompt.matchAll(/"area":"tests","check":"(\w+)"/g)].map((m) => m[1])
+    assert.deepEqual([...new Set(checks)], ['levels', 'focus', 'rules'])
     const { findings } = JSON.parse(
       spawnSync(process.execPath, [BIN, 'review', 'status', '--json'], {
         cwd: repo,

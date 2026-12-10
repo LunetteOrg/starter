@@ -24,7 +24,7 @@ command, so a reader who sees `lntt` in a script knows which package provides it
 ```
 lntt path | validate | get | set | operator | sync | guide | refs
 lntt board sync | ready
-lntt check [agents-md | skills | plugin | workflows | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched] | body] | check cite
+lntt check [agents-md | skills | plugin | workflows | decisions [structure | board-refs | numbers] | tests [levels | focus | rules] | body] | check cite
 lntt branch name | check | rename
 lntt pr block
 lntt retro add
@@ -82,11 +82,12 @@ lntt ci local | candidate | proved
   or a report for a person (`lntt check` without `--json`); progress and child-process output go to stderr. Exit codes:
   0 ok, 1 a configuration error, a red result or a check that cannot run (one line on
   stderr, followed only by what the person acts on: `lntt ci local` lists the uncommitted
-  files that keep it from running; the exception is a FAIL of `lntt check`, which its report on stdout says, stderr empty), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
+  files that keep it from running), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
   `delivery.review.maxRounds`) or nobody left to wait for (`lntt inbox --wait` and `--follow`
   with no child that reports to the role), 4 nothing to report on (`lntt review status` with no round
   on the current branch, also when a jq query fails while running on the missing state), an interrupted command 130 (SIGINT and SIGTERM alike,
-  and for `lntt ci local` SIGHUP and SIGQUIT too: [Effect in `lntt`](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)); a defect of `lntt` itself exits 1 with its stack trace. Every command ends
+  and for `lntt ci local` SIGHUP and SIGQUIT too: [Effect in `lntt`](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)); a defect of `lntt` itself exits 1 with its stack trace.
+  A `FAIL` of `lntt check` exits 1 with its report on stdout and nothing on stderr. Every command ends
   through one exit path that lets stdout and stderr drain before the process exits: a
   pipe on macOS takes writes asynchronously, and an exit right after a long write cuts
   the document with no sign of it. A test fails on any other exit in the package's code. A command reads stdin to its end
@@ -245,8 +246,7 @@ So:
     gate and never a read; the release notes name each new one
     ([delivery](../process/delivery.md#releasing)).
   - A default changes only when the field's meaning changes with it, and the change is
-    written here. `tests.levels[].timeoutSeconds` is the time of one test file (default
-    120), as `lntt check tests touched` runs each file's coverage in a command of its own
+    written here. `tests.levels[].timeoutSeconds` is the time one test file may take
     ([test checks](./test-checks.md)).
   - An older `lntt` rejects a field it does not know, as `additionalProperties: false`
     does: an unknown field is a typo until proven otherwise. A project writes a new

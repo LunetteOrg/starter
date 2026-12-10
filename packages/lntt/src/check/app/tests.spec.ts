@@ -32,9 +32,9 @@ describe('lntt check tests', () => {
           Effect.map((results) => [...new Set(results.map((r) => r.check))]),
           Effect.provide(world.layer),
         )
-      assert.deepStrictEqual(yield* run(undefined), ['levels', 'focus', 'rules', 'touched'])
+      assert.deepStrictEqual(yield* run(undefined), ['levels', 'focus', 'rules'])
       assert.deepStrictEqual(world.changes, [])
-      for (const check of ['levels', 'focus', 'rules', 'touched']) {
+      for (const check of ['levels', 'focus', 'rules']) {
         assert.deepStrictEqual(yield* run(check, 'main'), [check])
       }
       assert.deepStrictEqual([...new Set(world.changes)], ['lines main merge-base'])

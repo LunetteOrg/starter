@@ -82,7 +82,6 @@ export const ProjectTreeFiles = Layer.effect(ProjectTree)(
         ),
       read: (root, files, also) => onFiles(readTree(root, files, also)).pipe(Effect.mapError(failed)),
       text: (root, file) => onFiles(textOf(root, file)).pipe(Effect.mapError(failed)),
-      exists: (root, file) => fs.exists(path.join(root, file)).pipe(Effect.mapError(failed)),
     })
   }),
 )

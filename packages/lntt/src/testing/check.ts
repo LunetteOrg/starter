@@ -4,7 +4,7 @@
 
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
-import { ChangesMemory, ProjectTreeMemory, PullRequestsMemory, TestRunnerMemory } from '../check/adapters/memory.ts'
+import { ChangesMemory, ProjectTreeMemory, PullRequestsMemory } from '../check/adapters/memory.ts'
 import type { Result } from '../check/domain/results.ts'
 import { scopeOf } from '../check/domain/scope.ts'
 import { memoryTree } from '../check/domain/tree.ts'
@@ -51,7 +51,6 @@ export interface CheckWorld {
   pulls?: Parameters<typeof PullRequestsMemory>[0]
   // The current branch's pull request.
   current?: number
-  coverage?: Parameters<typeof TestRunnerMemory>[0]
   // What stdin holds, or why it cannot be read.
   stdin?: string | { unread: string }
   // The shared skills, as the package holds them unless given.
@@ -75,7 +74,6 @@ export function checkWorld(world: CheckWorld = {}) {
   const tree = ProjectTreeMemory(texts, world.unlisted)
   const changes = ChangesMemory(world.changes)
   const pulls = PullRequestsMemory(world.pulls, world.current)
-  const runner = TestRunnerMemory(world.coverage)
   const stdin =
     typeof world.stdin === 'object' ? StdinMemory(null, world.stdin.unread) : StdinMemory(world.stdin ?? null)
   const layer = Layer.mergeAll(
@@ -83,12 +81,11 @@ export function checkWorld(world: CheckWorld = {}) {
     tree.layer,
     changes.layer,
     pulls.layer,
-    runner.layer,
     stdin,
     ProjectConfigMemory({ data: {}, path: `${ROOT}/.agents/config.jsonc`, ...world.config }).layer,
     ShippedMemory({ skills: world.skills ?? SHIPPED, agentsBlock: BLOCK_SOURCE }),
     ProjectFilesMemory(new Map(Object.entries(texts))),
     Layer.succeed(WorkingDir)(ROOT),
   )
-  return { layer, attrs: tree.attrs, changes: changes.asked, pulls: pulls.asked, runner }
+  return { layer, attrs: tree.attrs, changes: changes.asked, pulls: pulls.asked }
 }

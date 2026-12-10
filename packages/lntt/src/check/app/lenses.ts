@@ -11,6 +11,6 @@ import { projectTree } from './project.ts'
 export const lensResults = Effect.fnUntraced(function* (areas: Area[], options: LensOptions) {
   const tree = yield* Effect.cached(projectTree(options.root, [], options.attrs))
   const out: Record<string, string> = {}
-  for (const area of areas) out[area] = formatJson(yield* runArea(area, {}, { ...options, coverage: false }, tree))
+  for (const area of areas) out[area] = formatJson(yield* runArea(area, {}, options, tree))
   return out
 })

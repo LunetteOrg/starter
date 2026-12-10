@@ -24,7 +24,6 @@ const unreadable = () => {
   return Layer.succeed(FileSystem.FileSystem)(
     FileSystem.makeNoop({
       stat: () => Effect.succeed({ type: 'File', size: ByteSize.bytes(5) } as FileSystem.File.Info),
-      exists: denied,
       readFileString: denied,
     }),
   )
@@ -128,13 +127,12 @@ describe('ProjectTreeFiles', () => {
     }),
   )
 
-  it.effect('a file that cannot be read is the port’s failure, whichever way it is asked for', () =>
+  it.effect('a file that cannot be read is the port’s failure, read with the others or alone', () =>
     Effect.gen(function* () {
       const project = yield* ProjectTree
       const failures = [
         yield* Effect.flip(project.read('/repo', ['a.md'], [])),
         yield* Effect.flip(project.text('/repo', 'a.md')),
-        yield* Effect.flip(project.exists('/repo', 'a.md')),
       ]
       for (const failure of failures) {
         assert.strictEqual(failure._tag, 'CheckFailed')
@@ -151,10 +149,6 @@ describe('ProjectTreeFiles', () => {
       assert.strictEqual(yield* project.text('/repo', 'docs/a.md'), 'alpha')
       assert.strictEqual(yield* project.text('/repo', 'docs'), null)
       assert.strictEqual(yield* project.text('/repo', 'gone.md'), null)
-      assert.deepStrictEqual(
-        [yield* project.exists('/repo', 'docs/a.md'), yield* project.exists('/repo', 'gone.md')],
-        [true, false],
-      )
     }).pipe(Effect.provide(on({}, { 'docs/a.md': 'alpha' }))),
   )
 })

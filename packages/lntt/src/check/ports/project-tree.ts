@@ -24,6 +24,5 @@ export class ProjectTree extends Context.Service<
     readonly read: (root: string, files: string[], also: string[]) => Effect.Effect<Tree, CheckFailed>
     // A file's text, null when it is no file.
     readonly text: (root: string, file: string) => Effect.Effect<string | null, CheckFailed>
-    readonly exists: (root: string, file: string) => Effect.Effect<boolean, CheckFailed>
   }
 >()('@lntt/lntt/check/ProjectTree') {}

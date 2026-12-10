@@ -55,7 +55,6 @@
 //                             level's harness; the pyramid and what the diff adds are INFO
 //     tests focus             .only, a new .skip or todo, a test with no assertion
 //     tests rules             the patterns tests.rules forbids in tests
-//     tests touched           (needs --base) the changed lines and the tests that run them
 //     body [--pr <n> | -]     the retrospective block of a pull request body (default: the
 //                             current branch's, with gh; -: stdin): FAIL for a missing block, a
 //                             missing, repeated or empty label; alone, lntt check does not run it

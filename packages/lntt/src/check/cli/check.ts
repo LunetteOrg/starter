@@ -6,7 +6,7 @@
 //   lntt check [<area> [<check>]] [--base <ref>] [--json] [--query <jq>]
 //     agents-md | skills | plugin | workflows [automated]
 //     decisions [structure | board-refs [<file>...] | numbers [<file>...]]
-//     tests [levels | focus | rules | touched]
+//     tests [levels | focus | rules]
 //     body [template | --pr <n> | -]
 //   lntt check cite <path:line>...
 //
@@ -37,18 +37,8 @@ import { failed, formatJson, formatText } from '../domain/results.ts'
 import type { Changes } from '../ports/changes.ts'
 import { CheckFailed, type ProjectTree } from '../ports/project-tree.ts'
 import type { PullRequests } from '../ports/pull-requests.ts'
-import type { TestRunner } from '../ports/test-runner.ts'
 
-type CheckPorts =
-  | ProjectTree
-  | Changes
-  | PullRequests
-  | TestRunner
-  | Shipped
-  | ProjectFiles
-  | ProjectConfig
-  | Stdin
-  | Path.Path
+type CheckPorts = ProjectTree | Changes | PullRequests | Shipped | ProjectFiles | ProjectConfig | Stdin | Path.Path
 
 // The layers the use case runs on: by default the live ones, loaded when a handler runs; a spec
 // gives the memory adapters.
@@ -176,7 +166,6 @@ const tests = areaAlone('tests', 'the tests as tests.levels and tests.rules desc
     check('tests', 'levels', "every test file at exactly one level, opening its level's harness"),
     check('tests', 'focus', '.only, a new .skip or todo, a test with no assertion'),
     check('tests', 'rules', 'the patterns tests.rules forbids in tests'),
-    check('tests', 'touched', '(needs --base) the changed lines and the tests that run them'),
   ]),
 )
 

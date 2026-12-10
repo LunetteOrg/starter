@@ -5,7 +5,7 @@ describe('the reports', () => {
   const results: Result[] = [
     { area: 'decisions', check: 'index', status: 'PASS', path: null, line: null, message: 'ok' },
     { area: 'decisions', check: 'names', status: 'FAIL', path: 'docs/adr/a.md', line: 1, message: 'bad' },
-    { area: 'tests', check: 'touched', status: 'NOT RUN', path: null, line: null, message: 'needs --base' },
+    { area: 'tests', check: 'levels', status: 'NOT RUN', path: null, line: null, message: 'not configured' },
     { area: 'tests', check: 'levels', status: 'INFO', path: 'a.test.ts', line: null, message: 'figures' },
   ]
 
@@ -14,7 +14,7 @@ describe('the reports', () => {
       formatText(results),
       [
         'FAIL     decisions/names  docs/adr/a.md:1 — bad',
-        'NOT RUN  tests/touched — needs --base',
+        'NOT RUN  tests/levels — not configured',
         'INFO     tests/levels  a.test.ts — figures',
         'PASS     decisions/index — ok',
         'lntt check: 1 PASS, 1 FAIL, 1 NOT RUN',

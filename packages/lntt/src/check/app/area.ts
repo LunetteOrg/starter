@@ -1,5 +1,5 @@
 // One area of lntt check, or one of its checks: `structure`, `board-refs` and `numbers` for the
-// decisions, `levels`, `focus`, `rules` and `touched` for the tests.
+// decisions, `levels`, `focus` and `rules` for the tests.
 
 import * as Effect from 'effect/Effect'
 import type { Area, CheckOptions } from '../domain/areas.ts'

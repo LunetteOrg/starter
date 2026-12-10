@@ -76,10 +76,8 @@ running it; `gitWith` the environment git starts with and a dry run of its push.
 same operations over any runner of gh's arguments, for a spec. The agents
 are `Agents` in `packages/lntt/src/review/asking.ts` (one agent run, and what keeps an agent
 from starting), its live layer in `packages/lntt/src/review/agents.ts` over the spawner, and
-`askAll` the logic over it (a slot per provider, the optional agents' grace, a stop); the test
-files `lntt check tests touched` runs for coverage are run by `TestRunner`, a port of the check area (`packages/lntt/src/check/ports/test-runner.ts`;
-on the machine, a shell command in a process group of its own, stopped with SIGKILL past its timeout), and the areas of `lntt check`
-that `lntt review` reads are its port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
+`askAll` the logic over it (a slot per provider, the optional agents' grace, a stop); the areas of
+`lntt check` that `lntt review` reads are the check area's port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
 layers. A command that does not load Effect's `Config` for anything else reads the environment
 at the edge, in its parser, and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
@@ -148,8 +146,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 - **The worktree's lock is a resource of the command's scope** in `lntt review` (a round,
   a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/app/lock.ts`), its heartbeat
   a fiber of the same scope. The agents are fibers of `askAll` inside it, so they are
-  released before the lock. The scratch worktree `lntt check tests touched` runs coverage in
-  is a resource of the command's scope the same way (`packages/lntt/src/check/adapters/scratch.ts`).
+  released before the lock.
 - **An agent's process group is a resource.** Its release, when the agent did not exit
   on its own: SIGTERM to the group, up to five seconds for it to go, then SIGKILL to the
   group (the spawner's `killSignal` and `forceKillAfter`). A timeout, a stop (the round's
