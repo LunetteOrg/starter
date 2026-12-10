@@ -269,6 +269,13 @@ describe('lntt check cite', () => {
     )
   })
 
+  test('a query prints its result and keeps the exit code of the results', () => {
+    project('clean')
+    const red = lntt(['check', 'cite', 'src/app.ts:9', '--query', '.message'])
+    assert.deepEqual([red.status, red.stdout, red.stderr], [1, 'no line 9: the file has 3 lines\n', ''])
+    assert.equal(lntt(['check', 'cite', 'src/app.ts:3', '--query', '.message']).status, 0)
+  })
+
   test('an anchor that is not path:line is a usage error; a range or a list names its first line', () => {
     project('clean')
     assert.equal(lntt(['check', 'cite', 'src/app.ts']).status, 2)

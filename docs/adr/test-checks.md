@@ -65,8 +65,9 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
   file runs in a command of its own, its level's `coverage`, for at most the level's
   `timeoutSeconds` (default 120). A run starts by pruning the registrations of scratch
   worktrees whose folder is gone.
-- **A review round runs no test.** It reads the static checks of `lntt check`, and the
-  `tests` lens judges by reading. A test the reviewer suspects would still pass with
+- **A review round runs no test.** It reads the static checks of `lntt check`, which the `Checks`
+  port runs with `coverage: false` (`packages/lntt/src/check/app/lenses.ts`), and the `tests` lens
+  judges by reading. A test the reviewer suspects would still pass with
   the line wrong is a note that says, in words, which change to the line no test would
   catch; no finding is confirmed or refuted by a run. The brief asks for the changes
   that matter (a polarity flipped, an argument dropped, a guard or early return removed,

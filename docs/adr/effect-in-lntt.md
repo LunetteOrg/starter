@@ -187,8 +187,8 @@ This section describes the areas whose code has not yet taken the shape of
   `Agents.fromSpawn`, an `AbortSignal` the stop). A `Spawn` that rejects is that agent's failed
   answer in `askAll`; an ask, a brief or a cited line that throws rejects `runRound` with what it
   threw. A command that does not call it loads no Effect for it.
-- **What reaches nothing is plain functions** in modules that import of Effect at most those that
-  work on values ([the list](./lntt-architecture.md#the-domain-data-errors-and-rules)), with plain specs,
+- **What reaches nothing is plain functions**, with plain specs, in modules that import from Effect
+  at most the modules that work on values ([the list](./lntt-architecture.md#the-domain-data-errors-and-rules)),
   and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
   `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).

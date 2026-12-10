@@ -10,6 +10,26 @@ import { filesAt } from '../../testing/fixtures.ts'
 import { ProjectTree } from '../ports/project-tree.ts'
 import { ProjectTreeFiles, readTree } from './files.ts'
 
+// A file system whose files are there and cannot be read.
+const unreadable = () => {
+  const denied = (path: string) =>
+    Effect.fail(
+      PlatformError.systemError({
+        _tag: 'PermissionDenied',
+        module: 'FileSystem',
+        method: 'readFile',
+        pathOrDescriptor: path,
+      }),
+    )
+  return Layer.succeed(FileSystem.FileSystem)(
+    FileSystem.makeNoop({
+      stat: () => Effect.succeed({ type: 'File', size: ByteSize.bytes(5) } as FileSystem.File.Info),
+      exists: denied,
+      readFileString: denied,
+    }),
+  )
+}
+
 describe('the project as read', () => {
   it.effect('reads the files listed and those named besides them; a listed path that is gone leaves the list', () =>
     Effect.gen(function* () {
@@ -54,22 +74,8 @@ describe('the project as read', () => {
 
   it.effect('a file that is there and cannot be read fails the read, never a silent pass', () =>
     Effect.gen(function* () {
-      const unreadable = Layer.succeed(FileSystem.FileSystem)(
-        FileSystem.makeNoop({
-          stat: () => Effect.succeed({ type: 'File', size: ByteSize.bytes(5) } as FileSystem.File.Info),
-          readFileString: (path) =>
-            Effect.fail(
-              PlatformError.systemError({
-                _tag: 'PermissionDenied',
-                module: 'FileSystem',
-                method: 'readFile',
-                pathOrDescriptor: path,
-              }),
-            ),
-        }),
-      )
       const read = yield* readTree('/repo', ['a.md']).pipe(
-        Effect.provide(Layer.mergeAll(unreadable, Path.layer)),
+        Effect.provide(Layer.mergeAll(unreadable(), Path.layer)),
         Effect.flip,
       )
       assert.strictEqual(read._tag, 'PlatformError')
@@ -120,6 +126,23 @@ describe('ProjectTreeFiles', () => {
         'git cannot list the files of /repo with the attributes of nowhere (a ref of this repository, read by git 2.40 or later): fatal: bad --attr-source or GIT_ATTR_SOURCE',
       )
     }),
+  )
+
+  it.effect('a file that cannot be read is the port’s failure, whichever way it is asked for', () =>
+    Effect.gen(function* () {
+      const project = yield* ProjectTree
+      const failures = [
+        yield* Effect.flip(project.read('/repo', ['a.md'], [])),
+        yield* Effect.flip(project.text('/repo', 'a.md')),
+        yield* Effect.flip(project.exists('/repo', 'a.md')),
+      ]
+      for (const failure of failures) {
+        assert.strictEqual(failure._tag, 'CheckFailed')
+        assert.match(failure.message, /PermissionDenied.*a\.md/)
+      }
+    }).pipe(
+      Effect.provide(ProjectTreeFiles.pipe(Layer.provide(Layer.mergeAll(Git.memory({}), unreadable(), Path.layer)))),
+    ),
   )
 
   it.effect('a file’s text is null for a folder or a path that is not there', () =>

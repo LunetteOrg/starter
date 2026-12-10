@@ -68,6 +68,22 @@ describe('the results of lntt check', () => {
     }),
   )
 
+  it.effect('decisions numbers reads the files named, one that is not among the project’s files too', () =>
+    Effect.gen(function* () {
+      const texts = {
+        ...PROJECT,
+        'templates/web/.agents/config.jsonc': '{}',
+        'templates/web/README.md': '# Web\n\nIt starts in 40 ms.\n',
+      }
+      const command = { kind: 'area', area: 'decisions', check: 'numbers', files: ['templates/web/README.md'] } as const
+      const found = yield* check({ ...command, files: [...command.files] }, { texts })
+      assert.deepStrictEqual(
+        found.map((r) => `${r.status} ${r.path}:${r.line}`),
+        ['INFO templates/web/README.md:3'],
+      )
+    }),
+  )
+
   it.effect('a project whose files cannot be listed is checked for what needs none of them', () =>
     Effect.gen(function* () {
       const unlisted = 'git cannot list the files of /repo: lntt check reads a git repository'

@@ -26,14 +26,16 @@ export function ProjectTreeMemory(texts: Record<string, string>, unlisted?: stri
             ? Effect.succeed(Object.keys(texts))
             : Effect.fail(new CheckFailed({ message: unlisted }))
         }),
-      read: (root, files) =>
-        Effect.sync(() =>
-          memoryTree(
+      // As on the machine, a text is there for the files listed and those named besides them alone.
+      read: (root, files, also) =>
+        Effect.sync(() => {
+          const named = new Set([...files, ...also])
+          return memoryTree(
             root,
-            texts,
+            Object.fromEntries(Object.entries(texts).filter(([file]) => named.has(file))),
             files.filter((file) => file in texts),
-          ),
-        ),
+          )
+        }),
       text: (_root, file) => Effect.sync(() => texts[file] ?? null),
       exists: (_root, file) => Effect.sync(() => file in texts),
     }),

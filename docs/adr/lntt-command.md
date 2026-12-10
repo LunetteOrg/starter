@@ -24,7 +24,7 @@ command, so a reader who sees `lntt` in a script knows which package provides it
 ```
 lntt path | validate | get | set | operator | sync | guide | refs
 lntt board sync | ready
-lntt check [agents-md | skills | plugin | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched] | body] | check cite
+lntt check [agents-md | skills | plugin | workflows | decisions [structure | board-refs | numbers] | tests [levels | focus | rules | touched] | body] | check cite
 lntt branch name | check | rename
 lntt pr block
 lntt retro add
@@ -82,7 +82,7 @@ lntt ci local | candidate | proved
   or a report for a person (`lntt check` without `--json`); progress and child-process output go to stderr. Exit codes:
   0 ok, 1 a configuration error, a red result or a check that cannot run (one line on
   stderr, followed only by what the person acts on: `lntt ci local` lists the uncommitted
-  files that keep it from running), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
+  files that keep it from running; a FAIL of `lntt check` is in its report on stdout, with nothing on stderr), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
   `delivery.review.maxRounds`) or nobody left to wait for (`lntt inbox --wait` and `--follow`
   with no child that reports to the role), 4 nothing to report on (`lntt review status` with no round
   on the current branch, also when a jq query fails while running on the missing state), an interrupted command 130 (SIGINT and SIGTERM alike,
@@ -117,8 +117,8 @@ lntt ci local | candidate | proved
   with no Effect and no `node:` module; the command writes them with `printed` (`src/exit.ts`).
 - **`lntt check` is the one verb for what is checked without judgement**, in areas:
   `decisions` and `tests`, whose results their review lenses read, and `agents-md`,
-  `skills`, `plugin` (the Lunette plugin and the install hook in `.claude/settings.json`)
-  and `body` (the retrospective block of a pull request body, of a candidate's
+  `skills`, `plugin` (the Lunette plugin and the install hook in `.claude/settings.json`),
+  `workflows` (the lines `lntt sync` writes in the workflows) and `body` (the retrospective block of a pull request body, of a candidate's
   retrospective comment and of the template), which no lens needs; a lens's checks are the area named after it. Alone it runs every
   area, which is what CI runs. Every check reports `PASS`, `FAIL` or `NOT RUN` with its
   reason, so a check that did not run is never read as one that passed, and `INFO` for

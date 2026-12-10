@@ -167,10 +167,10 @@ describe('lntt check: usage errors, exit 2, before any configuration is read', (
         [['cite'], /give at least one path:line/],
         [['cite', 'src/app.ts'], /src\/app\.ts is not path:line/],
         [['cite', 'src/app.ts:1', '--base='], /--base '' is not a ref/],
-        [['decisions', '--pr=3'], /pr/],
-        [['cite', 'a.ts:1', '--pr=3'], /pr/],
+        [['decisions', '--pr=3'], /UnrecognizedOption.*--pr/],
+        [['cite', 'a.ts:1', '--pr=3'], /UnrecognizedOption.*--pr/],
         [['body', '-', '--pr=3'], /give --pr <n> or -, not both/],
-        [['body', 'template', '--pr=3'], /pr/],
+        [['body', 'template', '--pr=3'], /UnrecognizedOption.*--pr/],
         [['body', '--pr=03'], /--pr takes a number, not 03/],
         [['body', 'nope'], /nope/],
       ] as [string[], RegExp][]) {
