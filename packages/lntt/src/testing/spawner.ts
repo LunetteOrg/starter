@@ -17,6 +17,8 @@ export interface Asked {
   command: string
   args: string[]
   detached: boolean
+  // What the command adds to the environment it inherits.
+  env?: ChildProcess.CommandOptions['env']
   released?: true
 }
 
@@ -26,7 +28,12 @@ export function memorySpawner(answer: (command: string, args: string[]) => Said)
     Effect.gen(function* () {
       if (command._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
       const args = command.args.map(String)
-      const entry: Asked = { command: command.command, args, detached: command.options.detached === true }
+      const entry: Asked = {
+        command: command.command,
+        args,
+        detached: command.options.detached === true,
+        ...(command.options.env === undefined ? {} : { env: command.options.env }),
+      }
       asked.push(entry)
       const said = answer(command.command, args)
       if (said === 'missing')

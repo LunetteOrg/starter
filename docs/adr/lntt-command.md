@@ -36,12 +36,11 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** The groups that have taken the shape of
   [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`, `lntt ci
-  candidate` and `lntt ci proved`: `lntt --help` prints effect/cli's help on stdout and exits 0,
-  and `help` is no command. Those three, whose code has not yet taken that shape, are dispatched by
-  `bin/lntt.ts` to their own module: `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
-  error exiting 2 before Effect loads, and runs them on Effect from the group's folder
-  (`src/review/`, `src/ci/`). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`: `lntt --help`
+  prints effect/cli's help on stdout and exits 0, and `help` is no command. `lntt review`, whose
+  code has not yet taken that shape, is dispatched by `bin/lntt.ts` to its own module,
+  `src/review-cli.ts`, which parses its commands, a usage error exiting 2 before Effect loads, and
+  runs them on Effect from `src/review/`. A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,

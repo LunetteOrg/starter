@@ -5,7 +5,7 @@
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import { candidateNumber, openCandidateOf } from '../../base/names.ts'
-import { retrospectiveComment } from '../../ci/candidate.ts'
+import { retrospectiveComment } from '../../ci/domain/candidate-comments.ts'
 import { type CandidateConfig, candidateConfigOf } from '../../ci/domain/candidate-config.ts'
 import { ProjectConfig } from '../../config/ports/project-config.ts'
 import {

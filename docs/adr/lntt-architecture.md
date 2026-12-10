@@ -15,15 +15,14 @@ have live and in-memory layers. What the code does not have is one place for eac
   `review.ts` (the round), `review-store.ts` (its state) and the modules of `review/`, with no
   name that tells which is which.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
-  with every command's operations and a generic `graphql(query, vars)`; the candidate automation
-  sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
-  on GitLab would change the program. The use cases call `Git`'s commands directly, so the
-  worktree workflow is git's worktree, by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends two command groups to parsers of
-  their own, each with its own copy of the handling of a usage error.
+  with the operations of several commands and a generic `graphql(query, vars)`: a command that
+  sends GraphQL strings through it has specs that answer GraphQL, and a board on GitLab would
+  change the program. A use case that calls `Git`'s commands directly is git's by construction.
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends `lntt review` to a parser of its own,
+  with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
+- **Files that hold several roles** (`review.ts`, `platform/gh.ts`) and
   import cycles kept alive by dynamic `import()`.
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
@@ -140,13 +139,15 @@ that moves it.
   }>()('@lntt/lntt/board/BoardStore') {}
   ```
 
-  GraphQL lives in `board/adapters/github.ts` and nowhere else; a board on GitLab is another
-  adapter beside it.
+  GraphQL lives in the adapters that reach GitHub (`board/adapters/github.ts` and
+  `ready-board-github.ts`, `ci/adapters/candidate-repository-github.ts` and
+  `candidate-board-github.ts`), over the runner of `platform/gh.ts`, and in no port or use case; a
+  board on GitLab is another adapter beside them.
 - **Where the technology is a standard, the port takes its concepts, not its commands.** Version
   control is two ports, by intent: `Workspace` (where the work on an issue happens: a git
   worktree, a clone, a Jujutsu workspace, a branch in place) and `History` (how the work is
   recorded and published: commits and a push, Jujutsu changes and bookmarks, a store that is
-  published at the end). A use case never names `git add`, a staging area or a worktree.
+  published at the end), declared in `ci/ports/history.ts`, its first user. A use case never names `git add`, a staging area or a worktree.
 - **A port's expected failure is declared in the port's file** (`BoardFailed` in
   `board/ports/board-store.ts`), as a `Data.TaggedError`: it says what went wrong in reaching
   outside, where a domain error says which rule the values break.

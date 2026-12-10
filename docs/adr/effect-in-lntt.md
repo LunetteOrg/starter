@@ -69,11 +69,12 @@ GitHub's CLI, and the agents built on processes. A process is started only throu
 `packages/lntt/src/platform/git.ts` and GitHub's CLI is `Gh` in `packages/lntt/src/platform/gh.ts`,
 their operations typed and run through `platform/process.ts` in the `WorkingDir`, read on each
 call; a part of a command that works in another directory provides another `WorkingDir` for that
-part. A layer takes what changes how a run reaches GitHub or git: `ghWith` a token (the candidate
-automation's Projects token is a second layer of `Gh`, its service `Board` in
-`packages/lntt/src/ci/candidate-steps.ts`) and a dry run, which prints a write's command instead of
-running it; `gitWith` the environment git starts with and a dry run of its push. `Gh.over` runs the
-same operations over any runner of gh's arguments, for a spec. The agents
+part. A layer takes what changes how a run reaches GitHub or git: `ghWith` a token (the Projects token
+is a second layer of `Gh`, which `packages/lntt/src/ci/live.ts` gives the candidate automation's
+boards) and a dry run, which prints the command of a write, a GraphQL mutation included, instead
+of running it; `HistoryGit` (`packages/lntt/src/ci/adapters/history-git.ts`) the environment git
+starts with and a dry run of its push. `Gh.over` runs the same operations over any runner of gh's
+arguments, for a spec. The agents
 are `Agents` in `packages/lntt/src/review/asking.ts` (one agent run, and what keeps an agent
 from starting), its live layer in `packages/lntt/src/review/agents.ts` over the spawner, and
 `askAll` the logic over it (a slot per provider, the optional agents' grace, a stop); the areas of
@@ -172,9 +173,8 @@ This section describes the areas whose code has not yet taken the shape of
 `effect/cli` command, and the library's `Promise` functions run its use cases over its live
 layers (`packages/lntt/src/ci/index.ts` for `ci`).
 
-- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`
-  for `lntt ci candidate` and `lntt ci proved`): it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
-  from the session (the directory, the operator's home, the variables, the platform).
+- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`): it reads the arguments, a
+  usage error exiting 2 before Effect loads, and what the command takes from the session (the directory, the operator's home, the variables, the platform).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
   needs no Effect, and they export what a script outside `lntt` uses: there is no synchronous

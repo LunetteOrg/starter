@@ -6,7 +6,7 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import { WorkingDir } from '../ports/working-dir.ts'
-import { Gh, GhError, ghWith, isMutation } from './gh.ts'
+import { Gh, ghWith, isMutation } from './gh.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -250,58 +250,14 @@ describe('Gh on the machine', () => {
   )
 })
 
-describe("the candidate automation's operations", () => {
-  it.effect('reads the open candidates with the fields it uses, and a GraphQL Int! as -F', () => {
-    const g = gh((args) => ({
-      out: args[0] === 'pr' ? '[{"number":40,"headRefName":"candidate/4"}]' : '{"data":{"x":1}}',
-    }))
+describe('gh with a token, in a dry run', () => {
+  it.effect('a GraphQL query gets a number as -F, any other variable as -f, and its data back', () => {
+    const g = gh(() => ({ out: '{"data":{"x":1}}' }))
     return Effect.gen(function* () {
-      const client = yield* Gh
-      const prs = yield* client.candidatePullRequests({ repo: 'o/r', base: 'main', prefix: 'candidate/' })
-      assert.deepStrictEqual(prs, [{ number: 40, headRefName: 'candidate/4' }])
-      assert.deepStrictEqual(g.asked[0], [
-        'gh',
-        'pr',
-        'list',
-        '--repo',
-        'o/r',
-        '--state',
-        'open',
-        '--base',
-        'main',
-        '--search',
-        'head:candidate/',
-        '--json',
-        'number,headRefName,headRefOid,body',
+      assert.deepStrictEqual(yield* (yield* Gh).graphqlFields('query', { owner: 'o', number: 7 }), { x: 1 })
+      assert.deepStrictEqual(g.asked, [
+        ['gh', 'api', 'graphql', '-f', 'query=query', '-f', 'owner=o', '-F', 'number=7'],
       ])
-      assert.deepStrictEqual(yield* client.graphqlFields('query', { owner: 'o', number: 7 }), { x: 1 })
-      assert.deepStrictEqual(g.asked[1], [
-        'gh',
-        'api',
-        'graphql',
-        '-f',
-        'query=query',
-        '-f',
-        'owner=o',
-        '-F',
-        'number=7',
-      ])
-    }).pipe(Effect.provide(g.layer))
-  })
-
-  it.effect('a draft pull request: its body on stdin, its URL back', () => {
-    const g = gh(() => ({ out: 'https://github.com/o/r/pull/42\n' }))
-    return Effect.gen(function* () {
-      const url = yield* (yield* Gh).createDraft({
-        repo: 'o/r',
-        base: 'main',
-        head: 'candidate/5',
-        title: 'Release 5',
-        body: 'the body',
-      })
-      assert.strictEqual(url, 'https://github.com/o/r/pull/42')
-      assert.strictEqual(g.inputs[0], 'the body')
-      assert.deepStrictEqual(g.asked[0]?.slice(1, 4), ['pr', 'create', '--repo'])
     }).pipe(Effect.provide(g.layer))
   })
 
@@ -320,18 +276,18 @@ describe("the candidate automation's operations", () => {
     const g = gh(() => ({ out: '[]' }), undefined, { dryRun: (line) => lines.push(line) })
     return Effect.gen(function* () {
       const client = yield* Gh
-      yield* client.retarget({ repo: 'o/r', number: 7, base: 'candidate/4' })
+      yield* client.run(['pr', 'edit', '7', '--base', 'candidate/4'], { write: true })
       yield* client.commentPullRequest({ repo: 'o/r', number: 7, body: 'moved' })
-      yield* client.graphqlWrite('mutation', { item: 'I 1' })
+      yield* client.graphqlFields('mutation { a }', { item: 'I 1' })
       yield* client.commentIssue({ repo: 'o/r', number: 9, body: 'told' })
       yield* client.createIssue({ repo: 'o/r', title: 'a bug', body: 'what' })
-      yield* client.pullRequestHeads({ repo: 'o/r', prefix: 'candidate/' })
+      yield* client.run(['pr', 'list'])
       yield* client.graphqlFields('query', { number: 1 })
       assert.deepStrictEqual(lines, [
-        '[dry-run] gh pr edit 7 --repo o/r --base candidate/4',
+        '[dry-run] gh pr edit 7 --base candidate/4',
         '[dry-run] gh pr comment 7 --repo o/r --body-file -',
         '[dry-run] stdin:\nmoved',
-        '[dry-run] gh api graphql -f query=mutation -f "item=I 1"',
+        '[dry-run] gh api graphql -f "query=mutation { a }" -f "item=I 1"',
         '[dry-run] gh issue comment 9 --repo o/r --body-file -',
         '[dry-run] stdin:\ntold',
         '[dry-run] gh issue create --repo o/r --title "a bug" --body-file -',
@@ -355,13 +311,13 @@ describe("the candidate automation's operations", () => {
       const client = yield* Gh
       assert.deepStrictEqual(yield* client.graphql('mutation($i: ID!) { move(id: $i) { id } }', { i: 'I1' }), {})
       assert.deepStrictEqual(yield* client.graphqlFields('mutation { move { id } }', { i: 'I1' }), {})
-      yield* client.graphqlNodes('mutation { move { id } }', { i: 'I1' }, '.data')
+      yield* client.run(['api', 'graphql', '--paginate', '-f', 'query=mutation { move { id } }', '--jq', '.data'])
       assert.deepStrictEqual(g.asked, [])
       assert.deepStrictEqual(lines, [
         '[dry-run] gh api graphql --input -',
         '[dry-run] stdin:\n{"query":"mutation($i: ID!) { move(id: $i) { id } }","variables":{"i":"I1"}}',
         '[dry-run] gh api graphql -f "query=mutation { move { id } }" -f i=I1',
-        '[dry-run] gh api graphql --paginate -f "query=mutation { move { id } }" -f i=I1 --jq .data',
+        '[dry-run] gh api graphql --paginate -f "query=mutation { move { id } }" --jq .data',
       ])
       // A query still reaches gh.
       assert.deepStrictEqual(yield* client.graphql('query { x }', {}), { x: 1 })
@@ -372,28 +328,8 @@ describe("the candidate automation's operations", () => {
   it.effect("a refusal is a GhError carrying gh's stderr, which the automation reads a refused token from", () => {
     const g = gh(() => ({ err: 'GraphQL: Resource not accessible by integration', code: 1 }))
     return Effect.gen(function* () {
-      const error = yield* Effect.flip((yield* Gh).closeIssue({ repo: 'o/r', number: 9 }))
+      const error = yield* Effect.flip((yield* Gh).run(['issue', 'close', '9'], { write: true }))
       assert.strictEqual(error.message, 'gh issue close failed: GraphQL: Resource not accessible by integration')
-    }).pipe(Effect.provide(g.layer))
-  })
-})
-
-describe("the candidate automation's reads of another shape", () => {
-  it.effect('a list that is not one, or a field missing, is a GhError naming the answer', () => {
-    const g = gh(() => ({ out: '{}' }))
-    return Effect.gen(function* () {
-      const client = yield* Gh
-      const reads: Effect.Effect<unknown, GhError>[] = [
-        client.candidatePullRequests({ repo: 'o/r', base: 'main', prefix: 'candidate/' }),
-        client.branchesUnder({ repo: 'o/r', prefix: 'candidate/' }),
-        client.commitPullRequests({ repo: 'o/r', sha: 'abc' }),
-        client.commitOf({ repo: 'o/r', ref: 'main' }),
-      ]
-      for (const read of reads) {
-        const error = yield* Effect.flip(read)
-        assert.instanceOf(error, GhError)
-        assert.match(error.message, /an answer of another shape: \{\}$/)
-      }
     }).pipe(Effect.provide(g.layer))
   })
 })

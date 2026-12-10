@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Comment } from '../../src/ci/candidate.ts'
+import type { Comment } from '../../src/platform/gh.ts'
 import { retrospectiveBlock, retrospectiveRules } from '../../src/pull-request/domain/retrospective.ts'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')

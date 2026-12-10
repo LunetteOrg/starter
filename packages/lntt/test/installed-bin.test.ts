@@ -172,6 +172,21 @@ describe('the installed package', () => {
     assert.doesNotMatch(r.stderr, /ERR_MODULE_NOT_FOUND|Cannot find (package|module)/)
   })
 
+  // The automation of a project's candidates runs from the installed package: its use case, steps
+  // and adapters load, and read GitHub through gh.
+  test('lntt ci candidate runs from the installed dependencies', () => {
+    const repo = mktmp('lntt-installed-candidate-')
+    const write = (path: string, text: string, mode?: number) => {
+      mkdirSync(dirname(join(repo, path)), { recursive: true })
+      writeFileSync(join(repo, path), text, { mode })
+    }
+    write('.agents/config.jsonc', JSON.stringify({ delivery: { candidate: { prefix: 'candidate/' } } }))
+    write('bin/gh', '#!/bin/sh\ncase "$*" in *graphql*|"pr list"*) echo "[]";; *) exit 1;; esac\n', 0o755)
+    const env = { ...process.env, PATH: `${join(repo, 'bin')}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r' }
+    const r = spawnSync('node', [bin, 'ci', 'candidate', '--follow', '--dry-run'], { cwd: repo, encoding: 'utf8', env })
+    assert.deepEqual([r.status, r.stdout], [0, 'candidate: follow main: no candidate open\n'], r.stderr)
+  })
+
   test('a project imports the package, its ci entry and its schemas by name', () => {
     const script = [
       "import { commitlintConfig } from '@lntt/lntt'",

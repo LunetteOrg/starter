@@ -1,7 +1,10 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import { Gh, GhError } from '../platform/gh.ts'
-import { type ProvedInput, proved } from './proved.ts'
+import * as Layer from 'effect/Layer'
+import { Gh, GhError } from '../../platform/gh.ts'
+import { ProvedRunsGitHub } from '../adapters/proved-runs-github.ts'
+import type { ProvedInput } from '../domain/proved.ts'
+import { provedTree } from './proved.ts'
 
 const R = 'acme/app'
 const SHA = 'a'.repeat(40)
@@ -75,7 +78,9 @@ function fake(answers: Api) {
 }
 
 function check(answers: Api, over: Partial<ProvedInput> = {}) {
-  return Effect.runSync(proved({ ...input, ...over }).pipe(Effect.provide(fake(answers))))
+  return Effect.runSync(
+    provedTree({ ...input, ...over }).pipe(Effect.provide(ProvedRunsGitHub.pipe(Layer.provide(fake(answers))))),
+  )
 }
 
 // The reason of a refusal; a tree proved reads `(proved)`, which no refusal matches.

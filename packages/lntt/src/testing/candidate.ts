@@ -1,20 +1,34 @@
-// The candidate automation's steps (src/ci/candidate-steps.ts) run for a spec: its steps on Effect over Gh,
-// Board and Git layers that answer gh's and git's arguments from records, the way a test of the
-// automation has always written GitHub (a read answered by the first key its command line holds,
-// a write recorded). A step runs to its end synchronously; its failure is thrown with its message.
-// Not published: tsconfig.build.json leaves src/testing/ out.
+// The candidate automation's steps (src/ci/app/steps/) run for a spec over the GitHub adapters, with a
+// gh that answers its arguments from a record, the way a test of the automation has always written
+// GitHub (a read answered by the first key its command line holds, a write recorded). A step runs
+// to its end; its failure is thrown with its message. Not published:
+// tsconfig.build.json leaves src/testing/ out.
 
 import * as Cause from 'effect/Cause'
+import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
-import type * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import * as Steps from '../ci/candidate-steps.ts'
-import { Board, type Run as CandidateRun } from '../ci/candidate-steps.ts'
+import { ReadyBoardGitHub } from '../board/adapters/ready-board-github.ts'
+import type { ReadyBoard } from '../board/ports/ready-board.ts'
+import { CandidateBoardGitHub } from '../ci/adapters/candidate-board-github.ts'
+import { CandidateRepositoryGitHub } from '../ci/adapters/candidate-repository-github.ts'
+import * as Candidate from '../ci/app/candidate.ts'
+import { announce as announceStep } from '../ci/app/steps/announce.ts'
+import { setBoardStatus as boardStatusStep } from '../ci/app/steps/board-status.ts'
+import { carryOver as carryOverStep } from '../ci/app/steps/carry-over.ts'
+import { closeCandidateIssues as closeStep } from '../ci/app/steps/close-issues.ts'
+import { follow as followStep } from '../ci/app/steps/follow.ts'
+import { readyAfterMerge as readyStep } from '../ci/app/steps/ready-after-merge.ts'
+import { record as recordStep } from '../ci/app/steps/record.ts'
+import { retarget as retargetStep } from '../ci/app/steps/retarget.ts'
+import type { CandidateRun } from '../ci/app/steps/run.ts'
+import { sweep as sweepStep } from '../ci/app/steps/sweep.ts'
 import type { CandidateConfig } from '../ci/domain/candidate-config.ts'
+import type { CandidateBoard } from '../ci/ports/candidate-board.ts'
+import type { CandidateRepository } from '../ci/ports/candidate-repository.ts'
+import { History } from '../ci/ports/history.ts'
 import { GhError, Gh as GhService } from '../platform/gh.ts'
-import { followOperations, GitError, type GitResult, Git as GitService } from '../platform/git.ts'
-import { memoryFileSystem } from './file-system.ts'
 
 // gh as a test writes it: its stdout for a command line, a write recorded.
 export interface Gh {
@@ -22,17 +36,13 @@ export interface Gh {
   write: (args: string[], input?: string) => string
 }
 
-// git as a test writes it: each command's outcome.
-export interface Git {
-  run: (args: string[]) => GitResult
-  push: (args: string[]) => { status: number; stderr: string }
-}
-
-// A run with its clients: the repository's gh, the Projects token's, the clone.
+// A run with its clients: the repository's gh, the Projects token's; `clone`, whether it can follow,
+// on `history`.
 export interface Run {
   gh: Gh
   board?: Gh
-  git?: Git
+  clone?: boolean
+  history?: Layer.Layer<History>
   repo: string
   config: CandidateConfig
   log: (line: string) => void
@@ -46,108 +56,60 @@ const ghOver = (client: Gh) =>
     }),
   )
 
-// The follow's operations over a test's git (git.ts's own, over its `run`): a push goes to the
-// client's `push`, without the arguments that turn the hooks off.
-const gitOver = (client: Git) => {
-  const run = (args: string[]) =>
-    Effect.try({
-      try: (): GitResult => {
-        const at = args.indexOf('push')
-        if (at >= 0 && args[at - 1] === 'core.hooksPath=/dev/null')
-          return { stdout: '', ...client.push(args.slice(at + 1)) }
-        return client.run(args)
+// A history that must not be asked: the candidate follows nothing in these specs.
+const noHistory = Layer.succeed(History)(
+  History.of(
+    new Proxy({} as History['Service'], {
+      get: (_, name) => {
+        throw new Error(`unexpected history ${String(name)}`)
       },
-      catch: (error) => new GitError({ args, output: (error as Error).message }),
-    })
-  const done = (args: string[]) =>
-    Effect.flatMap(run(args), (r) =>
-      r.status === 0 ? Effect.void : Effect.fail(new GitError({ args, output: r.stderr || r.stdout })),
-    )
-  return GitService.memory({
-    verify: (rev) =>
-      Effect.map(run(['rev-parse', '--verify', '--quiet', rev]), (r) => (r.status === 0 ? r.stdout : null)),
-    // The worktree's addition and removal, git.ts's own over `run`: a git that refuses is a GitError.
-    addWorktree: (dir, path, { rev = 'HEAD', hooks = true } = {}) =>
-      done([
-        '-C',
-        dir,
-        ...(hooks ? [] : ['-c', 'core.hooksPath=/dev/null']),
-        'worktree',
-        'add',
-        '--detach',
-        '--quiet',
-        path,
-        rev,
-      ]),
-    removeWorktree: (dir, path) => done(['-C', dir, 'worktree', 'remove', '--force', path]),
-    ...followOperations(run),
-  })
+    }),
+  ),
+)
+
+type Ports = CandidateRepository | CandidateBoard | ReadyBoard | History
+
+const provided = <A>(step: Effect.Effect<A, unknown, Ports>, run: Run) => {
+  const gh = ghOver(run.gh)
+  const board = run.board ? ghOver(run.board) : null
+  const layer = Layer.mergeAll(
+    CandidateRepositoryGitHub().pipe(Layer.provide(gh)),
+    CandidateBoardGitHub(board),
+    ReadyBoardGitHub(board).pipe(Layer.provide(gh)),
+    run.history ?? noHistory,
+  )
+  return step.pipe(Effect.provide(layer), Effect.provideService(Console.Console, { ...console, log: run.log }))
 }
 
-// The layers of `run`: its gh, its board (none without one), its git (none without one), a file
-// system in memory.
-export function layersOf(
-  run: Pick<Run, 'gh' | 'board' | 'git'>,
-  files: Layer.Layer<FileSystem.FileSystem> = memoryFileSystem({ dirs: ['/tmp'] }).layer,
-) {
-  const board = run.board
-    ? Layer.effect(Board)(Effect.map(GhService, (gh) => Board.of({ gh }))).pipe(Layer.provide(ghOver(run.board)))
-    : Board.none
-  return Layer.mergeAll(ghOver(run.gh), board, run.git ? gitOver(run.git) : GitService.memory({}), files)
-}
-
-// Runs a step to its end; its failure is thrown, as the step's message.
-export function go<A>(
-  step: Effect.Effect<A, unknown, GhService | Board | GitService | FileSystem.FileSystem>,
-  run: Pick<Run, 'gh' | 'board' | 'git'>,
-): A {
-  const exit = Effect.runSyncExit(step.pipe(Effect.provide(layersOf(run))))
+// A step's value, or its failure thrown.
+function settled<A>(exit: Exit.Exit<A, unknown>): A {
   if (Exit.isSuccess(exit)) return exit.value
   throw Cause.squash(exit.cause)
 }
 
-// Runs a step to its end on the machine's file system (the follow's worktree): its failure rejects.
-export function goOn<A>(
-  step: Effect.Effect<A, unknown, GhService | Board | GitService | FileSystem.FileSystem>,
-  run: Pick<Run, 'gh' | 'board' | 'git'>,
-  files: Layer.Layer<FileSystem.FileSystem>,
-): Promise<A> {
-  return Effect.runPromiseExit(step.pipe(Effect.provide(layersOf(run, files)))).then((exit) => {
-    if (Exit.isSuccess(exit)) return exit.value
-    throw Cause.squash(exit.cause)
-  })
-}
-
-export const runOf = (run: Run): CandidateRun => ({
-  repo: run.repo,
-  config: run.config,
-  log: run.log,
-  clone: Boolean(run.git),
-})
+const runOf = (run: Run): CandidateRun => ({ repo: run.repo, config: run.config, clone: run.clone === true })
 
 // A step of the automation, taking a test's run.
 const step =
-  <Args extends unknown[], A>(
-    of: (
-      run: CandidateRun,
-      ...args: Args
-    ) => Effect.Effect<A, unknown, GhService | Board | GitService | FileSystem.FileSystem>,
-  ) =>
+  <Args extends unknown[], A>(of: (run: CandidateRun, ...args: Args) => Effect.Effect<A, unknown, Ports>) =>
   (run: Run, ...args: Args): A =>
-    go(of(runOf(run), ...args), run)
+    settled(Effect.runSyncExit(provided(of(runOf(run), ...args), run)))
 
-export const retarget = step(Steps.retarget)
-export const carryOver = step(Steps.carryOver)
-export const setBoardStatus = step(Steps.setBoardStatus)
-export const closeCandidateIssues = step(Steps.closeCandidateIssues)
-export const announce = step(Steps.announce)
-export const record = step(Steps.record)
-export const sweep = step(Steps.sweep)
-export const follow = step(Steps.follow)
-export const readyAfterMerge = step(Steps.readyAfterMerge)
-export const candidateMerged = step(Steps.candidateMerged)
-export const handle = step(Steps.handle)
-export const handlePush = step(Steps.handlePush)
+// The follow step, on the run's history: git's, so it takes its time.
+export const follow = async (run: Run) =>
+  settled(await Effect.runPromiseExit(provided(followStep({ ...runOf(run), clone: true }), run)))
+
+export const retarget = step(retargetStep)
+export const carryOver = step(carryOverStep)
+export const setBoardStatus = step(boardStatusStep)
+export const closeCandidateIssues = step(closeStep)
+export const announce = step(announceStep)
+export const record = step(recordStep)
+export const sweep = step(sweepStep)
+export const readyAfterMerge = step(readyStep)
+export const candidateMerged = step(Candidate.candidateMerged)
+export const handle = step(Candidate.handle)
+export const handlePush = step(Candidate.handlePush)
 
 // The same dry run as `lntt ci candidate --dry-run`'s: a write printed, never made.
 export function dryGh(client: Gh, log: (line: string) => void): Gh {

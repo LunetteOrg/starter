@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { readyRules } from '../board/domain/ready.ts'
+import { readyRules } from '../../board/domain/ready.ts'
 import {
   announce,
   candidateMerged,
@@ -7,7 +7,6 @@ import {
   closeCandidateIssues,
   dryGh,
   type Gh,
-  type Git,
   handle,
   handlePush,
   type Run,
@@ -16,16 +15,12 @@ import {
   retarget,
   setBoardStatus,
   sweep,
-} from '../testing/candidate.ts'
-import {
-  announceComment,
-  candidateBody,
-  type PullRequest,
-  readyMarker,
-  recordMerges,
-  retrospectiveComment,
-} from './candidate.ts'
-import type { CandidateConfig } from './domain/candidate-config.ts'
+} from '../../testing/candidate.ts'
+import type { PullRequest } from '../domain/candidate.ts'
+import { candidateBody, recordMerges } from '../domain/candidate-body.ts'
+import { announceComment, retrospectiveComment } from '../domain/candidate-comments.ts'
+import type { CandidateConfig } from '../domain/candidate-config.ts'
+import { readyMarker } from '../domain/ready-report.ts'
 
 const config: CandidateConfig = {
   base: 'main',
@@ -80,16 +75,6 @@ const hasRetro = (number: number) => ({
   [`issues/${number}/comments`]: JSON.stringify({ id: 1, body: retrospectiveComment(config) }),
 })
 const run = (gh: Gh, c: CandidateConfig = config): Run => ({ gh, repo: 'o/r', config: c, log: silent })
-// A git that must not be called: the compare read says there is nothing to do.
-const noGit = (): Git => ({
-  run: (args) => {
-    throw new Error(`unexpected git ${args.join(' ')}`)
-  },
-  push: (args) => {
-    throw new Error(`unexpected git push ${args.join(' ')}`)
-  },
-})
-
 const node = (number: number, fields = {}) => ({
   number,
   baseRefName: 'main',
@@ -528,7 +513,7 @@ describe('sweep', () => {
       ...hasRetro(50),
     })
     const lines: string[] = []
-    handle({ ...run(gh), log: (l) => lines.push(l), git: noGit() }, 'opened', pr)
+    handle({ ...run(gh), log: (l) => lines.push(l), clone: true }, 'opened', pr)
     assert.deepStrictEqual(
       gh.writes.filter((w) => w.args.includes('--base')).map((w) => w.args),
       ['pr edit 12 --repo o/r --base candidate/5', 'pr edit 70 --repo o/r --base candidate/5'],
@@ -545,7 +530,7 @@ describe('sweep', () => {
       ...hasRetro(50),
     })
     const lines: string[] = []
-    handle({ ...run(gh), log: (l) => lines.push(l), git: noGit() }, 'opened', pr)
+    handle({ ...run(gh), log: (l) => lines.push(l), clone: true }, 'opened', pr)
     assert.ok(gh.writes.some((w) => w.args === 'pr edit 70 --repo o/r --base candidate/5'))
     assert.ok(lines.some((l) => l.startsWith('::warning title=Candidate not updated::')))
   })
@@ -556,7 +541,7 @@ describe('sweep', () => {
       '--state open': [{ number: 50, headRefName: 'candidate/5', body: '' }],
       ...hasRetro(50),
     })
-    assert.throws(() => handlePush({ ...run(gh), git: noGit() }), /unexpected read: .*compare\/main\.\.\.candidate\/5/)
+    assert.throws(() => handlePush({ ...run(gh), clone: true }), /unexpected read: .*compare\/main\.\.\.candidate\/5/)
   })
 
   it('without git the follow step says it cannot act and reads nothing', () => {
