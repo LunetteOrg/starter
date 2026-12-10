@@ -80,7 +80,8 @@ from starting), its live layer in `packages/lntt/src/review/agents.ts` over the 
 `lntt check` that `lntt review` reads are the check area's port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
 layers. A command that does not load Effect's `Config` for anything else reads the environment
-at the edge, in its parser, and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
+at the edge (its parser, or its area's `live.ts` in an area that has the shape of
+[lntt-architecture](./lntt-architecture.md)), and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
 the session's variables as `HostEnv` in `packages/lntt/src/review/orca.ts`): `Config` alone took
 some 70 ms to load in #335's measure (`effect` 4.1.4). Code that a command reaches with `Config`
 already loaded reads it there (`GITHUB_REPOSITORY` in the base, `CLAUDE_CODE_SESSION_ID` in a
@@ -106,8 +107,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   (`runCommand` in `packages/lntt/src/run-command.ts`). On SIGINT or SIGTERM, `runMain`
   interrupts the command: the interrupt runs every finalizer of the command's scope (the
   agents are released), and the command exits 130, whichever the signal. `lntt ci local`
-  interrupts itself the same way on SIGHUP and SIGQUIT, at its edge
-  (`packages/lntt/src/ci/local.ts`): its steps run in process groups of their own, which a
+  interrupts itself the same way on SIGHUP and SIGQUIT
+  (`packages/lntt/src/ci/adapters/signals-node.ts`): its steps run in process groups of their own, which a
   closed terminal does not reach.
 - **The teardown gives the exit code:** 0 on success (the code of `after` when the command
   gives one, below), the code of an `exit(code)` the command threw, 130 for an interrupt, 1 for
@@ -142,7 +143,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   the lock's deadline or an interrupt, and a command that fails takes its process group with
   it; one that passes is let go of (`unref`) before its scope closes, so a server it started
   for the job's next steps keeps running, as on a CI runner
-  (`packages/lntt/src/ci/runner.ts`).
+  (`packages/lntt/src/ci/app/run-jobs.ts`).
 - **The worktree's lock is a resource of the command's scope** in `lntt review` (a round,
   a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/app/lock.ts`), its heartbeat
   a fiber of the same scope. The agents are fibers of `askAll` inside it, so they are
@@ -168,10 +169,11 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 
 This section describes the areas whose code has not yet taken the shape of
 [lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
-`effect/cli` command and the library is in `src/lib/`.
+`effect/cli` command, and the library's `Promise` functions run its use cases over its live
+layers (`packages/lntt/src/ci/index.ts` for `ci`).
 
-- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`):
-  it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
+- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`
+  for `lntt ci candidate` and `lntt ci proved`): it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
   from the session (the directory, the operator's home, the variables, the platform).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
@@ -187,14 +189,15 @@ This section describes the areas whose code has not yet taken the shape of
 - **What reaches nothing is plain functions**, with plain specs, in modules that import from Effect
   at most the modules that work on values ([the list](./lntt-architecture.md#the-domain-data-errors-and-rules)),
   and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
-  `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
+  `packages/lntt/src/ci/domain/lock.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the
   step it needs (a tool to run, a setup script, a pause, a file, the PATH, the files changed, a
   CircleCI configuration processed) and receives its result: the host adapters of `lntt
   worktree start` (`packages/lntt/src/worktree/adapters/host-steps.ts`) and the loaders of `lntt ci local`
-  (`packages/lntt/src/ci/asks.ts`). A driver on Effect runs it over the spawner, the Clock, the
-  FileSystem and Git (`packages/lntt/src/worktree/adapters/steps-driver.ts`, `packages/lntt/src/ci/host.ts`); a step
+  (`packages/lntt/src/ci/domain/asks.ts`). A driver on Effect runs it, over the spawner, the Clock and the
+  FileSystem (`packages/lntt/src/worktree/adapters/steps-driver.ts`) or over the area's ports
+  (`packages/lntt/src/ci/app/read-jobs.ts`); a step
   that fails is thrown into the generator, so an adapter catches what it expects as plain code
   does, and what it throws is the command's tagged error. A spec drives the same generator over
   answers of its own.

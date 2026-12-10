@@ -40,27 +40,8 @@
 
 import { candidateNumber as numberOf } from '../base/names.ts'
 import type { ReadyRules } from '../board/domain/ready.ts'
-import { type Automated, matchAutomated } from '../sync/domain/automated.ts'
-
-export interface CandidateConfig {
-  // The branch candidates merge into (main).
-  base: string
-  // The candidate branch prefix: `candidate/` gives candidate/1, candidate/2, …
-  prefix: string
-  // A pull request whose branch starts with `prefix` or that carries `label` stays on
-  // the base.
-  hotfix: { prefix: string; label: string }
-  // The board statuses the automation sets: `inRelease` when a pull request is squashed
-  // into a candidate, `done` when the candidate merges.
-  status: { inRelease: string; done: string }
-  // The empty retrospective block (`lntt pr block`): the comment a new candidate opens
-  // with, which `lntt retro add` fills as the batch goes.
-  retrospective: string
-  // The bots' pull requests (delivery.automated): they stay on the base.
-  automated: Automated[]
-  // The Ready check run on the candidate's merge; none when the project has no board.
-  ready?: ReadyRules
-}
+import { matchAutomated } from '../sync/domain/automated.ts'
+import type { CandidateConfig } from './domain/candidate-config.ts'
 
 export interface PullRequest {
   number: number

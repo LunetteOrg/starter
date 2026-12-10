@@ -5,8 +5,8 @@
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import { candidateNumber, openCandidateOf } from '../../base/names.ts'
-import { type CandidateConfig, retrospectiveComment } from '../../ci/candidate.ts'
-import { candidateConfigOf } from '../../ci/config.ts'
+import { retrospectiveComment } from '../../ci/candidate.ts'
+import { type CandidateConfig, candidateConfigOf } from '../../ci/domain/candidate-config.ts'
 import { ProjectConfig } from '../../config/ports/project-config.ts'
 import {
   appendRetro,
