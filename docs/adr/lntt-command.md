@@ -82,7 +82,7 @@ lntt ci local | candidate | proved
   or a report for a person (`lntt check` without `--json`); progress and child-process output go to stderr. Exit codes:
   0 ok, 1 a configuration error, a red result or a check that cannot run (one line on
   stderr, followed only by what the person acts on: `lntt ci local` lists the uncommitted
-  files that keep it from running; a FAIL of `lntt check` is in its report on stdout, with nothing on stderr), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
+  files that keep it from running; the exception is a FAIL of `lntt check`, which its report on stdout says, stderr empty), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
   `delivery.review.maxRounds`) or nobody left to wait for (`lntt inbox --wait` and `--follow`
   with no child that reports to the role), 4 nothing to report on (`lntt review status` with no round
   on the current branch, also when a jq query fails while running on the missing state), an interrupted command 130 (SIGINT and SIGTERM alike,
