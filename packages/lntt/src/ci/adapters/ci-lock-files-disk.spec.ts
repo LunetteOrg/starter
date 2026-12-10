@@ -16,6 +16,17 @@ const over = (fs: Layer.Layer<FileSystem.FileSystem>) =>
     Layer.provide(Layer.merge(fs, CiProcessesMemory({ self: 1000, running: new Set() }))),
   )
 
+// A file system that refuses `method`.
+const refuse = (method: string) => () =>
+  Effect.fail(
+    PlatformError.systemError({
+      _tag: 'PermissionDenied',
+      module: 'FileSystem',
+      method,
+      cause: new Error(`EACCES: ${method}`),
+    }),
+  )
+
 describe('CiLockFilesDisk', () => {
   it.effect('a file is published and claimed once, replaced and removed, with nothing left beside it', () => {
     const fs = memoryFileSystem()
@@ -64,15 +75,6 @@ describe('CiLockFilesDisk', () => {
   })
 
   it.effect('what the file system refuses is a CiLockFilesFailed with its reason, never an answer', () => {
-    const refuse = (method: string) => () =>
-      Effect.fail(
-        PlatformError.systemError({
-          _tag: 'PermissionDenied',
-          module: 'FileSystem',
-          method,
-          cause: new Error(`EACCES: ${method}`),
-        }),
-      )
     const refusing = FileSystem.layerNoop({
       makeDirectory: refuse('mkdir'),
       readFileString: refuse('read'),
@@ -92,6 +94,22 @@ describe('CiLockFilesDisk', () => {
         const error = yield* Effect.flip(operation as Effect.Effect<unknown, CiLockFilesFailed>)
         assert.deepStrictEqual([error._tag, error.message], ['CiLockFilesFailed', reason])
       }
+    }).pipe(Effect.provide(over(refusing)))
+  })
+
+  it.effect('a record written aside that cannot take its path is a CiLockFilesFailed too', () => {
+    const refusing = FileSystem.layerNoop({
+      writeFileString: () => Effect.void,
+      remove: () => Effect.void,
+      link: refuse('link'),
+      rename: refuse('rename'),
+    })
+    return Effect.gen(function* () {
+      const files = yield* CiLockFiles
+      const published = yield* Effect.flip(files.publish(PATH, 'x'))
+      assert.deepStrictEqual([published._tag, published.message], ['CiLockFilesFailed', 'EACCES: link'])
+      const replaced = yield* Effect.flip(files.replace(PATH, 'x'))
+      assert.deepStrictEqual([replaced._tag, replaced.message], ['CiLockFilesFailed', 'EACCES: rename'])
     }).pipe(Effect.provide(over(refusing)))
   })
 })

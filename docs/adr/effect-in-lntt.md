@@ -170,7 +170,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 This section describes the areas whose code has not yet taken the shape of
 [lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
 `effect/cli` command, and the library's `Promise` functions run its use cases over its live
-layers (`packages/lntt/src/ci/index.ts` for `ci`; their place is `src/lib/`, where #370 moves them).
+layers (`packages/lntt/src/ci/index.ts` for `ci`).
 
 - **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`
   for `lntt ci candidate` and `lntt ci proved`): it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes

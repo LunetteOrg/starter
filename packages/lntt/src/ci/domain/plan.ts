@@ -2,9 +2,6 @@
 // into what a local run does with each job and step. Both providers' loaders produce
 // this shape; the runner and the report read only this.
 
-import * as Data from 'effect/Data'
-import * as Result from 'effect/Result'
-
 // What the local run does in place of one cloud step.
 export type Local =
   // A shell command, as the cloud would run it, on the host.
@@ -82,15 +79,4 @@ export interface Job {
 // workflow file, or for CircleCI the job alone.
 export function cloudOnlyReason(cloudOnly: Record<string, string>, key: string, workflow: string): string | undefined {
   return cloudOnly[key] ?? cloudOnly[workflow]
-}
-
-// A job named by --job that the configuration does not have.
-export class CiUsage extends Data.TaggedError('CiUsage')<{ message: string }> {}
-
-// The job keys `only` names, when the configuration has every one of them.
-export function selected(jobs: Job[], only: string[] | undefined): Result.Result<string[] | undefined, CiUsage> {
-  const unknown = only?.find((key) => !jobs.some((job) => job.key === key))
-  return unknown === undefined
-    ? Result.succeed(only)
-    : Result.fail(new CiUsage({ message: `no job ${unknown} (${jobs.map((job) => job.key).join(', ')})` }))
 }

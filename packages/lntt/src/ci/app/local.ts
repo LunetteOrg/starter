@@ -14,8 +14,8 @@ import { circleciJobs } from '../domain/circleci.ts'
 import { ciConfigOf } from '../domain/config.ts'
 import type { EventName, EventOptions } from '../domain/event.ts'
 import { githubJobs } from '../domain/github.ts'
+import { namedJobKeys } from '../domain/job-selection.ts'
 import { holdDeadline } from '../domain/lock.ts'
-import { selected } from '../domain/plan.ts'
 import { formatList, formatReport } from '../domain/report.ts'
 import { exitCode } from '../domain/run.ts'
 import { CiFailed, LocalCommit } from '../ports/local-commit.ts'
@@ -60,7 +60,7 @@ const run = Effect.fnUntraced(function* (input: LocalInput, root: string) {
     ...(yield* runAsks(githubJobs(root, event, config))),
     ...(yield* runAsks(circleciJobs(root, event, config))),
   ]
-  const only = yield* Effect.fromResult(selected(jobs, input.only))
+  const only = yield* Effect.fromResult(namedJobKeys(jobs, input.only))
   if (input.list) {
     yield* Console.log(formatList(event, jobs))
     return 0
