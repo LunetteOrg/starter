@@ -19,13 +19,13 @@ import {
 } from '../testing/candidate.ts'
 import {
   announceComment,
-  type CandidateConfig,
   candidateBody,
   type PullRequest,
   readyMarker,
   recordMerges,
   retrospectiveComment,
 } from './candidate.ts'
+import type { CandidateConfig } from './domain/candidate-config.ts'
 
 const config: CandidateConfig = {
   base: 'main',

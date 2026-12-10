@@ -168,6 +168,9 @@ describe('a usage error passes the catch-all of its command', () => {
     ['help'],
     ['worktree', 'start'],
     ['check', 'nope'],
+    ['ci', 'local', '--bogus'],
+    ['ci'],
+    ['ci', 'nothing'],
   ]) {
     test(args.join(' '), () => {
       const r = cli(p, args)

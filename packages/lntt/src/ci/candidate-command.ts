@@ -20,16 +20,9 @@ import { Git, GitLive, gitWith } from '../platform/git.ts'
 import { SpawnerLive } from '../platform/process.ts'
 import { WorkingDir } from '../ports/working-dir.ts'
 import { runCommand } from '../run-command.ts'
-import {
-  type CandidateConfig,
-  gitAuthEnv,
-  guardDecision,
-  type PullRequest,
-  pickBoard,
-  prFromEvent,
-} from './candidate.ts'
+import { gitAuthEnv, guardDecision, type PullRequest, pickBoard, prFromEvent } from './candidate.ts'
 import { Board, handle, handlePush, prFromGh, type Run } from './candidate-steps.ts'
-import { candidateConfigOf } from './config.ts'
+import { type CandidateConfig, candidateConfigOf } from './domain/candidate-config.ts'
 import { proved as provedOf } from './proved.ts'
 import { usageText } from './usage.ts'
 

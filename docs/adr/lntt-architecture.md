@@ -124,8 +124,8 @@ that moves it.
   the review checks this.
 - **A domain function's expected failure is a `Data.TaggedError` in a `Result`**, declared in the
   domain file that finds it; `app/` brings it into the program with `Effect.fromResult`. What a
-  check finds wrong in a project is its result, not a failure. The domains of `board`, `config`,
-  `messages`, `sync` and `worktree` throw plain errors, which their ports, use cases or adapters
+  check finds wrong in a project is its result, not a failure. The domains of `board`, `ci`,
+  `config`, `messages`, `sync` and `worktree` throw plain errors, which their ports, use cases or adapters
   turn into the area's failure; new domain functions there return a `Result`.
 
 ### Ports in the domain's terms
@@ -195,7 +195,8 @@ that moves it.
   (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
-  use case with its live layers. No file in an area imports `lib/`.
+  use case with its live layers. No file in an area imports `lib/`. Two of its
+  modules are outside that folder: `src/index.ts` and `src/ci/index.ts`.
 
 ### Names
 

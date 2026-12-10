@@ -36,10 +36,10 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** The groups that have taken the shape of
   [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command but two, `--help` and `-h` included: `lntt --help` prints
-  effect/cli's help on stdout and exits 0, and `help` is no command. The two groups whose code has
-  not yet taken that shape are dispatched by `bin/lntt.ts` to their own module:
-  `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
+  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`, `lntt ci
+  candidate` and `lntt ci proved`: `lntt --help` prints effect/cli's help on stdout and exits 0,
+  and `help` is no command. Those three, whose code has not yet taken that shape, are dispatched by
+  `bin/lntt.ts` to their own module: `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
   error exiting 2 before Effect loads, and runs them on Effect from the group's folder
   (`src/review/`, `src/ci/`). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
@@ -163,7 +163,7 @@ rests on these criteria:
    `lntt branch check --pre-push` and commitlint with `@lntt/lntt`'s configuration
    (`lefthook.yml`, `pre-commit`, `pre-push` and `commit-msg`). Their answer is fixed
    only by the project's lockfile. A red of `lntt ci local` for a timeout is the
-   machine's, never a verdict on the code (`packages/lntt/src/ci/report.ts`).
+   machine's, never a verdict on the code (`packages/lntt/src/ci/domain/report.ts`).
    `lntt ci proved` is not a gate: its answer reads GitHub's record of runs, which
    changes as runs are added or expire, and anything but *proved* makes the CI run
    whole. A *proved* rests
@@ -183,7 +183,7 @@ rests on these criteria:
    `lntt review` and `lntt ci local` read `delivery.candidate` to find a branch's base
    (`projectBase` in `packages/lntt/src/base/base.ts`); `lntt retro add` reads
    `delivery.candidate` and `delivery.pullRequest.retrospective` (`candidateConfigOf` in
-   `packages/lntt/src/ci/config.ts`, `retrospectiveRules` in
+   `packages/lntt/src/ci/domain/candidate-config.ts`, `retrospectiveRules` in
    `packages/lntt/src/pull-request/domain/retrospective.ts`). Every read validates the
    whole file with Ajv (`readConfig` in `packages/lntt/src/config/domain/project.ts`) against a
    schema that rejects unknown fields (`additionalProperties: false` in
