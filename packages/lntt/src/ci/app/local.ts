@@ -1,7 +1,7 @@
 // `lntt ci local` on Effect: the project's CI on this machine, from the provider's own
 // configuration. The arguments are parsed at the edge (src/ci/cli.ts); here the event is read from
 // git, the jobs from the workflows, the ci:local lock is taken as a resource of the command's scope,
-// and the jobs run (src/ci/runner.ts). An interrupt starts nothing more, stops the running step's
+// and the jobs run (src/ci/app/run-jobs.ts). An interrupt starts nothing more, stops the running step's
 // process group, gives the lock back and exits 130, with no report of a run cut short
 // (docs/adr/effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits).
 
@@ -11,29 +11,29 @@ import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { defaultBranch, projectBase, remoteRef } from '../base/base.ts'
-import { CANDIDATE_PREFIX } from '../branch/domain/convention.ts'
-import { ProjectConfigLive } from '../config/live.ts'
-import { ProjectConfig } from '../config/ports/project-config.ts'
-import { exit } from '../exit.ts'
-import { FsLive } from '../platform/fs.ts'
-import { GhLive } from '../platform/gh.ts'
-import { Git, GitLive } from '../platform/git.ts'
-import { SpawnerLive } from '../platform/process.ts'
-import { WorkingDir } from '../ports/working-dir.ts'
-import { runCommand } from '../run-command.ts'
-import { circleciJobs } from './circleci.ts'
-import { candidateConfigOf, ciConfigOf } from './config.ts'
-import { type EventName, type EventOptions, localEvent } from './event.ts'
-import { githubJobs } from './github.ts'
-import { runAsks } from './host.ts'
+import { defaultBranch, projectBase, remoteRef } from '../../base/base.ts'
+import { CANDIDATE_PREFIX } from '../../branch/domain/convention.ts'
+import { ProjectConfigLive } from '../../config/live.ts'
+import { ProjectConfig } from '../../config/ports/project-config.ts'
+import { exit } from '../../exit.ts'
+import { FsLive } from '../../platform/fs.ts'
+import { GhLive } from '../../platform/gh.ts'
+import { Git, GitLive } from '../../platform/git.ts'
+import { SpawnerLive } from '../../platform/process.ts'
+import { WorkingDir } from '../../ports/working-dir.ts'
+import { runCommand } from '../../run-command.ts'
+import { type EventName, type EventOptions, localEvent } from '../adapters/commit-git.ts'
+import { CiProcessesLive, MachineLive } from '../adapters/machine-node.ts'
+import { circleciJobs } from '../domain/circleci.ts'
+import { candidateConfigOf, ciConfigOf } from '../domain/config.ts'
+import { githubJobs } from '../domain/github.ts'
+import { holdDeadline } from '../domain/lock.ts'
+import { formatList, formatReport } from '../domain/report.ts'
+import { exitCode } from '../run.ts'
+import { usageText } from '../usage.ts'
 import { ciLock } from './lock.ts'
-import { holdDeadline } from './lock-rules.ts'
-import { CiProcessesLive, MachineLive } from './machine.ts'
-import { formatList, formatReport } from './report.ts'
-import { exitCode } from './run.ts'
-import { runJobs } from './runner.ts'
-import { usageText } from './usage.ts'
+import { runAsks } from './read-jobs.ts'
+import { runJobs } from './run-jobs.ts'
 
 export interface LocalInput {
   event: EventName

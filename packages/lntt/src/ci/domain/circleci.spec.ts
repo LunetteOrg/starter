@@ -1,9 +1,9 @@
 import { assert, describe, it } from '@effect/vitest'
 import { parse } from 'yaml'
-import { drive } from '../testing/asks.ts'
+import { drive } from '../../testing/asks.ts'
+import type { Event } from '../adapters/commit-git.ts'
 import { circleciJobs, type Processor } from './circleci.ts'
 import { emptyConfig } from './config.ts'
-import type { Event } from './event.ts'
 import type { Job } from './plan.ts'
 
 // Stands in for `circleci config process` on configs without orbs, commands or job

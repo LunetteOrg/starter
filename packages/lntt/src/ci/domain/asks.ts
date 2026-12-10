@@ -1,8 +1,8 @@
 // What the loaders of `lntt ci local` ask of the machine while they turn the provider's files into
-// jobs (src/ci/github.ts, src/ci/circleci.ts, src/ci/actions.ts). Each loader is a generator that
+// jobs (src/ci/domain/github.ts, src/ci/domain/circleci.ts, src/ci/domain/actions.ts). Each loader is a generator that
 // yields the ask it needs and receives its answer, so it reaches nothing itself
 // (docs/adr/effect-in-lntt.md#the-edge-the-library-and-the-plain-logic). The driver on Effect
-// answers them over the FileSystem, the spawner and Git (src/ci/host.ts); a spec answers them from
+// answers them over the FileSystem, the spawner and Git (src/ci/app/read-jobs.ts); a spec answers them from
 // a record (src/testing/asks.ts). An ask that fails is thrown into the generator, so a loader
 // catches what it expects as plain code does.
 

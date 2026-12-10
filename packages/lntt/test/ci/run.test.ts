@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
-import { SHELLS } from '../../src/ci/actions.ts'
-import type { Job, Local, Step } from '../../src/ci/plan.ts'
+import { SHELLS } from '../../src/ci/domain/actions.ts'
+import type { Job, Local, Step } from '../../src/ci/domain/plan.ts'
 import { runJobs, stopRunning } from '../../src/ci/run.ts'
 
 // The library's Promise form of the run (src/ci/run.ts) on real processes: what only a process

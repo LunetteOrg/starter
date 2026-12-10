@@ -5,10 +5,10 @@ import * as PlatformError from 'effect/PlatformError'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
-import { Git } from '../platform/git.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
-import { awaited, changed, list, onPath, processed, read } from './asks.ts'
-import { CiFailed, runAsks } from './host.ts'
+import { Git } from '../../platform/git.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import { awaited, changed, list, onPath, processed, read } from '../domain/asks.ts'
+import { CiFailed, runAsks } from './read-jobs.ts'
 
 // A spawner where `circleci` answers with `out` on stdout, `err` on stderr and `code`, `sh` finds
 // `found` on the PATH, and any other command is not installed. The argv it was asked is kept.

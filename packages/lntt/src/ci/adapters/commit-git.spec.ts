@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import { Git, GitError, type GitOperations } from '../platform/git.ts'
-import { changedAgainst, localEvent } from './event.ts'
+import { Git, GitError, type GitOperations } from '../../platform/git.ts'
+import { changedAgainst, localEvent } from './commit-git.ts'
 
 // A clone on feat/x, with origin/main fetched and src/a.ts changed against it.
 const clone = (answers: Partial<GitOperations> = {}) =>

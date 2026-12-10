@@ -12,7 +12,7 @@ import {
   pollInterval,
   unreadable,
   withGroup,
-} from './lock-rules.ts'
+} from './lock.ts'
 
 const START = Date.parse('2026-10-21T10:00:00Z')
 const other = (fields: Partial<Owner> = {}): Owner => ({

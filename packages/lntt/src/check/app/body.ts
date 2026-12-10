@@ -2,7 +2,7 @@
 // pull request template. What it says is ../domain/body.ts.
 
 import * as Effect from 'effect/Effect'
-import { candidateConfigOf } from '../../ci/config.ts'
+import { candidateConfigOf } from '../../ci/domain/config.ts'
 import { Stdin } from '../../ports/stdin.ts'
 import { retroComment } from '../../pull-request/domain/retrospective.ts'
 import { isCandidate } from '../../retro/domain/append.ts'

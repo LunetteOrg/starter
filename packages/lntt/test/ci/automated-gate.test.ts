@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { parse } from 'yaml'
-import { type Context, evaluate, interpolate } from '../../src/ci/expressions.ts'
+import { type Context, evaluate, interpolate } from '../../src/ci/domain/expressions.ts'
 
 // The gate of the bots' pull requests (docs/process/ci.md#automated-pull-requests) is
 // shell in two workflows of this repo: ci.yml's first step counts the approvals of the

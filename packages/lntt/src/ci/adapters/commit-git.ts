@@ -9,9 +9,9 @@
 // On Effect, over Git and the base's own lookups.
 
 import * as Effect from 'effect/Effect'
-import { candidateAt, localRef, repositoryDefault } from '../base/base.ts'
-import { repositoryOf } from '../base/names.ts'
-import { Git } from '../platform/git.ts'
+import { candidateAt, localRef, repositoryDefault } from '../../base/base.ts'
+import { repositoryOf } from '../../base/names.ts'
+import { Git } from '../../platform/git.ts'
 
 export type EventName = 'pull_request' | 'push'
 

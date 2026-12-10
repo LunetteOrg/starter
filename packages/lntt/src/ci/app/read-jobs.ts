@@ -1,4 +1,4 @@
-// The driver on Effect of the loaders' asks (src/ci/asks.ts): files through the FileSystem, the
+// The driver on Effect of the loaders' asks (src/ci/domain/asks.ts): files through the FileSystem, the
 // circleci CLI and the PATH through the spawner, the files changed through Git. What a loader or
 // an ask throws is a CiFailed, reported by its message. The CircleCI configurations it processes
 // are written to `dir`, a folder of the command's scope, for `circleci config process` to read.
@@ -6,10 +6,10 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import { run, which } from '../platform/process.ts'
-import type { Ask, Asks } from './asks.ts'
-import { CIRCLECI_MISSING, processArgs, processedOf, processFailure } from './circleci.ts'
-import { changedAgainst } from './event.ts'
+import { run, which } from '../../platform/process.ts'
+import { changedAgainst } from '../adapters/commit-git.ts'
+import type { Ask, Asks } from '../domain/asks.ts'
+import { CIRCLECI_MISSING, processArgs, processedOf, processFailure } from '../domain/circleci.ts'
 
 // What `lntt ci local` cannot go on from: a workflow that does not parse, a CircleCI configuration
 // the CLI refuses, a CLI that is not installed.

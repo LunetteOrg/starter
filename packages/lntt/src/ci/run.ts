@@ -1,9 +1,9 @@
 // What a run of `lntt ci local` gives back, and the plain logic around it: the order of the jobs,
 // what a job's needs ended with, the exit code, the timeout and load lines. The run itself is on
-// Effect (src/ci/runner.ts); `runJobs`, `stopRunning` and `machineLoad` here are the library's
+// Effect (src/ci/app/run-jobs.ts); `runJobs`, `stopRunning` and `machineLoad` here are the library's
 // Promise forms (`@lntt/lntt/ci`), which load it when called.
 
-import type { Job, NeedsOutcome } from './plan.ts'
+import type { Job, NeedsOutcome } from './domain/plan.ts'
 
 export type StepStatus = 'passed' | 'failed' | 'skipped' | 'noop' | 'blocked'
 export type JobStatus = 'passed' | 'failed' | 'skipped' | 'cloud-only' | 'blocked' | 'not-selected'
@@ -112,7 +112,7 @@ const live = async () => {
   const [Layer, { SpawnerLive }, { MachineLive }] = await Promise.all([
     import('effect/Layer'),
     import('../platform/process.ts'),
-    import('./machine.ts'),
+    import('./adapters/machine-node.ts'),
   ])
   return Layer.merge(SpawnerLive, MachineLive)
 }
@@ -123,7 +123,7 @@ export async function runJobs(jobs: Job[], options: RunOptions): Promise<JobResu
   const [Effect, Deferred, runner, layer] = await Promise.all([
     import('effect/Effect'),
     import('effect/Deferred'),
-    import('./runner.ts'),
+    import('./app/run-jobs.ts'),
     live(),
   ])
   const stop = Deferred.makeUnsafe<void>()
@@ -171,6 +171,6 @@ export function stopRunning({ capMs = KILL_AFTER_MS }: { killAfterMs?: number; c
 
 // The load average, the cores, and the containers running.
 export async function machineLoad(): Promise<string> {
-  const [Effect, runner, layer] = await Promise.all([import('effect/Effect'), import('./runner.ts'), live()])
+  const [Effect, runner, layer] = await Promise.all([import('effect/Effect'), import('./app/run-jobs.ts'), live()])
   return Effect.runPromise(runner.machineLoad.pipe(Effect.provide(layer)))
 }

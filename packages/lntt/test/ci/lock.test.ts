@@ -6,10 +6,10 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as Effect from 'effect/Effect'
-import { CiProcesses } from '../../src/ci/lock.ts'
-import { CiProcessesLive } from '../../src/ci/machine.ts'
+import { CiProcessesLive } from '../../src/ci/adapters/machine-node.ts'
+import { CiProcesses } from '../../src/ci/app/lock.ts'
 
-// The ci:local lock `lntt ci local` takes (src/ci/lock.ts), on the real file system and between
+// The ci:local lock `lntt ci local` takes (src/ci/app/lock.ts), on the real file system and between
 // real processes: what neither the in-memory file system of src/ci/lock.spec.ts nor one process can
 // show. Its rules are src/ci/lock-rules.spec.ts's.
 
@@ -29,7 +29,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { acquire, CiProcesses } from ${JSON.stringify(here('../../src/ci/lock.ts'))}
+import { acquire, CiProcesses } from ${JSON.stringify(here('../../src/ci/app/lock.ts'))}
 const [dir, name] = process.argv.slice(1)
 const dead = () => (existsSync(dir + '/dead') ? readFileSync(dir + '/dead', 'utf8').split('\\n') : [])
 while (!existsSync(dir + '/go')) await new Promise((r) => setTimeout(r, 1))

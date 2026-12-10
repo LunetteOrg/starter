@@ -1,6 +1,6 @@
 // The ci:local lock on Effect: one run at a time, so parallel worktrees queue instead of starving
 // each other's tests. Its files through Effect's FileSystem, the time through the Clock, the
-// processes through CiProcesses; its rules are plain (src/ci/lock-rules.ts). `ciLock` takes it as
+// processes through CiProcesses; its rules are plain (src/ci/domain/lock.ts). `ciLock` takes it as
 // a resource of the current scope: released when the scope closes, whether the run ended, failed
 // or was interrupted.
 
@@ -13,7 +13,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import type * as PlatformError from 'effect/PlatformError'
-import { Git } from '../platform/git.ts'
+import { Git } from '../../platform/git.ts'
 import {
   failureReason,
   GROUP_WAIT_MS,
@@ -37,7 +37,7 @@ import {
   type Verdict,
   waitingLine,
   withGroup,
-} from './lock-rules.ts'
+} from '../domain/lock.ts'
 
 // The processes the lock judges: this one (its pid and its host, for the record), and whether
 // another is running or its process group still has a member.

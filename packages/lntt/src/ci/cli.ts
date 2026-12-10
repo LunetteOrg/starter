@@ -6,8 +6,8 @@ import { basename } from 'node:path'
 import { cwd, env, stderr, stdout, version } from 'node:process'
 import { parseArgs } from 'node:util'
 import { Exit, exit } from '../exit.ts'
-import type { LocalInput } from './local.ts'
-import { lockDir, pollInterval } from './lock-rules.ts'
+import type { LocalInput } from './app/local.ts'
+import { lockDir, pollInterval } from './domain/lock.ts'
 import { usageText } from './usage.ts'
 
 function usage(message?: string): never {
@@ -72,11 +72,11 @@ export function localInput(
 }
 
 // `lntt ci local`: the arguments and the environment are read here, then the command runs on
-// Effect (src/ci/local.ts), which this edge loads only for it.
+// Effect (src/ci/app/local.ts), which this edge loads only for it.
 async function local(args: string[]): Promise<never> {
   const input = localInput(args, env, homedir(), version)
   if ('usage' in input) usage(input.usage)
-  const { runLocal } = await import('./local.ts')
+  const { runLocal } = await import('./app/local.ts')
   return runLocal(input)
 }
 

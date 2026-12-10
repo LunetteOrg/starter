@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { drive } from '../testing/asks.ts'
+import { drive } from '../../testing/asks.ts'
 import { actionName, localAction, versionMatches } from './actions.ts'
 import { emptyConfig } from './config.ts'
 import type { Local } from './plan.ts'

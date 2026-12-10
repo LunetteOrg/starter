@@ -7,10 +7,10 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as PlatformError from 'effect/PlatformError'
 import * as TestClock from 'effect/testing/TestClock'
-import { Git } from '../platform/git.ts'
-import { memoryFileSystem } from '../testing/file-system.ts'
+import { Git } from '../../platform/git.ts'
+import { memoryFileSystem } from '../../testing/file-system.ts'
+import type { Owner } from '../domain/lock.ts'
 import { acquire, CiLockError, CiProcesses, ciLock, recordGroup, release } from './lock.ts'
-import type { Owner } from './lock-rules.ts'
 
 const START = Date.parse('2026-10-21T10:00:00Z')
 const DIR = '/cache/lntt'

@@ -107,7 +107,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   interrupts the command: the interrupt runs every finalizer of the command's scope (the
   agents are released), and the command exits 130, whichever the signal. `lntt ci local`
   interrupts itself the same way on SIGHUP and SIGQUIT, at its edge
-  (`packages/lntt/src/ci/local.ts`): its steps run in process groups of their own, which a
+  (`packages/lntt/src/ci/app/local.ts`): its steps run in process groups of their own, which a
   closed terminal does not reach.
 - **The teardown gives the exit code:** 0 on success (the code of `after` when the command
   gives one, below), the code of an `exit(code)` the command threw, 130 for an interrupt, 1 for
@@ -142,7 +142,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   the lock's deadline or an interrupt, and a command that fails takes its process group with
   it; one that passes is let go of (`unref`) before its scope closes, so a server it started
   for the job's next steps keeps running, as on a CI runner
-  (`packages/lntt/src/ci/runner.ts`).
+  (`packages/lntt/src/ci/app/run-jobs.ts`).
 - **The worktree's lock is a resource of the command's scope** in `lntt review` (a round,
   a reply, `allow`: `lockWorktree` in `packages/lntt/src/worktree/app/lock.ts`), its heartbeat
   a fiber of the same scope. The agents are fibers of `askAll` inside it, so they are
@@ -187,14 +187,14 @@ This section describes the areas whose code has not yet taken the shape of
 - **What reaches nothing is plain functions**, with plain specs, in modules that import from Effect
   at most the modules that work on values ([the list](./lntt-architecture.md#the-domain-data-errors-and-rules)),
   and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
-  `packages/lntt/src/ci/lock-rules.ts`), what the base reads from the names git and GitHub give
+  `packages/lntt/src/ci/domain/lock.ts`), what the base reads from the names git and GitHub give
   (`packages/lntt/src/base/names.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the
   step it needs (a tool to run, a setup script, a pause, a file, the PATH, the files changed, a
   CircleCI configuration processed) and receives its result: the host adapters of `lntt
   worktree start` (`packages/lntt/src/worktree/adapters/host-steps.ts`) and the loaders of `lntt ci local`
-  (`packages/lntt/src/ci/asks.ts`). A driver on Effect runs it over the spawner, the Clock, the
-  FileSystem and Git (`packages/lntt/src/worktree/adapters/steps-driver.ts`, `packages/lntt/src/ci/host.ts`); a step
+  (`packages/lntt/src/ci/domain/asks.ts`). A driver on Effect runs it over the spawner, the Clock, the
+  FileSystem and Git (`packages/lntt/src/worktree/adapters/steps-driver.ts`, `packages/lntt/src/ci/app/read-jobs.ts`); a step
   that fails is thrown into the generator, so an adapter catches what it expects as plain code
   does, and what it throws is the command's tagged error. A spec drives the same generator over
   answers of its own.

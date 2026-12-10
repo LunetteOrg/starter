@@ -29,7 +29,7 @@ import {
   prFromEvent,
 } from './candidate.ts'
 import { Board, handle, handlePush, prFromGh, type Run } from './candidate-steps.ts'
-import { candidateConfigOf } from './config.ts'
+import { candidateConfigOf } from './domain/config.ts'
 import { proved as provedOf } from './proved.ts'
 import { usageText } from './usage.ts'
 

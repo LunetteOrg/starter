@@ -1,8 +1,8 @@
 // What ci:local prints: the plan (--list), and the outcome of a run.
 
-import type { Event } from './event.ts'
+import type { Event } from '../adapters/commit-git.ts'
+import type { JobResult, StepStatus } from '../run.ts'
 import type { Job, Local } from './plan.ts'
-import type { JobResult, StepStatus } from './run.ts'
 
 export function describeEvent(event: Event): string {
   const what =

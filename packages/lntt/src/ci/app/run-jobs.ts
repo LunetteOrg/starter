@@ -21,8 +21,8 @@ import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Stream from 'effect/Stream'
-import { start } from '../platform/process.ts'
-import type { Job, Local, Step } from './plan.ts'
+import { start } from '../../platform/process.ts'
+import type { Job, Local, Step } from '../domain/plan.ts'
 import {
   type JobResult,
   type JobStatus,
@@ -33,7 +33,7 @@ import {
   type StepResult,
   type StepStatus,
   timeoutText,
-} from './run.ts'
+} from '../run.ts'
 
 // The machine a run reports when it stops a command: its load average and its cores.
 export class Machine extends Context.Service<

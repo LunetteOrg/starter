@@ -9,12 +9,12 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
-import { SHELLS } from './actions.ts'
-import type { Event } from './event.ts'
-import type { Job, Local, Step } from './plan.ts'
-import { formatReport } from './report.ts'
-import { exitCode, ordered, timeoutText } from './run.ts'
-import { Machine, machineLoad, type RunOptions, runJobs } from './runner.ts'
+import type { Event } from '../adapters/commit-git.ts'
+import { SHELLS } from '../domain/actions.ts'
+import type { Job, Local, Step } from '../domain/plan.ts'
+import { formatReport } from '../domain/report.ts'
+import { exitCode, ordered, timeoutText } from '../run.ts'
+import { Machine, machineLoad, type RunOptions, runJobs } from './run-jobs.ts'
 
 // What a command does in memory: it exits with `code` after `delayMs` on the Clock, never exits
 // (`hang`), or cannot start (`missing`); `stdout` is what it prints.

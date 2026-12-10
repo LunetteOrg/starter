@@ -4,13 +4,7 @@
 // normalized conditions; the parsed token tree gives what the template drops (`with`,
 // `working-directory`, `shell`, `defaults`).
 
-import { localAction, SHELLS } from './actions.ts'
-import { type Asks, awaited, joinPath, list, read } from './asks.ts'
-import type { CiConfig } from './config.ts'
-import type { Event } from './event.ts'
-import { type Context, evaluate, interpolate, type Outcome } from './expressions.ts'
-import { type BranchFilters, branchFilter, type PathFilters, pathFilter } from './filters.ts'
-import { cloudOnlyReason, type Job, type JobState, type Local, type Step } from './plan.ts'
+import type { Event } from '../adapters/commit-git.ts'
 import {
   convertWorkflowTemplate,
   isBasicExpression,
@@ -21,7 +15,13 @@ import {
   NoOperationTraceWriter,
   parseWorkflow,
   type WorkflowTemplate,
-} from './workflow-parser.ts'
+} from '../adapters/workflow-parser.ts'
+import { localAction, SHELLS } from './actions.ts'
+import { type Asks, awaited, joinPath, list, read } from './asks.ts'
+import type { CiConfig } from './config.ts'
+import { type Context, evaluate, interpolate, type Outcome } from './expressions.ts'
+import { type BranchFilters, branchFilter, type PathFilters, pathFilter } from './filters.ts'
+import { cloudOnlyReason, type Job, type JobState, type Local, type Step } from './plan.ts'
 
 // The token types of the parsed tree, as the helpers below use them.
 type Token = Parameters<typeof isMapping>[0]

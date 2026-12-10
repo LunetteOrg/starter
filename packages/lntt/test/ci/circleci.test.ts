@@ -6,17 +6,17 @@ import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { circleciJobs } from '../../src/ci/circleci.ts'
-import { emptyConfig } from '../../src/ci/config.ts'
-import { localEvent } from '../../src/ci/event.ts'
-import { runAsks } from '../../src/ci/host.ts'
-import type { Job } from '../../src/ci/plan.ts'
+import { localEvent } from '../../src/ci/adapters/commit-git.ts'
+import { runAsks } from '../../src/ci/app/read-jobs.ts'
+import { circleciJobs } from '../../src/ci/domain/circleci.ts'
+import { emptyConfig } from '../../src/ci/domain/config.ts'
+import type { Job } from '../../src/ci/domain/plan.ts'
 import { GitLive } from '../../src/platform/git.ts'
 import { SpawnerLive } from '../../src/platform/process.ts'
 import { WorkingDir } from '../../src/ports/working-dir.ts'
 import { repo } from './helpers.ts'
 
-// The real circleci CLI, through the loaders lntt ci local runs (src/ci/host.ts) on the machine:
+// The real circleci CLI, through the loaders lntt ci local runs (src/ci/app/read-jobs.ts) on the machine:
 // where it runs and its login is valid. What the CLI's failures say is src/ci/host.spec.ts's, the
 // loader's logic src/ci/circleci.spec.ts's.
 
