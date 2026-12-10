@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { memoryFileSystem } from '../../testing/file-system.ts'
 import { memorySpawner, type Said } from '../../testing/spawner.ts'
 import { History } from '../ports/history.ts'
 import { gitAuthEnv, HistoryGit } from './history-git.ts'
@@ -23,10 +23,14 @@ describe('gitAuthEnv', () => {
 })
 
 // HistoryGit over a git that answers its arguments: what it ran. What it does to a repository is in
-// test/ci/candidate.test.ts, on a real git.
+// history-git.test.ts, on a real git.
+const TEMPORARY = FileSystem.layerNoop({
+  makeTempDirectoryScoped: () => Effect.succeed('/tmp/follow'),
+  realPath: (path) => Effect.succeed(path),
+})
 function history(answer: (line: string) => Said, options?: Parameters<typeof HistoryGit>[0]) {
   const git = memorySpawner((_, args) => answer(args.join(' ')))
-  const layer = HistoryGit(options).pipe(Layer.provide(Layer.mergeAll(git.layer, memoryFileSystem().layer)))
+  const layer = HistoryGit(options).pipe(Layer.provide(Layer.mergeAll(git.layer, TEMPORARY)))
   return { ran: () => git.asked.map((a) => a.args.join(' ')), asked: git.asked, layer }
 }
 
@@ -94,4 +98,16 @@ describe('HistoryGit', () => {
       assert.match((yield* bring('missing')).message, /^git fetch .* failed: /)
     }),
   )
+
+  it.effect('a rebase that fails with no file in conflict is a failure, not a conflict', () => {
+    const h = history((line) =>
+      line.includes(' rebase --keep-empty ') ? { err: 'fatal: no identity\n', code: 1 } : {},
+    )
+    return Effect.gen(function* () {
+      const error = yield* Effect.flip((yield* History).replay({ head: 'old', onto: 'base' }))
+      assert.strictEqual(error.message, 'git rebase failed: fatal: no identity')
+      assert.ok(h.ran().some((line) => line.endsWith('rebase --abort')))
+      assert.strictEqual(h.ran().at(-1), 'worktree remove --force /tmp/follow')
+    }).pipe(Effect.provide(h.layer))
+  })
 })
