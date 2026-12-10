@@ -35,6 +35,17 @@ describe('withExitCodes', () => {
     }),
   )
 
+  it.effect('a failure with no message exits 1 and prints no line, not even an empty one', () =>
+    Effect.gen(function* () {
+      const lines = yield* Effect.exit(withExitCodes(Effect.fail(new Failed({ message: '' })))).pipe(
+        Effect.andThen(TestConsole.errorLines),
+        Effect.provide(TestConsole.layer),
+      )
+      assert.deepStrictEqual(lines, [])
+      assert.strictEqual((yield* ending(Effect.fail(new Failed({ message: '' })))).code, 1)
+    }),
+  )
+
   it.effect('a success keeps its code: 0', () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(yield* ending(Effect.void), { code: 0, err: '' })

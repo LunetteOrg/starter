@@ -3,8 +3,8 @@ import {
   AUTOMATED_MARKER,
   automatedEntries,
   automatedLine,
-  automatedResults,
   matchAutomated,
+  syncedLines,
   syncedWorkflows,
   workflowFiles,
 } from './automated.ts'
@@ -55,16 +55,17 @@ describe('the synced line', () => {
       { path: '.github/workflows/ci.yml', text: workflow(`AUTOMATED: '[]' ${AUTOMATED_MARKER}`) },
       { path: '.github/workflows/other.yml', text: 'name: Other\n' },
     ]
-    assert.deepStrictEqual(automatedResults(workflows, data([DEPENDABOT]))[0]?.status, 'FAIL')
+    assert.deepStrictEqual(syncedLines(workflows, data([DEPENDABOT])), [
+      { path: '.github/workflows/ci.yml', line: 6, inStep: false },
+    ])
     const synced = syncedWorkflows(workflows, data([DEPENDABOT]))
     assert.deepStrictEqual(synced, [
       { path: '.github/workflows/ci.yml', text: workflow(automatedLine('AUTOMATED', [DEPENDABOT])) },
     ])
     assert.deepStrictEqual(syncedWorkflows(synced, data([DEPENDABOT])), [], 'a second sync writes nothing')
-    assert.deepStrictEqual(
-      automatedResults(synced, data([DEPENDABOT])).map((r) => [r.status, r.path, r.line]),
-      [['PASS', '.github/workflows/ci.yml', 6]],
-    )
+    assert.deepStrictEqual(syncedLines(synced, data([DEPENDABOT])), [
+      { path: '.github/workflows/ci.yml', line: 6, inStep: true },
+    ])
   })
 
   it('two marked lines of one workflow are both rewritten, each in its place', () => {
@@ -75,27 +76,22 @@ describe('the synced line', () => {
     assert.strictEqual(lines[9], `      ${automatedLine('B', [DEPENDABOT])}`)
   })
 
-  it('a line that drifted from the configuration fails, naming the fix', () => {
+  it('a line that drifted from the configuration is not in step', () => {
     const workflows = [{ path: '.github/workflows/ci.yml', text: workflow(automatedLine('AUTOMATED', [DEPENDABOT])) }]
-    const [result] = automatedResults(workflows, data([DEPENDABOT, RENOVATE]))
-    assert.deepStrictEqual([result?.status, result?.line], ['FAIL', 6])
-    assert.match(result?.message ?? '', /delivery\.automated.*lntt sync/)
+    assert.deepStrictEqual(syncedLines(workflows, data([DEPENDABOT, RENOVATE])), [
+      { path: '.github/workflows/ci.yml', line: 6, inStep: false },
+    ])
   })
 
-  it('the workflows are the .yml and .yaml files, sorted; with no marked line there is nothing to check', () => {
+  it('the workflows are the .yml and .yaml files, sorted; with no marked line there is none to sync', () => {
     assert.deepStrictEqual(workflowFiles(['b.yaml', 'README.md', 'a.yml']), [
       '.github/workflows/a.yml',
       '.github/workflows/b.yaml',
     ])
     assert.deepStrictEqual(
-      automatedResults([{ path: '.github/workflows/ci.yml', text: 'name: CI\n' }], data([DEPENDABOT])).map(
-        (r) => r.status,
-      ),
-      ['NOT RUN'],
+      syncedLines([{ path: '.github/workflows/ci.yml', text: 'name: CI\n' }], data([DEPENDABOT])),
+      [],
     )
-    assert.deepStrictEqual(
-      automatedResults([], data([DEPENDABOT])).map((r) => r.status),
-      ['NOT RUN'],
-    )
+    assert.deepStrictEqual(syncedLines([], data([DEPENDABOT])), [])
   })
 })

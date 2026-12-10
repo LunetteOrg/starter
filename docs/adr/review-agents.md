@@ -34,9 +34,9 @@ same way every time; the `review` skill keeps the judgement.
   the change touches. Each `FAIL` comes back as a warning at its line, since it breaks
   a recording rule; a contradiction with an accepted record stays a blocker. So the
   decisions lens runs on a cheap model, and a broken reference or a residue is found
-  the same way every round. The `tests` lens gets `levels`, `focus`, `rules` and
-  `touched` the same way, `touched` from the diff and the imports, and keeps the level
-  of each test, the stubs, the expected values and which change to a line a test would
+  the same way every round. The `tests` lens gets `levels`, `focus` and
+  `rules` the same way, and keeps the level of each test, the stubs, the expected values,
+  the behaviour no test reaches and which change to a line a test would
   miss ([test checks](./test-checks.md)).
 - **A round runs no test.** It reads: the static checks of `lntt check`, the reviewers,
   the citations, the verifiers; no coverage run, no scratch copy of the head. A test the

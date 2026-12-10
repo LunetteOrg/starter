@@ -77,24 +77,17 @@ export interface GitOperations extends FollowOperations {
   // working tree when the project is nested.
   // The files tracked or new and not ignored, relative to `dir`; with `others`, only the new ones.
   readonly listFiles: (dir: string, options?: { others?: boolean; attrs?: string }) => Run<string[]>
-  // The directories git ignores that are left whole, each ending in `/`.
-  readonly ignoredDirectories: (dir: string) => Run<string[]>
   // The lines the working tree adds from `base`, with no context, the paths relative to `dir`; the
   // attributes read from `attrs`, else from `base`.
   readonly addedFrom: (dir: string, base: string, attrs?: string) => Run<string>
   // `git diff --name-status -M <range>`, the paths unquoted; null when the range does not resolve.
   readonly nameStatus: (dir: string, range: string, attrs?: string) => Run<string | null>
-  // The tracked files the working tree changes from HEAD, staged or not, deletions included.
-  readonly changedFromHead: (dir: string) => Run<string[]>
-  // The top of the working tree `dir` is in.
-  readonly topOf: (dir: string) => Run<string>
   // `git rev-parse --absolute-git-dir` in `dir`.
   readonly gitDirOf: (dir: string) => Run<string>
-  // A detached worktree at `path` of HEAD, or of `rev` (with no hooks when `hooks` is false), its
-  // removal, and the prune of those whose folder is gone.
+  // A detached worktree at `path` of HEAD, or of `rev` (with no hooks when `hooks` is false), and
+  // its removal.
   readonly addWorktree: (dir: string, path: string, options?: { rev?: string; hooks?: boolean }) => Run<void>
   readonly removeWorktree: (dir: string, path: string) => Run<void>
-  readonly pruneWorktrees: (dir: string) => Run<void>
 }
 
 export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/Git') {
@@ -130,15 +123,11 @@ export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/G
         worktrees: fn('worktrees'),
         branchRefs: missing('branchRefs'),
         listFiles: fn('listFiles'),
-        ignoredDirectories: fn('ignoredDirectories'),
         addedFrom: fn('addedFrom'),
         nameStatus: fn('nameStatus'),
-        changedFromHead: fn('changedFromHead'),
-        topOf: fn('topOf'),
         gitDirOf: fn('gitDirOf'),
         addWorktree: fn('addWorktree'),
         removeWorktree: fn('removeWorktree'),
-        pruneWorktrees: fn('pruneWorktrees'),
         ...answers,
       }),
     )
@@ -241,11 +230,6 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             ),
             split,
           ),
-        ignoredDirectories: (dir) =>
-          Effect.map(
-            run('-C', dir, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'),
-            split,
-          ),
         // With --attr-source, git 2.54 and 2.56.1 crash now and then (exit 133, 134, 139) comparing the
         // working tree beside a large vendored folder, repos/effect every time, when they read the
         // index with several threads; with one, never.
@@ -283,16 +267,12 @@ export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line:
             range,
             ...OWN_HERE,
           ),
-        changedFromHead: (dir) =>
-          Effect.map(run('-C', dir, 'diff', '-z', '--name-only', '--no-renames', 'HEAD'), split),
-        topOf: (dir) => run('-C', dir, 'rev-parse', '--show-toplevel'),
         gitDirOf: (dir) => run('-C', dir, 'rev-parse', '--absolute-git-dir'),
         addWorktree: (dir, path, { rev = 'HEAD', hooks = true } = {}) =>
           Effect.asVoid(
             run('-C', dir, ...(hooks ? [] : NO_HOOKS), 'worktree', 'add', '--detach', '--quiet', path, rev),
           ),
         removeWorktree: (dir, path) => Effect.asVoid(run('-C', dir, 'worktree', 'remove', '--force', path)),
-        pruneWorktrees: (dir) => Effect.asVoid(run('-C', dir, 'worktree', 'prune')),
         ...followOperations(
           (args) => Effect.map(exec(args), ({ out, err, code }) => ({ status: code, stdout: out.trim(), stderr: err })),
           options.dryRun,

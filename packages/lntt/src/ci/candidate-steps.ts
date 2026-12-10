@@ -12,7 +12,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { openCandidateOf } from '../base/names.ts'
 // The board's GitHub reads: ci has not taken the shape of docs/adr/lntt-architecture.md yet, and
-// #368 replaces them with the board's port.
+// #367 replaces them with the board's port.
 import {
   issueOnBoardOf,
   issueQuery,

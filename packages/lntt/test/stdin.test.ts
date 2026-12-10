@@ -47,7 +47,7 @@ describe('no command reads stdin synchronously', () => {
     const hits = sources().flatMap((f) =>
       found(readFileSync(f, 'utf8')).map((i) => `${relative(dirname(SRC), f)}@${i}`),
     )
-    assert.deepEqual(hits, [], 'read stdin with readStdin (src/stdin.ts), which waits for end')
+    assert.deepEqual(hits, [], 'read stdin with the Stdin port (src/ports/stdin.ts), which waits for end')
   })
 
   test('the scan sees each form of a synchronous read', () => {

@@ -1,7 +1,7 @@
 // lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
 // every area's command composed under `lntt`, and the exit codes of the lntt command
-// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `check`, `review`
-// and `ci`, whose areas have not yet taken that record's shape.
+// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `review` and
+// `ci`, whose areas have not yet taken that record's shape.
 //
 // Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
 // together) exits 2, after effect/cli or the command has printed it; an expected failure of an area
@@ -21,6 +21,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { board } from './board/cli/board.ts'
 import { branch } from './branch/cli/branch.ts'
+import { checkCommand } from './check/cli/check.ts'
 import { config } from './config/cli/config.ts'
 import { exit, printed } from './exit.ts'
 import { messages } from './messages/cli/messages.ts'
@@ -38,7 +39,19 @@ import { worktree } from './worktree/cli/worktree.ts'
 
 export const lntt = Command.make('lntt').pipe(
   Command.withDescription("a Lunette project's configuration, its agent files and its CI, from the command line"),
-  Command.withSubcommands([board, branch, ...config, ...messages, env, pr, refs, retro, ...syncCommands, worktree]),
+  Command.withSubcommands([
+    board,
+    branch,
+    checkCommand,
+    ...config,
+    ...messages,
+    env,
+    pr,
+    refs,
+    retro,
+    ...syncCommands,
+    worktree,
+  ]),
 )
 
 // lntt's version, from the package.json of @lntt/lntt above this file: src/ in the repository,
@@ -73,7 +86,8 @@ const CliLive = Layer.mergeAll(NodeTerminal.layer, NodeStdio.layer, FsLive, Spaw
 
 // The exit code of a command's failure: 2 for a usage error, which effect/cli or the command has
 // already printed; for an expected failure of an area, its message on stderr and the exit code it
-// carries, 1 when it carries none (`lntt inbox` with no child left to wait for carries 3). The code
+// carries, 1 when it carries none (`lntt inbox` with no child left to wait for carries 3). An empty
+// message prints nothing: the command has said it on stdout (a FAIL of `lntt check`). The code
 // leaves as exit.ts's Exit, which run-command.ts's teardown turns into the process's exit code.
 export const withExitCodes = <A, R>(
   command: Effect.Effect<A, CliError.CliError | { readonly message: string; readonly exitCode?: number }, R>,
@@ -83,7 +97,7 @@ export const withExitCodes = <A, R>(
       CliError.isCliError(error)
         ? Effect.sync(() => exit(2))
         : Effect.andThen(
-            Console.error(error.message),
+            error.message === '' ? Effect.void : Console.error(error.message),
             Effect.sync(() => exit(error.exitCode ?? 1)),
           ),
     ),
@@ -98,6 +112,6 @@ export const runMain = (args: ReadonlyArray<string>) =>
 export function main(args: ReadonlyArray<string>): Promise<never> {
   const pending: { query: DocumentQuery | null } = { query: null }
   return runCommand(runMain(args).pipe(Effect.provideService(PendingQuery, pending)), {
-    after: async () => (pending.query === null ? 0 : printed(await runQuery({ ...pending.query, code: 0 }))),
+    after: async () => (pending.query === null ? 0 : printed(await runQuery({ code: 0, ...pending.query }))),
   })
 }

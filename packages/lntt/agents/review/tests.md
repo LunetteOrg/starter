@@ -1,6 +1,6 @@
 Read the tests the change adds or touches, and the code they cover, and judge whether
 they would catch the code being wrong. What can be computed is already above, in the
-results of `lntt check tests` (levels, focus, rules, touched): do not redo it, and do
+results of `lntt check tests` (levels, focus, rules): do not redo it, and do
 not re-report a FAIL there; judge what it cannot.
 
 - **Each test against a change to the line:** pick the lines whose behaviour the change adds
@@ -24,7 +24,7 @@ not re-report a FAIL there; judge what it cannot.
 - **Intent instead of edges:** tests that restate what the code was designed to do and
   never try an empty, missing or malformed input, a failure halfway, or a second call.
 - **Untested behaviour:** a branch, an error path or an exit code in the change that
-  no test reaches (`touched` lists, for each changed file, the tests that import it, or
-  that none does).
+  no test reaches: look for the tests that import the changed file or run its command, and
+  read what they assert.
 - **The project's rules for tests,** from its records, beyond the patterns `rules`
   already checks.

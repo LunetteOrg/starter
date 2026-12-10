@@ -167,6 +167,7 @@ describe('a usage error passes the catch-all of its command', () => {
     ['guide', 'decisions', 'extra'],
     ['help'],
     ['worktree', 'start'],
+    ['check', 'nope'],
   ]) {
     test(args.join(' '), () => {
       const r = cli(p, args)
@@ -178,7 +179,6 @@ describe('a usage error passes the catch-all of its command', () => {
 
   for (const args of [
     ['ci', 'proved'],
-    ['check', 'nope'],
     ['review', 'allow', 'x'],
   ]) {
     test(args.join(' '), () => {

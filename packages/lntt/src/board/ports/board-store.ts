@@ -11,8 +11,7 @@ import { type BoardRef, type BoardRemoval, type BoardState, type BoardStep, Boar
 import { NotOnBoard, type ProjectIssue, type ReadyRules, type ReadyTarget } from '../domain/ready.ts'
 
 // The board could not be read or written, or is not what the configuration names: an expected
-// failure, said by its message. It lives with the port, not in ../domain/, because the domain
-// imports no Effect.
+// failure of the port, said by its message.
 export class BoardFailed extends Data.TaggedError('BoardFailed')<{ message: string }> {}
 
 // What `f`, a function of the domain, gives; what it throws as a BoardUnread or a NotOnBoard (a

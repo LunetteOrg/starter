@@ -140,8 +140,7 @@ lntt check decisions                                    # the decision logs of r
 lntt check decisions --base main                        # … and what the diff from main touches
 lntt check decisions board-refs docs/product/pricing.md # the board references of those files
 lntt check decisions numbers docs/adr/review-agents.md  # every line carrying a figure
-lntt check tests                                        # levels, focus, rules (touched needs --base)
-lntt check tests touched --base main                    # the changed lines and the tests that run them
+lntt check tests                                        # levels, focus, rules
 lntt check cite docs/adr/review-agents.md:12 a.ts:40    # what is on those lines
 lntt check --json                                       # one JSON line per result
 ```
@@ -197,13 +196,8 @@ project's check.
   a test with no assertion (`tests.assertions` adds functions that throw).
 - **rules:** `tests.rules`, a regular expression per line of the test files, each with
   its `anchor`; a rule with `assertedBy` is cited, not checked.
-- **touched** (`--base`): per changed source file, the tests that run its changed lines
-  (from the `coverage` command of their level, an lcov file at `{out}/lcov.info`) and
-  the lines no test runs; without `coverage`, the tests that import the file. Coverage
-  runs in a scratch git worktree (the head and the uncommitted files, dependencies shared;
-  the working tree is never written), each test file in a command of its own for at most
-  its level's `timeoutSeconds`. A round of `lntt review` runs no coverage: it gets the
-  tests that import the file.
+
+It reads the tests and runs none.
 
 `cite` reads the working tree: the text of each line, or `FAIL` when the file or the
 line does not exist.

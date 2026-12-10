@@ -11,8 +11,6 @@
 //
 // Plain logic, on the workflows' texts: src/sync/app/ reads and writes them.
 
-import type { Result } from '../../check/results.ts'
-
 export interface Automated {
   author: string
   branch: string
@@ -92,22 +90,17 @@ export function syncedWorkflows(workflows: Workflow[], data: Record<string, unkn
   })
 }
 
-export function automatedResults(workflows: Workflow[], data: Record<string, unknown>): Result[] {
-  const lines = marked(workflows, automatedEntries(data))
-  const result = (status: Result['status'], path: string | null, line: number | null, message: string): Result => ({
-    area: 'workflows',
-    check: 'automated',
-    status,
-    path,
-    line,
-    message,
-  })
-  if (lines.length === 0) {
-    return [result('NOT RUN', null, null, `no line of ${WORKFLOWS} ends with ${AUTOMATED_MARKER}`)]
-  }
-  return lines.map((m) =>
-    m.text === m.synced
-      ? result('PASS', m.path, m.line, 'the line holds delivery.automated as lntt sync writes it')
-      : result('FAIL', m.path, m.line, 'the line differs from delivery.automated; run pnpm exec lntt sync'),
-  )
+// A line lntt sync writes in a workflow, and whether it holds delivery.automated as sync writes it.
+export interface SyncedLine {
+  path: string
+  line: number
+  inStep: boolean
+}
+
+export function syncedLines(workflows: Workflow[], data: Record<string, unknown>): SyncedLine[] {
+  return marked(workflows, automatedEntries(data)).map((m) => ({
+    path: m.path,
+    line: m.line,
+    inStep: m.text === m.synced,
+  }))
 }
