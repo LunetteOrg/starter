@@ -72,7 +72,7 @@ export interface GhOperations extends CandidateGhOperations {
   // yet made safe to show.
   readonly issueLink: (query: { repo: string; number: number }) => Run<{ title: string; url: string }>
   // One request to GitHub's GraphQL API: its data; an answer with errors is a GhError of their
-  // messages.
+  // messages. A mutation is a write, as in every operation that sends a query.
   readonly graphql: (query: string, variables: Record<string, unknown>) => Run<Record<string, unknown>>
   // The open issues of `repo` GitHub finds with `words`, at most 20.
   readonly searchIssues: (query: { repo: string; words: string }) => Run<IssueHit[]>
@@ -130,8 +130,33 @@ export class Gh extends Context.Service<Gh, GhOperations>()('@lntt/lntt/gh/Gh') 
 // GitHub, which a dry run prints instead of making.
 export type GhRunner = (args: string[], options?: { input?: string; write?: boolean }) => Run<string>
 
+// Whether a GraphQL document holds a mutation: strings and comments aside, a definition that starts
+// with the word, outside every selection and variable list.
+export function isMutation(query: string): boolean {
+  let text = query.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|#[^\n]*/g, ' ')
+  for (let before = ''; before !== text; ) {
+    before = text
+    text = text.replace(/\([^()]*\)/g, ' ').replace(/\{[^{}]*\}/g, ';')
+  }
+  return /(?:^|;)[\s,]*mutation\b/.test(text)
+}
+
+// The GraphQL document a call of gh sends: its `query` field, or the one of the JSON on its stdin.
+function queryOf(args: readonly string[], input: string | undefined): string | undefined {
+  if (args[0] !== 'api' || args[1] !== 'graphql') return undefined
+  if (input !== undefined) return (JSON.parse(input) as { query: string }).query
+  return args.find((arg) => arg.startsWith('query='))?.slice('query='.length)
+}
+
+// `runner`, with a GraphQL mutation marked as a write whoever sends it: a dry run prints it.
+const markingMutations =
+  (runner: GhRunner): GhRunner =>
+  (args, options = {}) =>
+    runner(args, isMutation(queryOf(args, options.input) ?? '') ? { ...options, write: true } : options)
+
 // gh on the machine, in the WorkingDir; with `token` as GH_TOKEN; in a dry run, a write is printed
-// through `dryRun` (`[dry-run] gh <args>`, then its stdin) and answers nothing.
+// through `dryRun` (`[dry-run] gh <args>`, then its stdin) and answers nothing, a GraphQL mutation
+// an empty object.
 export const ghWith = (options: { token?: string; dryRun?: (line: string) => void } = {}) =>
   Layer.effect(Gh)(
     Effect.gen(function* () {
@@ -145,7 +170,7 @@ export const ghWith = (options: { token?: string; dryRun?: (line: string) => voi
           return Effect.sync(() => {
             print(`[dry-run] gh ${args.map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(' ')}`)
             if (input !== undefined) print(`[dry-run] stdin:\n${input}`)
-            return ''
+            return args[1] === 'graphql' ? '{}' : ''
           })
         }
         return runProcess('gh', args, {
@@ -172,7 +197,8 @@ export const ghWith = (options: { token?: string; dryRun?: (line: string) => voi
   )
 
 // Every operation, over a runner.
-function operations(runner: GhRunner): GhOperations {
+function operations(given: GhRunner): GhOperations {
+  const runner = markingMutations(given)
   const runWith = (input: string | undefined, args: string[]) => runner(args, input === undefined ? {} : { input })
   const writeWith = (input: string | undefined, args: string[]) =>
     runner(args, { write: true, ...(input === undefined ? {} : { input }) })

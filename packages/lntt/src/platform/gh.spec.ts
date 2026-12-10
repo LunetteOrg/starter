@@ -6,7 +6,7 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import { WorkingDir } from '../ports/working-dir.ts'
-import { Gh, GhError, ghWith } from './gh.ts'
+import { Gh, GhError, ghWith, isMutation } from './gh.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -348,6 +348,27 @@ describe("the candidate automation's operations", () => {
     }).pipe(Effect.provide(g.layer))
   })
 
+  it.effect('a dry run prints a GraphQL mutation whichever operation carries it, and gh never gets it', () => {
+    const lines: string[] = []
+    const g = gh(() => ({ out: '{"data":{"x":1}}' }), undefined, { dryRun: (line) => lines.push(line) })
+    return Effect.gen(function* () {
+      const client = yield* Gh
+      assert.deepStrictEqual(yield* client.graphql('mutation($i: ID!) { move(id: $i) { id } }', { i: 'I1' }), {})
+      assert.deepStrictEqual(yield* client.graphqlFields('mutation { move { id } }', { i: 'I1' }), {})
+      yield* client.graphqlNodes('mutation { move { id } }', { i: 'I1' }, '.data')
+      assert.deepStrictEqual(g.asked, [])
+      assert.deepStrictEqual(lines, [
+        '[dry-run] gh api graphql --input -',
+        '[dry-run] stdin:\n{"query":"mutation($i: ID!) { move(id: $i) { id } }","variables":{"i":"I1"}}',
+        '[dry-run] gh api graphql -f "query=mutation { move { id } }" -f i=I1',
+        '[dry-run] gh api graphql --paginate -f "query=mutation { move { id } }" -f i=I1 --jq .data',
+      ])
+      // A query still reaches gh.
+      assert.deepStrictEqual(yield* client.graphql('query { x }', {}), { x: 1 })
+      assert.strictEqual(g.asked.length, 1)
+    }).pipe(Effect.provide(g.layer))
+  })
+
   it.effect("a refusal is a GhError carrying gh's stderr, which the automation reads a refused token from", () => {
     const g = gh(() => ({ err: 'GraphQL: Resource not accessible by integration', code: 1 }))
     return Effect.gen(function* () {
@@ -374,5 +395,31 @@ describe("the candidate automation's reads of another shape", () => {
         assert.match(error.message, /an answer of another shape: \{\}$/)
       }
     }).pipe(Effect.provide(g.layer))
+  })
+})
+
+describe('isMutation', () => {
+  it('finds a mutation among the definitions of a GraphQL document', () => {
+    for (const query of [
+      'mutation { a }',
+      'mutation Move($i: ID!) { a(id: $i) }',
+      '\n  # moves an item\n  mutation{ a }',
+      'query A { a } mutation B { b }',
+      'fragment F on X { a }\nmutation B($i: X = {a: 1}) { b { ...F } }',
+    ])
+      assert.isTrue(isMutation(query), query)
+  })
+
+  it('a query that only names the word is not one', () => {
+    for (const query of [
+      'query { mutation { a } }',
+      '{ a }',
+      'query mutation { a }',
+      'query($mutation: ID!) { a(id: $mutation) }',
+      '# mutation { a }\nquery { a }',
+      'query { a(text: "} mutation { b }") }',
+      'query { a(text: """} mutation { b }""") }',
+    ])
+      assert.isFalse(isMutation(query), query)
   })
 })
