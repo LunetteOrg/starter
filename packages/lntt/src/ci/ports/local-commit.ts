@@ -2,10 +2,15 @@
 // fetches: the base is a ref of this clone, and the report names it.
 
 import * as Context from 'effect/Context'
+import * as Data from 'effect/Data'
 import type * as Effect from 'effect/Effect'
 import type { CandidateConfig } from '../domain/candidate-config.ts'
-import type { CiFailed } from '../domain/errors.ts'
 import type { Event, EventName, EventOptions } from '../domain/event.ts'
+
+// `lntt ci` cannot start or go on, in one line: git refuses, the working tree has uncommitted
+// changes, the clone does not have the base; and, of the ports that read what the commit holds
+// (CiFiles, CircleCi), a workflow that does not parse or a CircleCI configuration the CLI refuses.
+export class CiFailed extends Data.TaggedError('CiFailed')<{ message: string }> {}
 
 // The base of a run no --base names: its branch, the ref to diff against, and what to say when it
 // may be the wrong one.

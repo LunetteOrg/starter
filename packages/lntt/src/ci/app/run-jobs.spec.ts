@@ -80,6 +80,19 @@ describe('runJobs', () => {
     })
   })
 
+  it.effect('the output of a step goes to the terminal, unless the caller drops it', () => {
+    const commands = CommandsMemory()
+    return Effect.gen(function* () {
+      const steps = [job('ci.yml/a', [{ label: 'one', local: command('echo one') }])]
+      yield* runJobs(steps, { log: () => Effect.void })
+      yield* runJobs(steps, { log: () => Effect.void, output: 'ignore' })
+      assert.deepStrictEqual(
+        commands.seen.map((s) => s.output),
+        ['inherit', 'ignore'],
+      )
+    }).pipe(Effect.provide(Layer.merge(commands.layer, MachineMemory())))
+  })
+
   it.effect('leaves what a passing command started in the background running; a failing one takes its group', () => {
     const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {

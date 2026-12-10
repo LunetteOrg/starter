@@ -80,7 +80,8 @@ from starting), its live layer in `packages/lntt/src/review/agents.ts` over the 
 `lntt check` that `lntt review` reads are the check area's port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
 layers. A command that does not load Effect's `Config` for anything else reads the environment
-at the edge, in its parser, and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
+at the edge (its parser, or its area's `live.ts` in an area that has the shape of
+[lntt-architecture](./lntt-architecture.md)), and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
 the session's variables as `HostEnv` in `packages/lntt/src/review/orca.ts`): `Config` alone took
 some 70 ms to load in #335's measure (`effect` 4.1.4). Code that a command reaches with `Config`
 already loaded reads it there (`GITHUB_REPOSITORY` in the base, `CLAUDE_CODE_SESSION_ID` in a
@@ -168,7 +169,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 
 This section describes the areas whose code has not yet taken the shape of
 [lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
-`effect/cli` command and the library is in `src/lib/`.
+`effect/cli` command, and the library's `Promise` functions run its use cases over its live
+layers (`packages/lntt/src/ci/index.ts` for `ci`; their place is `src/lib/`, where #370 moves them).
 
 - **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`
   for `lntt ci candidate` and `lntt ci proved`): it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes

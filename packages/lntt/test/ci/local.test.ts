@@ -188,7 +188,11 @@ jobs:
     const second = background('local')
     await until(() => /waiting/.test(second.out.stderr))
     go()
+    await first.done
+    const released = Date.now()
     const [a, b] = await Promise.all([first.done, second.done])
+    // It looks every LNTT_CI_LOCK_POLL_MS (100 ms here), not every 5 s.
+    assert.ok(Date.now() - released < 4000, `the second run ended ${Date.now() - released} ms after the first`)
     assert.equal(a.status, 0, a.stdout + a.stderr)
     assert.equal(b.status, 0, b.stdout + b.stderr)
     assert.match(b.stderr, new RegExp(`waiting for the ci:local lock held by ${root} \\(pid ${holder.pid} on `))

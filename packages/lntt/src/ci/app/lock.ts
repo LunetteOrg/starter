@@ -5,10 +5,10 @@
 // or was interrupted.
 
 import * as Clock from 'effect/Clock'
+import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
-import { CiLockError } from '../domain/errors.ts'
 import {
   failureReason,
   GROUP_WAIT_MS,
@@ -35,6 +35,9 @@ import {
 import { CiLockFiles } from '../ports/ci-lock-files.ts'
 import { CiProcesses } from '../ports/ci-processes.ts'
 import { LocalCommit } from '../ports/local-commit.ts'
+
+// The lock could not be taken: one line, naming the lock and --no-lock.
+export class CiLockError extends Data.TaggedError('CiLockError')<{ message: string }> {}
 
 export interface CiLock {
   path: string

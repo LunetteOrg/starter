@@ -8,8 +8,8 @@ import * as Layer from 'effect/Layer'
 import { ChildProcessSpawner } from 'effect/process'
 import { run } from '../../platform/process.ts'
 import { CIRCLECI_MISSING, processArgs, processedOf, processFailure } from '../domain/circleci.ts'
-import { CiFailed } from '../domain/errors.ts'
 import { CircleCi } from '../ports/circleci.ts'
+import { CiFailed } from '../ports/local-commit.ts'
 
 const failed = (error: unknown) => new CiFailed({ message: error instanceof Error ? error.message : String(error) })
 

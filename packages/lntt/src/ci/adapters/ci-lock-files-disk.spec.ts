@@ -4,7 +4,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as PlatformError from 'effect/PlatformError'
 import { memoryFileSystem } from '../../testing/file-system.ts'
-import { CiLockFiles } from '../ports/ci-lock-files.ts'
+import { CiLockFiles, type CiLockFilesFailed } from '../ports/ci-lock-files.ts'
 import { CiLockFilesDisk } from './ci-lock-files-disk.ts'
 import { CiProcessesMemory } from './memory.ts'
 
@@ -15,9 +15,6 @@ const over = (fs: Layer.Layer<FileSystem.FileSystem>) =>
   CiLockFilesDisk({ dir: DIR }).pipe(
     Layer.provide(Layer.merge(fs, CiProcessesMemory({ self: 1000, running: new Set() }))),
   )
-
-const systemError = (tag: 'BadResource', method: string, cause: string) =>
-  PlatformError.systemError({ _tag: tag, module: 'FileSystem', method, cause: new Error(cause) })
 
 describe('CiLockFilesDisk', () => {
   it.effect('a file is published and claimed once, replaced and removed, with nothing left beside it', () => {
@@ -66,23 +63,35 @@ describe('CiLockFilesDisk', () => {
     }).pipe(Effect.provide(over(fs.layer)))
   })
 
-  it.effect('what the file system refuses is a CiLockFilesFailed with the system’s reason', () =>
-    Effect.gen(function* () {
-      const files = yield* CiLockFiles
-      const error = yield* Effect.flip(files.prepare(PATH))
-      assert.deepStrictEqual(
-        [error._tag, error.message],
-        ['CiLockFilesFailed', `ENOTDIR: not a directory, mkdir '${DIR}'`],
+  it.effect('what the file system refuses is a CiLockFilesFailed with its reason, never an answer', () => {
+    const refuse = (method: string) => () =>
+      Effect.fail(
+        PlatformError.systemError({
+          _tag: 'PermissionDenied',
+          module: 'FileSystem',
+          method,
+          cause: new Error(`EACCES: ${method}`),
+        }),
       )
-    }).pipe(
-      Effect.provide(
-        over(
-          FileSystem.layerNoop({
-            makeDirectory: (path) =>
-              Effect.fail(systemError('BadResource', 'makeDirectory', `ENOTDIR: not a directory, mkdir '${path}'`)),
-          }),
-        ),
-      ),
-    ),
-  )
+    const refusing = FileSystem.layerNoop({
+      makeDirectory: refuse('mkdir'),
+      readFileString: refuse('read'),
+      writeFileString: refuse('write'),
+      remove: refuse('unlink'),
+    })
+    return Effect.gen(function* () {
+      const files = yield* CiLockFiles
+      for (const [operation, reason] of [
+        [files.prepare(PATH), 'EACCES: mkdir'],
+        [files.read(PATH), 'EACCES: read'],
+        [files.claim(PATH, 'x'), 'EACCES: write'],
+        [files.publish(PATH, 'x'), 'EACCES: write'],
+        [files.replace(PATH, 'x'), 'EACCES: write'],
+        [files.remove(PATH), 'EACCES: unlink'],
+      ] as const) {
+        const error = yield* Effect.flip(operation as Effect.Effect<unknown, CiLockFilesFailed>)
+        assert.deepStrictEqual([error._tag, error.message], ['CiLockFilesFailed', reason])
+      }
+    }).pipe(Effect.provide(over(refusing)))
+  })
 })

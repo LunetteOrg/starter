@@ -12,13 +12,13 @@ import { WorkingDir } from '../../ports/working-dir.ts'
 import { candidateConfigOf } from '../domain/candidate-config.ts'
 import { circleciJobs } from '../domain/circleci.ts'
 import { ciConfigOf } from '../domain/config.ts'
-import { CiFailed, CiUsage } from '../domain/errors.ts'
 import type { EventName, EventOptions } from '../domain/event.ts'
 import { githubJobs } from '../domain/github.ts'
 import { holdDeadline } from '../domain/lock.ts'
+import { selected } from '../domain/plan.ts'
 import { formatList, formatReport } from '../domain/report.ts'
 import { exitCode } from '../domain/run.ts'
-import { LocalCommit } from '../ports/local-commit.ts'
+import { CiFailed, LocalCommit } from '../ports/local-commit.ts'
 import { Signals } from '../ports/signals.ts'
 import { ciLock } from './lock.ts'
 import { runAsks } from './read-jobs.ts'
@@ -60,12 +60,7 @@ const run = Effect.fnUntraced(function* (input: LocalInput, root: string) {
     ...(yield* runAsks(githubJobs(root, event, config))),
     ...(yield* runAsks(circleciJobs(root, event, config))),
   ]
-  const only = input.only
-  for (const key of only ?? []) {
-    if (!jobs.some((job) => job.key === key)) {
-      return yield* new CiUsage({ message: `no job ${key} (${jobs.map((job) => job.key).join(', ')})` })
-    }
-  }
+  const only = yield* Effect.fromResult(selected(jobs, input.only))
   if (input.list) {
     yield* Console.log(formatList(event, jobs))
     return 0

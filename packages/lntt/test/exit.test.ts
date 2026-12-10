@@ -169,6 +169,7 @@ describe('a usage error passes the catch-all of its command', () => {
     ['worktree', 'start'],
     ['check', 'nope'],
     ['ci', 'local', '--bogus'],
+    ['ci'],
     ['ci', 'nothing'],
   ]) {
     test(args.join(' '), () => {

@@ -7,9 +7,8 @@ import { candidateAt, defaultBranch, localRef, projectBase, remoteRef, repositor
 import { repositoryOf } from '../../base/names.ts'
 import { Gh } from '../../platform/gh.ts'
 import { Git } from '../../platform/git.ts'
-import { CiFailed } from '../domain/errors.ts'
 import type { Event, EventName, EventOptions } from '../domain/event.ts'
-import { LocalCommit } from '../ports/local-commit.ts'
+import { CiFailed, LocalCommit } from '../ports/local-commit.ts'
 
 // What git cannot answer is not known: the event reads null, as with no ref.
 const unknown = <A, E, R>(read: Effect.Effect<A, E, R>) =>

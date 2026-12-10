@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { CiFilesMemory, CircleCiMemory, CommandsMemory, LocalCommitMemory, MachineMemory } from '../adapters/memory.ts'
 import { type Asks, changed, list, nodeVersion, onPath, processed, read, workflow } from '../domain/asks.ts'
-import { CiFailed } from '../domain/errors.ts'
+import { CiFailed } from '../ports/local-commit.ts'
 import { runAsks } from './read-jobs.ts'
 
 const world = (files: Record<string, string> = {}) =>

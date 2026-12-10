@@ -3,11 +3,10 @@
 
 import * as Effect from 'effect/Effect'
 import type { Ask, Asks } from '../domain/asks.ts'
-import { CiFailed } from '../domain/errors.ts'
 import { CiFiles } from '../ports/ci-files.ts'
 import { CircleCi } from '../ports/circleci.ts'
 import { Commands } from '../ports/commands.ts'
-import { LocalCommit } from '../ports/local-commit.ts'
+import { CiFailed, LocalCommit } from '../ports/local-commit.ts'
 import { Machine } from '../ports/machine.ts'
 
 const failed = (error: unknown) =>

@@ -6,6 +6,7 @@ import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
+import { WorkingDir } from '../../ports/working-dir.ts'
 import {
   CiFilesMemory,
   CiLockFilesMemory,
@@ -17,9 +18,9 @@ import {
   SignalsMemory,
 } from '../adapters/memory.ts'
 import type { CandidateConfig } from '../domain/candidate-config.ts'
-import { CiFailed } from '../domain/errors.ts'
 import type { EventName } from '../domain/event.ts'
 import type { LocalCommit } from '../ports/local-commit.ts'
+import { CiFailed } from '../ports/local-commit.ts'
 import { type LocalInput, local } from './local.ts'
 
 const ROOT = '/repo'
@@ -311,6 +312,36 @@ describe('the base', () => {
       yield* local(input({ list: true, base: 'main' }))
       assert.match((yield* output).out, /pull request feat\/x → main /)
       assert.deepStrictEqual(asked, [])
+    }).pipe(Effect.provide(w.layer))
+  })
+})
+
+describe('what the run gives its ports', () => {
+  it.effect('the root as the folder they work in, and the candidate’s prefix for the event', () => {
+    const seen: unknown[] = []
+    const w = world({
+      config: { delivery: { candidate: { prefix: 'rc/' } } },
+      commit: {
+        root: Effect.succeed(ROOT),
+        event: (name, base, options) =>
+          Effect.gen(function* () {
+            seen.push([yield* WorkingDir, options])
+            return {
+              name,
+              base,
+              head: 'feat/x',
+              sha: 'c0ffee1234',
+              baseRef: null,
+              changed: null,
+              repository: null,
+              defaultBranch: 'main',
+            }
+          }),
+      },
+    })
+    return Effect.gen(function* () {
+      yield* local(input({ list: true, base: 'main' }))
+      assert.deepStrictEqual(seen, [[ROOT, { candidatePrefix: 'rc/' }]])
     }).pipe(Effect.provide(w.layer))
   })
 })

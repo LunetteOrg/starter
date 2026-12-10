@@ -2,8 +2,8 @@
 
 import * as Context from 'effect/Context'
 import type * as Effect from 'effect/Effect'
-import type { CiFailed } from '../domain/errors.ts'
 import type { Workflow } from '../domain/github.ts'
+import type { CiFailed } from './local-commit.ts'
 
 export class CiFiles extends Context.Service<
   CiFiles,

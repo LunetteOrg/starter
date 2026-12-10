@@ -3,7 +3,7 @@
 import * as Context from 'effect/Context'
 import type * as Effect from 'effect/Effect'
 import type { Processed } from '../domain/circleci.ts'
-import type { CiFailed } from '../domain/errors.ts'
+import type { CiFailed } from './local-commit.ts'
 
 export class CircleCi extends Context.Service<
   CircleCi,

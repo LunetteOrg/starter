@@ -4,8 +4,8 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { CiFailed } from '../domain/errors.ts'
 import { CiFiles } from '../ports/ci-files.ts'
+import { CiFailed } from '../ports/local-commit.ts'
 import { parsedWorkflow } from './workflow-parser.ts'
 
 export const CiFilesDisk = Layer.effect(CiFiles)(
