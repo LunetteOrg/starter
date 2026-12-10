@@ -257,7 +257,7 @@ So:
     a file that does not validate stops the command with the error, as `lntt review` does
     (`ProjectConfigFiles` in `packages/lntt/src/config/adapters/files.ts`). An invalid file gets
     an error, not the defaults, in every command that reads the configuration, `lntt worktree start`
-    (`projectConfig`) and the commitlint configuration (`commits`) included.
+    and the commitlint configuration (`commits`) included.
   - A removal or a rename is a breaking change, told apart by whether the user of the
     old name has something to move to.
     - A rename, where a replacement exists, takes two releases: the release knows both
