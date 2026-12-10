@@ -1,6 +1,6 @@
 // What `lntt sync` writes, read back: the managed block of AGENTS.md, the stubs of the shared
 // skills, the entries of .claude/settings.json and the synced lines of the workflows, as `lntt
-// check`'s areas read them (src/check/command.ts, src/check/files.ts). It asks only for ports:
+// check`'s areas read them (src/check/app/synced.ts, src/check/app/project.ts). It asks only for ports:
 // Shipped and ProjectFiles.
 
 import * as Effect from 'effect/Effect'

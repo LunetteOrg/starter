@@ -36,12 +36,12 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** The groups that have taken the shape of
   [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command but three, `--help` and `-h` included: `lntt --help` prints
-  effect/cli's help on stdout and exits 0, and `help` is no command. The three groups whose code has
-  not yet taken that shape are dispatched by `bin/lntt.ts` to their own module: `src/check-cli.ts`,
+  `bin/lntt.ts` sends every command but two, `--help` and `-h` included: `lntt --help` prints
+  effect/cli's help on stdout and exits 0, and `help` is no command. The two groups whose code has
+  not yet taken that shape are dispatched by `bin/lntt.ts` to their own module:
   `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
   error exiting 2 before Effect loads, and runs them on Effect from the group's folder
-  (`src/check/`, `src/review/`, …). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+  (`src/review/`, `src/ci/`). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -90,7 +90,7 @@ lntt ci local | candidate | proved
   through one exit path that lets stdout and stderr drain before the process exits: a
   pipe on macOS takes writes asynchronously, and an exit right after a long write cuts
   the document with no sign of it. A test fails on any other exit in the package's code. A command reads stdin to its end
-  with `readStdin` (`src/stdin.ts`, for `lntt check body -`) or, on `effect/cli`, the `Stdin` port (`src/ports/stdin.ts`), never with a synchronous read of the descriptor, which
+  with the `Stdin` port (`src/ports/stdin.ts`), never with a synchronous read of the descriptor, which
   throws EAGAIN on a pipe whose writer has not written yet; a test fails on one.
   A reader that leaves early (`| head`, `2>&1 | head`) does not change the exit code: it
   stays the command's.
@@ -128,7 +128,7 @@ lntt ci local | candidate | proved
   where that makes sense. What a project ships to others (a shared package, a skill)
   cites the records of the project that installs it: `recording.externalReferences`
   names those files with the reason, and a glob that matches nothing fails. The checks
-  read the project's files once (`packages/lntt/src/check/tree.ts`): a binary file, known by
+  read the project's files once (the `ProjectTree` port, `packages/lntt/src/check/ports/project-tree.ts`): a binary file, known by
   its extension, and a file past 16 MiB are there with their size and no text; a file that
   is there and cannot be read fails the command, so a check never passes on a file it did
   not read. A new deterministic check is a check of an area, or a new area, never a script
@@ -194,9 +194,9 @@ rests on these criteria:
    (gates) and `lntt board sync` and `lntt board ready` (agent tools); `plan-round` calls
    `lntt get` and `lntt set` (gates) and `lntt board ready` (an agent tool);
    `commit-message` (`lntt get`, commitlint) and `roadmap` (`lntt get`, `lntt set`) stay on
-   the gate side. In the code, `lntt review` imports the check
-   areas and runs them in-process (`packages/lntt/src/review-cli.ts`
-   imports `runArea`), and `lntt worktree start` names branches with
+   the gate side. In the code, `lntt review` runs the check
+   areas in-process (`packages/lntt/src/review/command.ts` through the `Checks` port,
+   `packages/lntt/src/check/ports/checks.ts`), and `lntt worktree start` names branches with
    the gate's code (`packages/lntt/src/worktree/app/start.ts` imports `branchName` and
    `checkBranch`).
 5. **The cost of a split.** A second package needs its placeholder published by hand

@@ -3,8 +3,7 @@
 // this module with import() when they run (./cli/sync.ts).
 //
 // SyncFiles is the two adapters over the FileSystem and Path a layer already holds: what
-// `lntt check`'s areas read what `lntt sync` writes with (src/check/command.ts, src/check/files.ts),
-// until check takes this shape (#368).
+// `lntt check`'s areas read what `lntt sync` writes with (src/check/live.ts).
 
 import * as Layer from 'effect/Layer'
 import { ProjectConfigLive } from '../config/live.ts'

@@ -10,7 +10,7 @@
 // store and the progress file (ReviewStore), the working tree (FileSystem, Path), the worktree's lock (LockFiles, Pids), the clock
 // (Clock), processes (ChildProcessSpawner), the terminal (Console), the environment (Config, HostEnv), the
 // project's configuration (ProjectConfig), the agents' mailbox (Mailbox), and lntt check's areas
-// (Checks, src/check/command.ts). src/review/command.spec.ts runs it on their in-memory layers.
+// (Checks, src/check/ports/checks.ts). src/review/command.spec.ts runs it on their in-memory layers.
 
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Clock from 'effect/Clock'
@@ -29,9 +29,10 @@ import * as Scope from 'effect/Scope'
 import { BaseError, localRef, projectBase } from '../base/base.ts'
 import { type CandidateRules, candidateRules } from '../base/names.ts'
 import { type BranchRules, branchRules } from '../branch/domain/convention.ts'
-import { Checks, ChecksLive } from '../check/command.ts'
-import { citeTarget, citeText, isArea } from '../check/results.ts'
-import { TestRunnerLive } from '../check/scratch.ts'
+import { isArea } from '../check/domain/areas.ts'
+import { citeTarget, citeText } from '../check/domain/cite.ts'
+import { ChecksLive } from '../check/live.ts'
+import { Checks } from '../check/ports/checks.ts'
 import { projectPhase } from '../config/domain/project.ts'
 import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
@@ -565,7 +566,7 @@ const live = (home: string, env: Record<string, string | undefined>) =>
     messagesLive(env.LNTT_MESSAGES_DIR || undefined),
     ChecksLive,
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(GitLive, GhLive, TestRunnerLive)),
+    Layer.provideMerge(Layer.mergeAll(GitLive, GhLive)),
     Layer.provideMerge(ProjectConfigLive),
     Layer.provideMerge(Layer.mergeAll(AgentsLive, LockLive, NodeFileSystem.layer, Path.layer, Digest.layerWebCrypto)),
   )

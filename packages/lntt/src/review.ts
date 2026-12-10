@@ -4,7 +4,7 @@
 // comes back is one list, by severity. The agent that runs it keeps only the judgement:
 // fix, answer the reviewer, or stop and ask.
 
-import { matchesGlob } from './check/glob.ts'
+import { matchesGlob } from './check/domain/glob.ts'
 import type { Phase } from './config/domain/project.ts'
 import type { HeadlessAgent as Agent, Answer, Question } from './headless.ts'
 
