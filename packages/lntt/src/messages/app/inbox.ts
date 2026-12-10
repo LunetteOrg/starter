@@ -6,21 +6,14 @@
 
 import * as Clock from 'effect/Clock'
 import * as Console from 'effect/Console'
-import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import { branchRules } from '../../branch/domain/convention.ts'
 import { ProjectConfig } from '../../config/ports/project-config.ts'
 import type { Address, Message, Target } from '../domain/rules.ts'
-import { Mailbox, MailboxFailed } from '../ports/mailbox.ts'
+import { Mailbox, MailboxFailed, NoWriters } from '../ports/mailbox.ts'
 import type { Wait } from './ask.ts'
 import { liveChildren } from './started.ts'
-
-// An inbox that waits has no child left to wait for: exit 3, not 1 (an error or a timeout), not 2
-// (usage).
-export class NoWriters extends Data.TaggedError('NoWriters')<{ message: string }> {
-  readonly exitCode = 3
-}
 
 export interface InboxAsked extends Wait {
   role: string
