@@ -150,6 +150,11 @@ that moves it.
 - **A port's expected failure is declared in the port's file** (`BoardFailed` in
   `board/ports/board-store.ts`), as a `Data.TaggedError`: it says what went wrong in reaching
   outside, where a domain error says which rule the values break.
+- **A use case fails with an error declared in the file of a port it uses:** the port's own, or a
+  separate one when the command must tell it apart (`LockedError` in
+  `worktree/ports/lock-files.ts`, beside `LockFailed`). A caller imports a port and its failures
+  from one place, and `ports/` is importable from every area. What only a command of `cli/` raises,
+  to give its exit code, is declared there.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; only its adapters read the files. A process
   is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case
