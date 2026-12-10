@@ -195,7 +195,8 @@ that moves it.
   (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
-  use case with its live layers. No file in an area imports `lib/`.
+  use case with its live layers. No file in an area imports `lib/`. Its modules not yet moved
+  there are `src/index.ts` and `src/ci/index.ts` (#370).
 
 ### Names
 
