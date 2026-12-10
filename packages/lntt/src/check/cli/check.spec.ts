@@ -163,7 +163,7 @@ describe('lntt check: usage errors, exit 2, before any configuration is read', (
         [['decisions', '--base=-x'], /--base -x is not a ref/],
         [['decisions', 'structure', 'docs/adr/storage.md'], /storage\.md/],
         [['tests', 'focus', 'a.ts'], /a\.ts/],
-        [['tests', 'touched', '--base=main'], /touched/],
+        [['tests', 'touched', '--base=main'], /UnknownSubcommand.*"touched"/],
         [['decisions', 'numbers'], /numbers needs files or --base/],
         [['cite'], /give at least one path:line/],
         [['cite', 'src/app.ts'], /src\/app\.ts is not path:line/],
