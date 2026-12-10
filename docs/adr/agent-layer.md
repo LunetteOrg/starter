@@ -319,8 +319,8 @@ found later appears in an open pane, and the list outlives a reload of the plugi
   upgrade `@lntt/lntt`; the release notes of 0.6.5 say to run `lntt sync` instead.
 - Claude Code keeps one registered `lunette` marketplace per machine: each Lunette
   project's session start points it at that project's path, and every session loads
-  its own project's copy (observed with Claude Code 2.1.312, two projects in one
-  configuration).
+  its own project's copy (observed with Claude Code 2.1.312 on 2026-10-28, two projects
+  in one configuration).
 
 - A `gh repo view` slower than `GH_TIMEOUT_MS` (a slow network) counts as a failed
   `lntt refs` call: `FAILURES` of them in a row turn the titles off for the session, and

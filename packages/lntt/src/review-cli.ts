@@ -8,12 +8,14 @@ import { env, stderr } from 'node:process'
 import { parseArgs } from 'node:util'
 import { exit } from './exit.ts'
 import type { ReviewCommand } from './review/command.ts'
+import type { Reply } from './review/findings.ts'
 import type { StatusCommand } from './review/status.ts'
 
 const USAGE = `usage: lntt review [--base <branch>] [--plan]
        lntt review reply <finding> <answer>
+       lntt review reply <finding> --fixed | --issue <n> | --decided <reason>
        lntt review allow <rounds>
-       lntt review status [--json] [--query <jq>] [--clear | --prune [--dry-run]]
+       lntt review status [--json] [--query <jq>] [--body | --clear | --prune [--dry-run]]
        lntt review cost [--json] [--query <jq>]`
 
 function usage(message?: string): never {
@@ -47,6 +49,7 @@ function statusCommand(args: string[]): StatusCommand {
     args,
     options: {
       json: { type: 'boolean', default: false },
+      body: { type: 'boolean', default: false },
       clear: { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
       'dry-run': { type: 'boolean', default: false },
@@ -55,6 +58,9 @@ function statusCommand(args: string[]): StatusCommand {
   })
   if (values.clear && values.json) usage('--clear does not take --json')
   if (values.clear && values.query !== undefined) usage('--clear does not take --query')
+  if (values.body && (values.json || values.query !== undefined || values.clear || values.prune)) {
+    usage('--body goes alone')
+  }
   if (values.prune && (values.clear || values.json || values.query !== undefined)) {
     usage('--prune takes only --dry-run')
   }
@@ -62,6 +68,7 @@ function statusCommand(args: string[]): StatusCommand {
   return {
     kind: 'status',
     json: values.json,
+    body: values.body,
     clear: values.clear,
     prune: values.prune,
     dryRun: values['dry-run'],
@@ -77,12 +84,30 @@ function costCommand(args: string[]): StatusCommand {
   return { kind: 'cost', json: values.json, ...(values.query === undefined ? {} : { query: values.query }) }
 }
 
+// What a reply says of its finding: a flag right after it, or the words of the answer, which may hold
+// dashes of their own.
+function parseReply([first, ...rest]: string[]): Reply {
+  if (first === '--fixed') {
+    if (rest.length > 0) usage('--fixed takes nothing')
+    return { kind: 'fixed' }
+  }
+  if (first === '--issue') {
+    const [issue = '', ...more] = rest
+    if (more.length > 0 || !/^#?[1-9]\d*$/.test(issue)) usage('--issue takes the number of one issue')
+    return { kind: 'issue', issue: Number(issue.replace('#', '')) }
+  }
+  const text = (first === '--decided' ? rest : [first ?? '', ...rest]).join(' ')
+  if (text.trim() === '')
+    usage(first === '--decided' ? '--decided takes the reason' : 'give the finding and the answer')
+  return first === '--decided' ? { kind: 'decided', reason: text } : { kind: 'answer', text }
+}
+
 // A round, a reply or allow, from its arguments: usage, exit 2, before Effect loads.
 function parseCommand(command: string | undefined, args: string[]): ReviewCommand {
   if (command === 'reply') {
     const [id, ...words] = args
-    if (!id || words.length === 0) usage('give the finding and the answer')
-    return { kind: 'reply', id, answer: words.join(' ') }
+    if (!id || id.startsWith('-')) usage('give the finding first, then the answer or how it ended')
+    return { kind: 'reply', id, reply: parseReply(words) }
   }
   if (command === 'allow') {
     const [count, ...rest] = args

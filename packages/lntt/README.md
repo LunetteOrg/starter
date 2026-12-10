@@ -226,7 +226,7 @@ worktree (`orca worktree current`); it leaves an existing branch alone.
 
 ```sh
 lntt pr block                        # the empty retrospective block, from the configuration
-lntt check body                      # FAIL on a missing block, a missing, repeated or empty label
+lntt check body                      # FAIL on a missing block, a missing, repeated or empty label, a finding left open
 lntt check body --pr 171             # another pull request's body; `-` reads it on stdin
 lntt check body template             # the template holds the block lntt pr block prints
 lntt retro add --label friction "…"  # one item under a label of the open candidate's retrospective comment
@@ -238,6 +238,10 @@ the markers on lines of their own. A value may run on the lines below its label;
 comment is no value; the configured `none` is an answer. `lntt check body` is an area of
 `lntt check` whose input is not in the repository: it reads the current branch's pull
 request with `gh` unless told otherwise, and `lntt check` alone reports it `NOT RUN`.
+Its `findings` check reads the same body: a list item that starts with a review finding's id
+(`- f12 …`) must say how it ended, after a dash: `fixed`, `dropped: <reason>` or `followed up: #<issue>`,
+as `lntt review status --body` prints it. Items inside the retrospective block, a comment or a code
+block are not read, and a finding named only in prose is not recognised.
 Its `template` check reads the repository: the template at `delivery.pullRequest.template`
 holds the block `lntt pr block` prints, so `lntt check` alone runs it. The `retrospective` skill fills the block and harvests the
 merged pull requests' blocks.
@@ -418,10 +422,15 @@ lntt review                       # one round on the current branch; a summary o
 lntt review --base <branch>       # against another base than the resolved one (a stacked pull request)
 lntt review --plan                # the range, the lenses and their agents; runs nothing
 lntt review reply f2 "line 120 excludes it"   # answer the reviewers who found f2
+lntt review reply f3 "the name is the API's"  # a note or a pre-existing finding: dropped, with the reason
+lntt review reply f3 --fixed      # fixed at the head; clean once a round has read that commit
+lntt review reply f3 --issue 412  # followed up by an issue that exists
+lntt review reply f2 --decided "accepted until the rewrite"   # a person's decision, on a blocking finding
 lntt review allow 2               # two rounds more for this branch, past maxRounds
 lntt review status                # the worktree's state: each level folded, the outcome, what to act on
 lntt review status --json         # the whole state, one shape whatever the case
 lntt review status --query '.state.rounds[1:3][] | {round,usd}'   # a part of it, in jq
+lntt review status --body         # the lines of the pull request body: each finding with how it ended
 lntt review status --clear        # remove this merged branch's state, ledger, progress (or an unreadable state)
 lntt review status --prune        # remove the state and ledger of branches that are gone; --dry-run says which
 lntt review cost                  # the branch's rounds, tokens and USD: the pull request's Review cost line
@@ -431,17 +440,18 @@ lntt review cost --json           # each round's cost and the total
 `lntt review status` is how the state is read: never from the files, which are one per
 branch in the place described under [Where the state is kept](#where-the-state-is-kept).
 Its exit code is 0 when this branch's last round is clean, 1 with something to act on (a
-blocking finding open, a failed or partial lens), 3 at the limit, 4 with no round on this
+finding open at any severity, a declared fix no round has read, a failed or partial lens), 3 at the limit, 4 with no round on this
 branch (none yet, or a detached HEAD). `--json` gives `branch`, `running` (the pid
 of a round holding the lock) and `state`: its `branch`, `current` (always true), `updated`, `merged`
 (null when it cannot be told: no base to compare with, an open candidate GitHub
 could not name, no commit of the branch; with `delivery.candidate` set, status asks
 GitHub for the open candidate, as every lntt command that resolves the base does), the round, `limit`
-(maxRounds and the rounds allowed), `reviewed`, `clean`, `atLimit`, `scope`, `lenses`, `open`, `replied`
-(with the `reply` the author gave), `closed` (the ledger), `failed`, `partial`, `skipped`,
+(maxRounds and the rounds allowed), `reviewed`, `clean`, `atLimit`, `unread` (the commit of a declared fix no round has read, or null),
+`blocking`, `scope`, `lenses`, `open` (every open finding, the pre-existing included), `replied`
+(with the `reply` the author gave), `closed` (the findings that ended), `failed`, `partial`, `skipped`,
 `tokens`, `cost`, `findings` (the last round's, every verdict), `refuted`, `repeated` (the
 fresh findings that repeat a ledger entry, with `closedWhat` and `closedBy`), `preexisting`
-(the ledger's pre-existing findings, every round's) and `rounds`
+(every round's pre-existing findings, each with how it ended) and `rounds`
 (each round's cost). A state that cannot be read is an error, exit 1, with nothing on
 stdout even with `--json`. `--clear` also removes it; it never runs while a round holds
 the lock, never removes the lock, and refuses on the current branch until it is merged
@@ -451,7 +461,8 @@ Without a flag, on this branch's state, status folds each level before the outco
 each label the key under `.state`:
 
 ```
-findings: 14 (3 open)
+findings: 14
+open: 3
 refuted: 2
 repeated: 1
 closed: 5
@@ -509,8 +520,8 @@ A round, on a clean working tree:
    to every verifier but the agents that found it, briefed to refute it
    ([`agents/verify.md`](./agents/verify.md)), with the same list in `development`.
    All confirm: confirmed. All refute:
-   refuted. Otherwise undecided. Findings still open from the last round go back to
-   them on the new head.
+   refuted. Otherwise undecided. Blockers and warnings still open from the last round go
+   back to them on the new head.
 
 Progress goes to stderr (tokens per agent, `round N done`) and, as JSON events with the
 pid of `lntt review` and a beat every 15 seconds, to `<git dir>/lntt-review.progress`
@@ -522,17 +533,18 @@ stdout is the round's summary: the outcome line and the lines per thing to act o
 `lntt review status` prints, without the folded levels. The whole result stays in the state:
 `findings` to act on, `refuted` with their proofs, `failed` reviewers and verifiers, `cost`
 in USD when the agents report it (claude does), read with `lntt review status`. Exit 0
-when no blocker or warning is left and nothing failed, 1 otherwise; notes are reported
-and do not block, nor are they carried to the next round. From the round after
-`delivery.review.warningRounds` a warning does not block either: the round's `blocking`
-names only `blocker`, and the warnings left go in the pull request as open items. The
-branch keeps a ledger of the findings it closed (fixed, refuted, accepted open) in
+when no finding is open, whatever its severity, nothing failed and a round has read every
+declared fix; 1 otherwise. `blocking` names the severities the author's word alone does not
+end: `blocker` and `warning` in the first `delivery.review.warningRounds` rounds, `blocker`
+after them. An open note is carried to the next round with no verifier; a fresh finding at
+its place that is more severe raises it, and is verified. The
+branch keeps a ledger of the findings that ended (fixed, refuted, dropped, followed up) in
 its own file next to the state: each round's reviewers read the entries on the files of
 the change and those with no anchor, each verifier those on its finding's file; a
 fresh finding that repeats one on a line that did not change goes to `repeated`, not
-verified and not blocking. A finding a reviewer marks `[pre-existing]`, on a line the
-branch did not write, is not verified and does not block: it enters the ledger at once,
-is not reported again, and is listed apart for the pull request body. A reply that is neither
+verified and not open. A finding a reviewer marks `[pre-existing]`, on a line the
+branch did not write, is not verified: it enters the ledger at once, open, and
+is not reported again. A reply that is neither
 finding lines nor `no findings` counts as a failed reviewer; after a failure the next
 round reads the same range again. A reviewer is stopped after
 `delivery.review.timeoutMinutes` and counts as failed; at most
@@ -545,9 +557,18 @@ worktree. An agent marked
 cannot start prints `lntt review: error: …`. Agents that are not installed, or
 that cannot be made read-only, are refused before any starts.
 
-`reply` resumes the sessions of the reviewers who found the finding with the author's
-answer ([`agents/reply.md`](./agents/reply.md)); the finding closes when all withdraw it.
-A finding whose reviewer cannot be resumed is refused: the person decides on it.
+`reply` ends an open finding. On a blocking one the answer goes to the sessions of the
+reviewers who found it ([`agents/reply.md`](./agents/reply.md)); the finding closes when all
+withdraw it, and one whose reviewer cannot be resumed is refused: the person decides on it.
+On any other finding (a note, a warning past `warningRounds`, a pre-existing one) the answer
+is the reason it is dropped, and no agent runs. `--fixed`, refused on a blocking finding and
+with no commit since the round that found it, ends it at the head. `--issue <n>` asks GitHub
+for the issue, in the repository `gh` works on (`gh repo set-default`), and closes nothing when
+it is not there, is a pull request or GitHub does not answer. `--decided "<reason>"` drops any finding. On a blocking finding `--issue` and
+`--decided` are a person's decision, which lntt records and cannot prove. The flag goes right
+after the id. stdout is JSON: `id`, `withdrawn` and `replies` when reviewers answered, else
+`id`, `outcome` (`fixed`, `dropped`, `followed-up`) and its `commit`, `reason` or `issue`,
+with `decided` for a person's. Exit 1 on a refusal, or when a reviewer keeps the finding.
 
 A branch takes at most `delivery.review.maxRounds` rounds, one with a failure among
 them. The round past the limit does not start: `lntt review: limit: …` on stderr with the findings still open, the
@@ -556,8 +577,8 @@ last round's summary on stdout, a `limit` event in the progress file, exit 3. On
 orchestrator as a message the round does not wait for (`asked` in the event,
 `lntt review: limit: sent <id>` on stderr). `allow`
 gives the current branch more rounds, kept in its state; the configuration and the
-other branches stay as they are. A run with no new commit is not a round and is never
-stopped.
+other branches stay as they are. A run with no file to read (no new commit, an
+empty one, vendored files alone) is not a round and is never stopped.
 
 ### Where the state is kept
 

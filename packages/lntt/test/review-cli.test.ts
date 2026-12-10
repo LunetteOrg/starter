@@ -245,7 +245,7 @@ describe('lntt review, end to end with a fake agent', () => {
     assert.equal(again.code, 0, again.err)
   })
 
-  test('a pre-existing finding on a line the branch did not write: clean, listed apart, kept in the ledger', () => {
+  test('a pre-existing finding on a line the branch did not write: open, verified by nobody, kept in the ledger until a reply ends it', () => {
     git('switch', '-q', 'main')
     writeFileSync(join(repo, 'c.md'), 'one\nOrca 1.2\nthree\n')
     git('add', 'c.md')
@@ -257,8 +257,8 @@ describe('lntt review, end to end with a fake agent', () => {
     const r = lntt(['--base', 'main'], {
       FAKE_REVIEW: '- [warning] [pre-existing] c.md:2 — Orca 1.2 is stale — update',
     })
-    assert.equal(r.code, 0, r.err)
-    assert.match(r.out, /, clean; 0 open, 0 replied, 1 closed, 1 pre-existing,/)
+    assert.equal(r.code, 1, r.err)
+    assert.match(r.out, /, not clean; 1 open \(0 blocking, 1 pre-existing\), 0 replied, 0 closed,/)
     assert.match(r.out, /^ {2}pre-existing f1 warning c\.md:2 — Orca 1\.2 is stale$/m)
     assert.doesNotMatch(readFileSync(log, 'utf8'), /^VERIFY/m)
     const result = reading()
@@ -266,6 +266,8 @@ describe('lntt review, end to end with a fake agent', () => {
       result.preexisting.map((c: Closed) => [c.id, c.outcome, c.cited]),
       [['f1', 'pre-existing', 'Orca 1.2']],
     )
+    const early = lntt(['reply', 'f1', '--fixed'])
+    assert.match(early.err, /error: f1: no commit since the round that found it/)
 
     // The same mark on a line the branch changed is dropped: verified, and it blocks.
     // A diff with a header lntt cannot read (git quotes a control character in octal): no
@@ -284,6 +286,7 @@ describe('lntt review, end to end with a fake agent', () => {
       [
         ['a.ts', 'confirmed', undefined],
         ['c.md', 'confirmed', undefined],
+        ['c.md', undefined, true],
       ],
     )
     assert.match(again.out, /^ {2}pre-existing f1 warning c\.md:2 — Orca 1\.2 is stale$/m, 'still listed')
@@ -709,7 +712,7 @@ describe('lntt review at delivery.review.maxRounds', () => {
     const text = readFileSync(join(repo, '.git/lntt-messages/to-coordinator-alpha', file as string), 'utf8')
     assert.match(
       text,
-      /^#1 feat\/1\/x: lntt review limit, round 2 would pass delivery\.review\.maxRounds \(1\); still open: f1 \(warning, confirmed\); decide: the pull request as it is, pnpm exec lntt review allow <rounds>, or an issue for what is open$/m,
+      /^#1 feat\/1\/x: lntt review limit, round 2 would pass delivery\.review\.maxRounds \(1\); still open: f1 \(warning, confirmed\); decide: pnpm exec lntt review allow <rounds>, or how each open finding ends \(an issue that follows it up, or the reason to drop it\)$/m,
     )
     assert.match(text, /^- f1 \[warning, confirmed\] a\.ts:1 — w — a$/m)
     assert.deepEqual(events().at(-1).asked, {
@@ -1605,7 +1608,8 @@ describe('reading a part of the review state', () => {
       assert.equal(
         r.out,
         `${[
-          'findings: 3 (2 open)',
+          'findings: 3',
+          'open: 2',
           'refuted: 2',
           'repeated: 1',
           'closed: 5',
@@ -1806,7 +1810,7 @@ describe('reading a part of the review state', () => {
 
   describe("a round's stdout", () => {
     // The lines of status past its folded block: what a round prints.
-    const statusThings = () => `${lntt(['status']).out.split('\n').slice(8).join('\n')}`
+    const statusThings = () => `${lntt(['status']).out.split('\n').slice(9).join('\n')}`
 
     test('is the summary of status, a finding per line and no JSON', () => {
       const r = lntt(['--base', 'main'], blocker)
@@ -1880,6 +1884,66 @@ describe('reading a part of the review state', () => {
       assert.match(r.err, /lntt review: branch total: 1 round/)
     })
 
+    test('a reply that says how a finding ended takes its flag right after the id; the rest is a usage error', () => {
+      const note = { FAKE_REVIEW: '- [note] a.ts:1 — n — a\\n- [note] (no anchor) — m — a' }
+      assert.equal(lntt(['--base', 'main'], note).code, 1)
+      const before = readFileSync(stateFile(), 'utf8')
+      for (const args of [
+        ['--fixed', 'now'],
+        ['--issue'],
+        ['--issue', '0'],
+        ['--issue', 'x'],
+        ['--issue', '1', '2'],
+        ['--decided'],
+        ['--decided', ' '],
+        [],
+        [''],
+      ]) {
+        assert.equal(lntt(['reply', 'f1', ...args]).code, 2, args.join(' '))
+      }
+      assert.equal(lntt(['reply', '--fixed', 'f1']).code, 2, 'the id comes first')
+      for (const flag of ['--json', '--query=.', '--clear', '--prune', '--dry-run']) {
+        assert.equal(lntt(['status', '--body', flag]).code, 2, flag)
+      }
+      assert.equal(readFileSync(stateFile(), 'utf8'), before)
+
+      const early = lntt(['reply', 'f1', '--fixed'])
+      assert.equal(early.code, 1)
+      assert.match(early.err, /error: f1: no commit since the round that found it/)
+      const dropped = lntt(['reply', 'f1', 'no', '--issue', 'covers', 'it'])
+      assert.deepEqual(JSON.parse(dropped.out), { id: 'f1', outcome: 'dropped', reason: 'no --issue covers it' })
+      const decided = lntt(['reply', 'f2', '--decided', 'out', 'of', 'scope'])
+      assert.deepEqual(JSON.parse(decided.out), {
+        id: 'f2',
+        outcome: 'dropped',
+        reason: 'out of scope',
+        decided: true,
+      })
+      const body = lntt(['status', '--body'])
+      assert.equal(body.code, 0, body.err)
+      assert.equal(
+        body.out,
+        [
+          '- f1 [note] (no anchor) — m — dropped: no --issue covers it',
+          '- f2 [note] `a.ts:1` — n — dropped: out of scope (decided by a person)',
+          '',
+        ].join('\n'),
+      )
+    })
+
+    test('--issue takes the number with or without its mark, and asks gh for it', () => {
+      const note = { FAKE_REVIEW: '- [note] a.ts:1 — n — a' }
+      assert.equal(lntt(['--base', 'main'], note).code, 1)
+      writeFileSync(
+        join(bin, 'gh'),
+        `#!/bin/sh\necho "$*" >> "${log}"\nprintf 't\\thttps://github.com/o/r/issues/12\\n'\n`,
+      )
+      chmodSync(join(bin, 'gh'), 0o755)
+      const r = lntt(['reply', 'f1', '--issue', '#12'])
+      assert.deepEqual(JSON.parse(r.out), { id: 'f1', outcome: 'followed-up', issue: 12 }, r.err)
+      assert.match(readFileSync(log, 'utf8'), /^api repos\/\{owner\}\/\{repo\}\/issues\/12 /m)
+    })
+
     test('a reply answers in JSON, as it did', () => {
       assert.equal(lntt(['--base', 'main'], blocker).code, 1)
       const reply = lntt(['reply', 'f1', 'no'], { FAKE_REPLY: 'kept\\nstill wrong' })
@@ -1900,7 +1964,7 @@ describe('reading a part of the review state', () => {
       )
       assert.equal(
         r.out.replace(', round 2 refused at the limit', ''),
-        lntt(['status']).out.split('\n').slice(8).join('\n'),
+        lntt(['status']).out.split('\n').slice(9).join('\n'),
       )
       assert.match(r.err, /lntt review: branch total: 1 round, 3k tokens, 0\.02 USD/)
     })
@@ -1948,14 +2012,14 @@ describe("where lntt review keeps a branch's rounds", () => {
   }
 
   test('two branches reviewed in turn in one worktree each keep their round and their ledger', () => {
-    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 0)
+    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 1)
     commit(3)
-    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 0)
+    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 1)
     const x = readFileSync(ledgerFile('feat/1/x'), 'utf8')
     git('switch', '-q', 'main')
     git('switch', '-qc', 'feat/2/y')
     commit(7)
-    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 0)
+    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 1)
     assert.deepEqual([state('feat/2/y').round, state('feat/2/y').rounds.length], [1, 1])
     assert.equal(JSON.parse(readFileSync(ledgerFile('feat/2/y'), 'utf8')).branch, 'feat/2/y')
     assert.deepEqual([state('feat/1/x').round, state('feat/1/x').rounds.length], [2, 2], "x's rounds are x's")
@@ -1963,7 +2027,7 @@ describe("where lntt review keeps a branch's rounds", () => {
 
     git('switch', '-q', 'feat/1/x')
     commit(4)
-    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 0)
+    assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 1)
     assert.equal(state('feat/1/x').round, 3, 'back on x, the next round is its third')
     assert.equal(state('feat/2/y').round, 1)
   })
@@ -2087,7 +2151,7 @@ describe("where lntt review keeps a branch's rounds", () => {
     const old = (name = 'lntt-review.json') => join(repo, '.git', name)
 
     test('is read once: moved to the file of the branch it names, with a line saying so', () => {
-      assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 0)
+      assert.equal(lntt(['--base', 'main'], { FAKE_REVIEW: note }).code, 1)
       renameSync(stateFile(), old())
       renameSync(ledgerFile(), old('lntt-review-ledger.json'))
       const r = lntt(['status', '--json'])

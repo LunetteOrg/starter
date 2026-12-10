@@ -13,11 +13,11 @@ Closes #
 
 ## Review
 
-<!-- lntt review: the rounds, what each found and how it ended. -->
+<!-- lntt review: the rounds, and what each found. -->
 
-## Pre-existing findings
+## Findings
 
-<!-- lntt review's pre-existing findings (lines the change did not touch): id, path:line, sentence. The person decides at the squash whether each becomes an issue. -->
+<!-- The lines of pnpm exec lntt review status --body: each finding dropped, followed up by an issue or pre-existing, with how it ended. "None" when it prints nothing. -->
 
 ## Checks
 

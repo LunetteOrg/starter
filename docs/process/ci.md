@@ -116,7 +116,7 @@ every push to `main`, with the token `LNTT_SANDBOX_TOKEN`, a fine-grained token 
   code of a pull request reads the token, a bot's or one that edits `ci.yml` included: a
   regression of the GitHub adapter shows on the push after the merge.
 - **Every test passes, none skipped.** The job fails when a test skips (a variable lost,
-  the token without admin, no open issue at Todo on the Project): a skip there is
+  `LNTT_SANDBOX_ADMIN` among them, no open issue at Todo on the Project): a skip there is
   coverage lost without a red.
 - **One run at a time.** Runs share the sandbox, and each one undoes its own writes: the
   job's `concurrency` group `lntt-sandbox` never cancels the run that is writing, and keeps

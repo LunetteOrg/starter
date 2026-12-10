@@ -308,7 +308,7 @@ describe('the review state, read with lntt review status', () => {
     assert.match(review, /The state between rounds is read only with `lntt review status`, never by opening its files/)
     assert.match(
       review,
-      /Exit 0: this branch's last round is clean\. 1: something to act on\. 3: at the limit\. 4: no round on this branch\./,
+      /Exit 0: this branch's last round is clean\. 1: something to act on, a finding open at any severity\. 3: at the limit\. 4: no round on this branch\./,
     )
     assert.match(review, /`pnpm exec lntt review status --clear` removes the current branch's state once it is merged/)
     assert.match(review, /`pnpm exec lntt review status\s+--prune` removes those of branches that are gone/)

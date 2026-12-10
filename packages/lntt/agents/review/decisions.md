@@ -22,7 +22,9 @@ is what needs judgement.
    about the world outside (a price, a count of users, another tool's version, what is
    on the board) or a count of the code as it is today goes stale without anyone
    deciding anything: a warning. Ask of each: would it measure the same in a year? A
-   figure about the technology (what an encoding costs) holds. The same figure anchored
+   figure about the technology (what an encoding costs) holds. A fact of another tool or
+   service that says its version, its date or where it was read is true as written, and not
+   a finding; one with none of the three is, and the action is to add one. The same figure anchored
    to two different quantities is a warning too.
 
 In 5 and 6, a line of a touched record that the change did not touch, and does not

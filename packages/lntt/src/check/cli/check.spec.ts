@@ -110,7 +110,7 @@ describe('lntt check: what it prints and its exit code', () => {
       ])
       assert.deepStrictEqual(yield* checks(['decisions', 'numbers', 'docs/adr/nope.md']), ['decisions/figures'])
       assert.deepStrictEqual(yield* checks(['body', 'template']), ['body/template'])
-      assert.deepStrictEqual(yield* checks(['body', '-'], { stdin: 'x' }), ['body/retrospective'])
+      assert.deepStrictEqual(yield* checks(['body', '-'], { stdin: 'x' }), ['body/retrospective', 'body/findings'])
     }),
   )
 

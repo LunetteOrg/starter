@@ -102,7 +102,7 @@ lntt ci local | candidate | proved
   the only reason for another such key.
 - **A reading command gives a summary by default, and jq for a part of its output.** An
   agent reads through a limited window and pays for every character, so the default is
-  short and each level is shown folded, as its key and its count (`findings: 14 (3 open)`).
+  short and each level is shown folded, as its key and its count (`findings: 14`).
   `--query <jq>`, beside every `--json`, runs a jq expression on the command's `--json`
   document (on each of its lines for `lntt check`) and prints its result instead, keeping
   the command's exit code, in the language `gh --jq` also takes: `jq-wasm` (jq 1.8.2 compiled
@@ -257,7 +257,7 @@ So:
     a file that does not validate stops the command with the error, as `lntt review` does
     (`ProjectConfigFiles` in `packages/lntt/src/config/adapters/files.ts`). An invalid file gets
     an error, not the defaults, in every command that reads the configuration, `lntt worktree start`
-    (`projectConfig`) and the commitlint configuration (`commits`) included.
+    and the commitlint configuration (`commits`) included.
   - A removal or a rename is a breaking change, told apart by whether the user of the
     old name has something to move to.
     - A rename, where a replacement exists, takes two releases: the release knows both
