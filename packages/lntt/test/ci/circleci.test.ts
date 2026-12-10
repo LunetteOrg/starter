@@ -2,23 +2,19 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { afterEach, describe, test } from 'node:test'
-import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Layer from 'effect/Layer'
-import { localEvent } from '../../src/ci/adapters/commit-git.ts'
 import { runAsks } from '../../src/ci/app/read-jobs.ts'
 import { circleciJobs } from '../../src/ci/domain/circleci.ts'
 import { emptyConfig } from '../../src/ci/domain/config.ts'
 import type { Job } from '../../src/ci/domain/plan.ts'
-import { GitLive } from '../../src/platform/git.ts'
-import { SpawnerLive } from '../../src/platform/process.ts'
+import { LocalLive } from '../../src/ci/live.ts'
+import { LocalCommit } from '../../src/ci/ports/local-commit.ts'
 import { WorkingDir } from '../../src/ports/working-dir.ts'
 import { repo } from './helpers.ts'
 
 // The real circleci CLI, through the loaders lntt ci local runs (src/ci/app/read-jobs.ts) on the machine:
-// where it runs and its login is valid. What the CLI's failures say is src/ci/host.spec.ts's, the
-// loader's logic src/ci/circleci.spec.ts's.
+// where it runs and its login is valid. What the CLI's failures say is src/ci/adapters/circleci-cli.spec.ts's, the
+// loader's logic src/ci/domain/circleci.spec.ts's.
 
 const PROBE = `
 version: 2.1
@@ -99,17 +95,10 @@ describe('the circleci CLI', () => {
       '.circleci/minimal.yml': continuation('lint'),
     })
     const load = Effect.gen(function* () {
-      const event = yield* localEvent('pull_request', 'main')
-      const dir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({ prefix: 'lntt-ci-' })
-      return yield* runAsks(circleciJobs(root, event, emptyConfig()), { node: process.version, root, dir })
+      const event = yield* (yield* LocalCommit).event('pull_request', 'main')
+      return yield* runAsks(circleciJobs(root, event, emptyConfig()))
     })
-    const list = await Effect.runPromise(
-      load.pipe(
-        Effect.scoped,
-        Effect.provide(Layer.mergeAll(GitLive.pipe(Layer.provide(SpawnerLive)), SpawnerLive, NodeFileSystem.layer)),
-        Effect.provideService(WorkingDir, root),
-      ),
-    )
+    const list = await Effect.runPromise(load.pipe(Effect.provide(LocalLive), Effect.provideService(WorkingDir, root)))
     const job = byKey(list, 'circleci/test')
     assert.deepEqual(job.state, { state: 'run' })
     assert.deepEqual(

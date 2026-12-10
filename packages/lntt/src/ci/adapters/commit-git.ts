@@ -1,43 +1,15 @@
-// The event a local run stands in for, read from the local git state. ci:local never
-// fetches: the base is a ref of this clone (src/base/base.ts finds it), and the report names it.
-//
-// - `pull_request` (the default): the pull request of the current branch into `base`,
-//   ready for review, which is what the cloud runs once a draft leaves draft.
-// - `push`: a push of the current commit to `base` (the main branch: what gates a
-//   release).
-//
-// On Effect, over Git and the base's own lookups.
+// LocalCommitGit: the LocalCommit port on git, over the base's own lookups, which ask GitHub for the
+// open candidate.
 
 import * as Effect from 'effect/Effect'
-import { candidateAt, localRef, repositoryDefault } from '../../base/base.ts'
+import * as Layer from 'effect/Layer'
+import { candidateAt, defaultBranch, localRef, projectBase, remoteRef, repositoryDefault } from '../../base/base.ts'
 import { repositoryOf } from '../../base/names.ts'
+import { Gh } from '../../platform/gh.ts'
 import { Git } from '../../platform/git.ts'
-
-export type EventName = 'pull_request' | 'push'
-
-export interface Event {
-  name: EventName
-  // pull_request: the base branch; push: the branch pushed to.
-  base: string
-  // The branch being checked.
-  head: string
-  sha: string
-  // The ref the diff was taken against, or null when none exists locally.
-  baseRef: string | null
-  // Files changed against the base, for path filters; null when unknown.
-  changed: string[] | null
-  // owner/repo from the origin remote, when it is on GitHub.
-  repository: string | null
-  // The repository's default branch: origin/HEAD's, else main.
-  defaultBranch: string
-}
-
-export interface EventOptions {
-  // The ref to diff against, when the base was resolved (src/base/base.ts); else localRef's.
-  baseRef?: string
-  // delivery.candidate.prefix: a detached HEAD at a candidate's head is that candidate.
-  candidatePrefix?: string
-}
+import { CiFailed } from '../domain/errors.ts'
+import type { Event, EventName, EventOptions } from '../domain/event.ts'
+import { LocalCommit } from '../ports/local-commit.ts'
 
 // What git cannot answer is not known: the event reads null, as with no ref.
 const unknown = <A, E, R>(read: Effect.Effect<A, E, R>) =>
@@ -47,12 +19,12 @@ const unknown = <A, E, R>(read: Effect.Effect<A, E, R>) =>
 const changedSince = (ref: string) => unknown(Effect.flatMap(Git, (git) => git.changed(`${ref}...HEAD`)))
 
 // Files changed from the merge base with `branch` to HEAD; null without a local ref.
-export const changedAgainst = Effect.fnUntraced(function* (branch: string) {
+const changedAgainst = Effect.fnUntraced(function* (branch: string) {
   const ref = yield* unknown(localRef(branch))
   return ref ? yield* changedSince(ref) : null
 })
 
-export const localEvent = Effect.fnUntraced(function* (name: EventName, base: string, options: EventOptions = {}) {
+const localEvent = Effect.fnUntraced(function* (name: EventName, base: string, options: EventOptions = {}) {
   const git = yield* Git
   let head = (yield* unknown(git.branch)) ?? 'HEAD'
   // The workflows read the branch's name (the branch check): a candidate checked out
@@ -74,3 +46,28 @@ export const localEvent = Effect.fnUntraced(function* (name: EventName, base: st
     defaultBranch: (yield* unknown(repositoryDefault)) ?? 'main',
   } satisfies Event
 })
+
+const failed = (error: { message: string }) => new CiFailed({ message: error.message })
+
+export const LocalCommitGit = Layer.effect(LocalCommit)(
+  Effect.gen(function* () {
+    const git = yield* Git
+    const gh = yield* Gh
+    const onGit = Effect.provideService(Git, git)
+    return LocalCommit.of({
+      root: Effect.mapError(git.root, failed),
+      uncommitted: Effect.mapError(git.status, failed),
+      repository: Effect.mapError(git.commonDir, failed),
+      base: (event, candidate) =>
+        Effect.gen(function* () {
+          if (event === 'push') {
+            const branch = yield* defaultBranch(candidate)
+            return { branch, ref: yield* remoteRef(branch), warning: null }
+          }
+          return yield* projectBase(candidate, 'head')
+        }).pipe(Effect.mapError(failed), onGit, Effect.provideService(Gh, gh)),
+      event: (name, base, options) => onGit(localEvent(name, base, options)),
+      changedAgainst: (branch) => onGit(changedAgainst(branch)),
+    })
+  }),
+)

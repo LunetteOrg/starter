@@ -1,24 +1,21 @@
 // GitHub Actions: every workflow in .github/workflows, parsed and validated by
-// @actions/workflow-parser, turned into the jobs the event triggers and what a local
+// @actions/workflow-parser (src/ci/adapters/ci-files-disk.ts), turned into the jobs the event triggers and what a local
 // run does with each step. The converted template gives the events, jobs and
 // normalized conditions; the parsed token tree gives what the template drops (`with`,
 // `working-directory`, `shell`, `defaults`).
 
-import type { Event } from '../adapters/commit-git.ts'
+import type { WorkflowTemplate } from '@actions/workflow-parser'
 import {
-  convertWorkflowTemplate,
   isBasicExpression,
   isLiteral,
   isMapping,
   isSequence,
   isString,
-  NoOperationTraceWriter,
-  parseWorkflow,
-  type WorkflowTemplate,
-} from '../adapters/workflow-parser.ts'
+} from '@actions/workflow-parser/templates/tokens/type-guards'
 import { localAction, SHELLS } from './actions.ts'
-import { type Asks, awaited, joinPath, list, read } from './asks.ts'
+import { type Asks, joinPath, list, read, workflow } from './asks.ts'
 import type { CiConfig } from './config.ts'
+import type { Event } from './event.ts'
 import { type Context, evaluate, interpolate, type Outcome } from './expressions.ts'
 import { type BranchFilters, branchFilter, type PathFilters, pathFilter } from './filters.ts'
 import { cloudOnlyReason, type Job, type JobState, type Local, type Step } from './plan.ts'
@@ -30,6 +27,13 @@ type Mapping = Token & {
   [Symbol.iterator](): Iterator<{ key: Token; value: Token }>
 }
 type TemplateJob = WorkflowTemplate['jobs'][number]
+
+// A workflow as @actions/workflow-parser reads it: the token tree as written, and the converted
+// template.
+export interface Workflow {
+  tree: Token
+  template: WorkflowTemplate
+}
 
 // The pull_request actions after which a ready pull request runs its CI.
 const READY_ACTIONS = ['opened', 'synchronize', 'reopened', 'ready_for_review']
@@ -208,15 +212,8 @@ function jobNotes(job: TemplateJob & { type: 'job' }): string[] {
 function* workflowJobs(root: string, file: string, event: Event, config: CiConfig): Asks<Job[]> {
   const content = yield* read(joinPath(root, '.github/workflows', file))
   if (content === null) throw new Error(`.github/workflows/${file}: cannot be read`)
-  const parsed = parseWorkflow({ name: file, content }, new NoOperationTraceWriter())
-  const errors = parsed.context.errors.getErrors()
-  if (errors.length > 0 || !parsed.value) {
-    throw new Error(`.github/workflows/${file}: ${errors.map((e) => e.message).join('; ') || 'not a workflow'}`)
-  }
-  const value = parsed.value
-  const template = yield* awaited(() => convertWorkflowTemplate(parsed.context, value))
+  const { tree: rawRoot, template } = yield* workflow(file, content)
   const trigger = triggered(template.events, event)
-  const rawRoot = parsed.value as Token
   const github = githubContext(event, root)
   const secrets = config.fake.secrets
   const vars = config.fake.vars

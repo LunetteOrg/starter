@@ -3,25 +3,18 @@
 // job. Within a job, a failed step skips the following ones unless their condition asks for a
 // failure (`if: failure()`, `when: on_fail`).
 //
-// Each command is a child of Effect's spawner in a process group of its own (a session of its own:
-// no controlling terminal, as on a CI runner), a resource of the step's scope. When it outlasts
-// the timeout or the run passes its deadline, the step's fiber stops waiting and closes the scope;
-// so does an interrupt of the run: the spawner sends SIGTERM to the group, waits up to
-// `killAfterMs` for it to go, then sends SIGKILL (docs/adr/effect-in-lntt.md#services). A command
+// Each command runs in a process group of its own (the Commands port), a resource of the step's
+// scope. When it outlasts the timeout or the run passes its deadline, the step's fiber stops
+// waiting and closes the scope, which stops the group; so does an interrupt of the run. A command
 // that passed leaves what it started in the background running, as the cloud does for the job's
 // next steps; a command that failed takes its group with it. The library's Promise form is
-// `runJobs` in src/ci/run.ts.
+// `runJobs` in src/ci/index.ts.
 
 import * as Clock from 'effect/Clock'
-import * as Context from 'effect/Context'
 import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as Layer from 'effect/Layer'
-import * as Option from 'effect/Option'
-import * as Stream from 'effect/Stream'
-import { start } from '../../platform/process.ts'
 import type { Job, Local, Step } from '../domain/plan.ts'
 import {
   type JobResult,
@@ -33,17 +26,9 @@ import {
   type StepResult,
   type StepStatus,
   timeoutText,
-} from '../run.ts'
-
-// The machine a run reports when it stops a command: its load average and its cores.
-export class Machine extends Context.Service<
-  Machine,
-  { readonly load: Effect.Effect<readonly number[]>; readonly cores: number }
->()('@lntt/lntt/ci/runner/Machine') {
-  static memory(load: readonly number[], cores: number) {
-    return Layer.succeed(Machine)(Machine.of({ load: Effect.succeed(load), cores }))
-  }
-}
+} from '../domain/run.ts'
+import { Commands } from '../ports/commands.ts'
+import { Machine } from '../ports/machine.ts'
 
 export interface RunOptions {
   log: (line: string) => Effect.Effect<void>
@@ -68,35 +53,13 @@ export interface RunOptions {
   killAfterMs?: number
 }
 
-const text = <E>(stream: Stream.Stream<Uint8Array, E>) => Stream.mkString(Stream.decodeText(stream))
-
-// How many containers `docker ps` lists with `filter`, or null when Docker does not answer within
-// three seconds.
-const containers = (...filter: string[]) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const docker = yield* start('docker', ['ps', '-q', ...filter], {
-        stdin: 'ignore',
-        stderr: 'ignore',
-        killSignal: 'SIGKILL',
-      })
-      const [out, code] = yield* Effect.all([text(docker.stdout), docker.exitCode], { concurrency: 'unbounded' })
-      return code === 0 ? out.split('\n').filter((line) => line !== '').length : null
-    }),
-  ).pipe(
-    Effect.timeoutOption(Duration.seconds(3)),
-    Effect.map(Option.getOrNull),
-    Effect.orElseSucceed(() => null),
-  )
-
 // The load average, the cores, and the containers running (Testcontainers' among them): what
 // tells a slow machine from a hung test. Without Docker, no containers are named.
 export const machineLoad = Effect.gen(function* () {
   const machine = yield* Machine
-  const [load, all, testcontainers] = yield* Effect.all(
-    [machine.load, containers(), containers('--filter', 'label=org.testcontainers=true')],
-    { concurrency: 'unbounded' },
-  )
+  const [load, { all, testcontainers }] = yield* Effect.all([machine.load, machine.containers], {
+    concurrency: 'unbounded',
+  })
   return loadLine(load, machine.cores, all, testcontainers)
 })
 
@@ -141,7 +104,7 @@ type Ending = { kind: 'exit'; code: number } | { kind: 'timer' } | { kind: 'stop
 
 const exec = Effect.fnUntraced(function* (
   argv: string[],
-  cwd: string | undefined,
+  cwd: string,
   env: Record<string, string>,
   options: RunOptions,
   state: RunState,
@@ -153,33 +116,24 @@ const exec = Effect.fnUntraced(function* (
   const untilDeadline = deadline ? deadline.at - (yield* Clock.currentTimeMillis) : Number.POSITIVE_INFINITY
   const byDeadline = untilDeadline < (options.timeoutMs ?? Number.POSITIVE_INFINITY)
   const delay = Math.min(untilDeadline, options.timeoutMs ?? Number.POSITIVE_INFINITY)
-  const output = options.output ?? 'inherit'
+  const commands = yield* Commands
   const run = Effect.scoped(
     Effect.gen(function* () {
-      const child = yield* start(argv[0] as string, argv.slice(1), {
-        ...(cwd === undefined ? {} : { cwd }),
+      const child = yield* commands.start({
+        argv,
+        cwd,
         env: { CI: 'true', ...env },
-        extendEnv: true,
-        stdin: 'ignore',
-        stdout: output,
-        stderr: output,
-        killSignal: 'SIGTERM',
-        forceKillAfter: Duration.millis(options.killAfterMs ?? KILL_AFTER_MS),
+        output: options.output ?? 'inherit',
+        killAfterMs: options.killAfterMs ?? KILL_AFTER_MS,
       })
-      if (options.onGroup) yield* options.onGroup(child.pid)
-      const racers: Effect.Effect<Ending>[] = [
-        // A command ended by a signal has no exit code: 128, as a shell reads it.
-        child.exitCode.pipe(
-          Effect.map((code): Ending => ({ kind: 'exit', code: Number(code) })),
-          Effect.orElseSucceed((): Ending => ({ kind: 'exit', code: 128 })),
-        ),
-      ]
+      if (options.onGroup) yield* options.onGroup(child.group)
+      const racers: Effect.Effect<Ending>[] = [Effect.map(child.exitCode, (code): Ending => ({ kind: 'exit', code }))]
       // The Clock chains its timers past their 32-bit range: a long delay does not fire at once.
       if (Number.isFinite(delay))
         racers.push(Effect.as(Effect.sleep(Duration.millis(Math.max(0, delay))), { kind: 'timer' }))
       if (options.stop) racers.push(Effect.as(Deferred.await(options.stop), { kind: 'stop' }))
       const ending = yield* Effect.raceAll(racers)
-      if (ending.kind === 'exit' && ending.code === 0) yield* child.unref
+      if (ending.kind === 'exit' && ending.code === 0) yield* child.letGo
       // The load is read while the scope's release stops the group, not before it.
       const load = ending.kind === 'timer' ? yield* Effect.forkChild(readLoad(options)) : null
       return { ending, load }

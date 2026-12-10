@@ -1,13 +1,6 @@
-// The sections of .agents/config.* that `lntt ci` reads, from the configuration's data:
-// `ci.local` (without it: nothing cloud-only, no fake values, the built-in actions
-// only, a machine-wide lock, 30 minutes per step) and `delivery.candidate` (without
-// it: no candidate).
+// The `ci.local` section of .agents/config.*, from the configuration's data. Without it: nothing
+// cloud-only, no fake values, the built-in actions only, a machine-wide lock, 30 minutes per step.
 
-import { readyRules } from '../../board/domain/ready.ts'
-import { CANDIDATE_STATUS } from '../../config/domain/defaults.ts'
-import { retrospectiveBlock, retrospectiveRules } from '../../pull-request/domain/retrospective.ts'
-import { automatedEntries } from '../../sync/domain/automated.ts'
-import type { CandidateConfig } from '../candidate.ts'
 import type { LockScope } from './lock.ts'
 
 export type ActionMapping = { run: string } | { skip: string }
@@ -45,23 +38,5 @@ export function ciConfigOf(config: Record<string, unknown>): CiConfig {
     actions: local.actions ?? {},
     lock: local.lock ?? 'machine',
     timeoutMinutes: local.timeoutMinutes ?? 30,
-  }
-}
-
-// delivery.candidate of the configuration's data with its defaults, or null when the project has no
-// candidate.
-export function candidateConfigOf(config: Record<string, unknown>): CandidateConfig | null {
-  const section = (config.delivery as { candidate?: Partial<CandidateConfig> & { prefix: string } } | undefined)
-    ?.candidate
-  if (!section) return null
-  const ready = readyRules(config)
-  return {
-    base: section.base ?? 'main',
-    prefix: section.prefix,
-    hotfix: { prefix: section.hotfix?.prefix ?? 'hotfix/', label: section.hotfix?.label ?? 'hotfix' },
-    status: { ...CANDIDATE_STATUS, ...section.status },
-    retrospective: retrospectiveBlock(retrospectiveRules(config)),
-    automated: automatedEntries(config),
-    ...(ready ? { ready } : {}),
   }
 }

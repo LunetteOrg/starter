@@ -31,7 +31,6 @@ import {
   BOARD_MUTATION,
   BOARD_QUERY,
   type BoardItem,
-  type CandidateConfig,
   type CandidatePr,
   candidateBody,
   candidateClosingReferences,
@@ -73,6 +72,7 @@ import {
   sweepDecision,
   workflowLine,
 } from './candidate.ts'
+import type { CandidateConfig } from './domain/candidate-config.ts'
 
 // What fails a step is a CandidateFailed, or the GhError or GitError of the call that failed; a step
 // that goes on past a failure reads its message.

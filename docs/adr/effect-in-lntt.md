@@ -106,8 +106,8 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   (`runCommand` in `packages/lntt/src/run-command.ts`). On SIGINT or SIGTERM, `runMain`
   interrupts the command: the interrupt runs every finalizer of the command's scope (the
   agents are released), and the command exits 130, whichever the signal. `lntt ci local`
-  interrupts itself the same way on SIGHUP and SIGQUIT, at its edge
-  (`packages/lntt/src/ci/app/local.ts`): its steps run in process groups of their own, which a
+  interrupts itself the same way on SIGHUP and SIGQUIT
+  (`packages/lntt/src/ci/adapters/signals-node.ts`): its steps run in process groups of their own, which a
   closed terminal does not reach.
 - **The teardown gives the exit code:** 0 on success (the code of `after` when the command
   gives one, below), the code of an `exit(code)` the command threw, 130 for an interrupt, 1 for
@@ -170,8 +170,8 @@ This section describes the areas whose code has not yet taken the shape of
 [lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
 `effect/cli` command and the library is in `src/lib/`.
 
-- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`):
-  it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
+- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`, `packages/lntt/src/ci/cli.ts`
+  for `lntt ci candidate` and `lntt ci proved`): it reads the arguments, a usage error exiting 2 before Effect loads, and what the command takes
   from the session (the directory, the operator's home, the variables, the platform).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
@@ -193,8 +193,9 @@ This section describes the areas whose code has not yet taken the shape of
   step it needs (a tool to run, a setup script, a pause, a file, the PATH, the files changed, a
   CircleCI configuration processed) and receives its result: the host adapters of `lntt
   worktree start` (`packages/lntt/src/worktree/adapters/host-steps.ts`) and the loaders of `lntt ci local`
-  (`packages/lntt/src/ci/domain/asks.ts`). A driver on Effect runs it over the spawner, the Clock, the
-  FileSystem and Git (`packages/lntt/src/worktree/adapters/steps-driver.ts`, `packages/lntt/src/ci/app/read-jobs.ts`); a step
+  (`packages/lntt/src/ci/domain/asks.ts`). A driver on Effect runs it, over the spawner, the Clock and the
+  FileSystem (`packages/lntt/src/worktree/adapters/steps-driver.ts`) or over the area's ports
+  (`packages/lntt/src/ci/app/read-jobs.ts`); a step
   that fails is thrown into the generator, so an adapter catches what it expects as plain code
   does, and what it throws is the command's tagged error. A spec drives the same generator over
   answers of its own.

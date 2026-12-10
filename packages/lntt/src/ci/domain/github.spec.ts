@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import { drive } from '../../testing/asks.ts'
-import type { Event } from '../adapters/commit-git.ts'
 import { emptyConfig } from './config.ts'
+import type { Event } from './event.ts'
 import { githubJobs } from './github.ts'
 import type { Job } from './plan.ts'
 

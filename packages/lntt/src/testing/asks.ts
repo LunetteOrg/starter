@@ -2,6 +2,7 @@
 // record, the files as a map from their paths. Not published: tsconfig.build.json leaves
 // src/testing/ out.
 
+import { parsedWorkflow } from '../ci/adapters/workflow-parser.ts'
 import type { Ask, Asks } from '../ci/domain/asks.ts'
 import type { Processed } from '../ci/domain/circleci.ts'
 
@@ -35,8 +36,8 @@ function answer(ask: Ask, answers: Answers): unknown {
     case 'process':
       if (!answers.process) throw new Error('no processor')
       return answers.process(ask)
-    case 'await':
-      return ask.promise()
+    case 'workflow':
+      return parsedWorkflow(ask.file, ask.text)
   }
 }
 

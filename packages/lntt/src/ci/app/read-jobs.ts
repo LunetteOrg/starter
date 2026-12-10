@@ -1,79 +1,45 @@
-// The driver on Effect of the loaders' asks (src/ci/domain/asks.ts): files through the FileSystem, the
-// circleci CLI and the PATH through the spawner, the files changed through Git. What a loader or
-// an ask throws is a CiFailed, reported by its message. The CircleCI configurations it processes
-// are written to `dir`, a folder of the command's scope, for `circleci config process` to read.
+// The driver on Effect of the loaders' asks (src/ci/domain/asks.ts), over the area's ports. What a
+// loader or an ask throws is a CiFailed, reported by its message.
 
-import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import { run, which } from '../../platform/process.ts'
-import { changedAgainst } from '../adapters/commit-git.ts'
 import type { Ask, Asks } from '../domain/asks.ts'
-import { CIRCLECI_MISSING, processArgs, processedOf, processFailure } from '../domain/circleci.ts'
-
-// What `lntt ci local` cannot go on from: a workflow that does not parse, a CircleCI configuration
-// the CLI refuses, a CLI that is not installed.
-export class CiFailed extends Data.TaggedError('CiFailed')<{ message: string }> {}
+import { CiFailed } from '../domain/errors.ts'
+import { CiFiles } from '../ports/ci-files.ts'
+import { CircleCi } from '../ports/circleci.ts'
+import { Commands } from '../ports/commands.ts'
+import { LocalCommit } from '../ports/local-commit.ts'
+import { Machine } from '../ports/machine.ts'
 
 const failed = (error: unknown) =>
   error instanceof CiFailed ? error : new CiFailed({ message: error instanceof Error ? error.message : String(error) })
 
-// What the asks are answered with besides the services: the Node version lntt runs on, the
-// repository's root, where the circleci CLI runs (a version manager's shim resolves per folder), and
-// the folder where the configurations to process go.
-export interface HostInput {
-  node: string
-  root: string
-  dir: string
-}
-
-const expand = Effect.fnUntraced(function* (
-  ask: Extract<Ask, { kind: 'process' }>,
-  input: HostInput,
-  count: { n: number },
-) {
-  const fs = yield* FileSystem.FileSystem
-  const n = ++count.n
-  const source = `${input.dir}/source-${n}.yml`
-  yield* fs.writeFileString(source, ask.text)
-  const { out, err, code } = yield* run('circleci', processArgs(source, ask.parameters), { cwd: input.root }).pipe(
-    Effect.mapError((error) =>
-      error.reason._tag === 'NotFound' ? new CiFailed({ message: CIRCLECI_MISSING }) : failed(error),
-    ),
-  )
-  if (code !== 0) return yield* Effect.fail(failed(processFailure(ask.path, err || out)))
-  return yield* Effect.try({ try: () => processedOf(out), catch: failed })
-})
-
-const answer = (ask: Ask, input: HostInput, count: { n: number }) =>
+const answer = (ask: Ask) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
     switch (ask.kind) {
       case 'read':
-        return yield* fs.readFileString(ask.path).pipe(Effect.orElseSucceed(() => null))
+        return yield* (yield* CiFiles).read(ask.path)
       case 'list':
-        return yield* fs.readDirectory(ask.dir).pipe(Effect.orElseSucceed(() => null))
+        return yield* (yield* CiFiles).list(ask.dir)
+      case 'workflow':
+        return yield* (yield* CiFiles).workflow(ask.file, ask.text)
       case 'onPath':
-        return yield* which(ask.command)
+        return yield* (yield* Commands).onPath(ask.command)
       case 'node':
-        return input.node
+        return (yield* Machine).node
       case 'changed':
-        return yield* changedAgainst(ask.branch)
+        return yield* (yield* LocalCommit).changedAgainst(ask.branch)
       case 'process':
-        return yield* expand(ask, input, count)
-      case 'await':
-        return yield* Effect.tryPromise({ try: ask.promise, catch: failed })
+        return yield* (yield* CircleCi).process(ask.path, ask.text, ask.parameters)
     }
   })
 
 // Runs a loader to its end: each ask's failure is thrown into it, where it may catch it.
-export const runAsks = <A>(steps: Asks<A>, input: HostInput) =>
+export const runAsks = <A>(steps: Asks<A>) =>
   Effect.gen(function* () {
-    const count = { n: 0 }
     const advance = (move: () => IteratorResult<Ask, A>) => Effect.try({ try: move, catch: failed })
     let next = yield* advance(() => steps.next())
     while (!next.done) {
-      const result = yield* Effect.result(answer(next.value, input, count))
+      const result = yield* Effect.result(answer(next.value))
       next =
         result._tag === 'Failure'
           ? yield* advance(() => steps.throw(result.failure))

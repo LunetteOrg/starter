@@ -3,14 +3,13 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import * as PlatformError from 'effect/PlatformError'
 import * as TestClock from 'effect/testing/TestClock'
-import { Git } from '../../platform/git.ts'
-import { memoryFileSystem } from '../../testing/file-system.ts'
+import { CiLockFilesMemory, CiProcessesMemory, LocalCommitMemory } from '../adapters/memory.ts'
+import { CiLockError } from '../domain/errors.ts'
 import type { Owner } from '../domain/lock.ts'
-import { acquire, CiLockError, CiProcesses, ciLock, recordGroup, release } from './lock.ts'
+import { CiProcesses } from '../ports/ci-processes.ts'
+import { acquire, ciLock, recordGroup, release } from './lock.ts'
 
 const START = Date.parse('2026-10-21T10:00:00Z')
 const DIR = '/cache/lntt'
@@ -27,11 +26,11 @@ const other = (fields: Partial<Owner> = {}): Owner => ({
 // The lock's world in memory: its files, the processes that run (this one is 1000), the lines it
 // logs; the TestClock starts at START.
 function world(options: { running?: number[]; groups?: number[] } = {}) {
-  const fs = memoryFileSystem({ dirs: [DIR] })
+  const fs = CiLockFilesMemory()
   const running = new Set([1000, ...(options.running ?? [2000])])
   const groups = new Set(options.groups ?? [])
   const lines: string[] = []
-  const layer = Layer.mergeAll(fs.layer, CiProcesses.memory({ self: 1000, running, groups }), Git.memory({}))
+  const layer = Layer.mergeAll(fs.layer, CiProcessesMemory({ self: 1000, running, groups }), LocalCommitMemory())
   const input = { path: PATH, worktree: '/w/me', log: (line: string) => Effect.sync(() => lines.push(line)) }
   const record = () => JSON.parse(fs.text(PATH) ?? 'null') as Owner | null
   return { fs, running, groups, lines, layer, input, record }
@@ -61,8 +60,7 @@ describe('acquire', () => {
         })
         assert.deepStrictEqual(w.record(), owner)
         assert.deepStrictEqual(w.lines, [])
-        const fs = yield* FileSystem.FileSystem
-        assert.deepStrictEqual(yield* fs.readDirectory(DIR), ['ci-local.lock'])
+        assert.deepStrictEqual([...w.fs.files.keys()], [PATH])
       }),
     ).pipe(Effect.provide(w.layer))
   })
@@ -185,7 +183,7 @@ describe('acquire', () => {
   })
 
   it.effect('a record replaced between the verdict and the removal survives', () => {
-    const fs = memoryFileSystem({ dirs: [DIR] })
+    const fs = CiLockFilesMemory()
     const lines: string[] = []
     // Another waiter takes the lock over while this one judges the old record.
     const processes = Layer.succeed(CiProcesses)(
@@ -250,8 +248,7 @@ describe('release and the step’s group', () => {
         yield* release(PATH, mine)
         assert.strictEqual(w.fs.text(PATH), undefined)
         assert.strictEqual(yield* release(PATH, mine), true)
-        const fs = yield* FileSystem.FileSystem
-        assert.deepStrictEqual(yield* fs.readDirectory(DIR), [])
+        assert.deepStrictEqual([...w.fs.files.keys()], [])
       }),
     ).pipe(Effect.provide(w.layer))
   })
@@ -268,8 +265,7 @@ describe('release and the step’s group', () => {
         yield* w.fs.put(PATH, JSON.stringify(other()))
         yield* recordGroup(PATH, owner, 78)
         assert.deepStrictEqual(w.record(), other())
-        const fs = yield* FileSystem.FileSystem
-        assert.deepStrictEqual(yield* fs.readDirectory(DIR), ['ci-local.lock'])
+        assert.deepStrictEqual([...w.fs.files.keys()], [PATH])
       }),
     ).pipe(Effect.provide(w.layer))
   })
@@ -298,8 +294,7 @@ describe('release and the step’s group', () => {
 })
 
 describe('ciLock', () => {
-  const machine = (w: ReturnType<typeof world>) =>
-    ciLock({ dir: DIR, scope: 'machine', worktree: '/w/me', log: w.input.log })
+  const machine = (w: ReturnType<typeof world>) => ciLock({ scope: 'machine', worktree: '/w/me', log: w.input.log })
 
   it.effect('is a resource of the scope: given back when it closes, interrupted or not', () => {
     const w = world()
@@ -341,26 +336,9 @@ describe('ciLock', () => {
 
   it.effect('a release that fails is one line with its reason, and the scope closes all the same', () => {
     const w = world()
-    // The lock file cannot be removed.
-    const stuck = Layer.effect(FileSystem.FileSystem)(
-      Effect.map(FileSystem.FileSystem, (service) =>
-        FileSystem.FileSystem.of({
-          ...service,
-          remove: (path, options) =>
-            path === PATH
-              ? Effect.fail(
-                  PlatformError.systemError({
-                    _tag: 'PermissionDenied',
-                    module: 'FileSystem',
-                    method: 'remove',
-                    pathOrDescriptor: path,
-                    cause: new Error(`EPERM: operation not permitted, unlink '${path}'`),
-                  }),
-                )
-              : service.remove(path, options),
-        }),
-      ),
-    ).pipe(Layer.provide(w.fs.layer))
+    const stuck = CiLockFilesMemory({
+      failing: { on: 'remove', message: `EPERM: operation not permitted, unlink '${PATH}'` },
+    }).layer
     return at(
       Effect.gen(function* () {
         assert.isTrue(Exit.isSuccess(yield* Effect.exit(Effect.scoped(machine(w)))))
@@ -369,44 +347,36 @@ describe('ciLock', () => {
         ])
       }),
     ).pipe(
-      Effect.provide(Layer.mergeAll(stuck, CiProcesses.memory({ self: 1000, running: new Set() }), Git.memory({}))),
+      Effect.provide(Layer.mergeAll(stuck, CiProcessesMemory({ self: 1000, running: new Set() }), LocalCommitMemory())),
     )
   })
 
   it.effect('the project scope names the lock after the repository’s common dir, shared by its worktrees', () => {
     const w = world()
-    const git = Git.memory({ commonDir: Effect.succeed('/r/app/.git') })
+    const commit = LocalCommitMemory({ repository: Effect.succeed('/r/app/.git') })
     return at(
       Effect.gen(function* () {
-        const lock = yield* Effect.scoped(ciLock({ dir: DIR, scope: 'project', worktree: '/w/me', log: w.input.log }))
+        const lock = yield* Effect.scoped(ciLock({ scope: 'project', worktree: '/w/me', log: w.input.log }))
         assert.match(lock.path, /^\/cache\/lntt\/ci-local-app-[0-9a-f]{12}\.lock$/)
       }),
-    ).pipe(Effect.provide(Layer.merge(w.layer, git)))
+    ).pipe(Effect.provide(Layer.merge(w.layer, commit)))
   })
 
   it.effect('a lock that cannot be taken is a CiLockError: one line naming the lock and --no-lock', () => {
-    const failing = FileSystem.layerNoop({
-      makeDirectory: (path) =>
-        Effect.fail(
-          PlatformError.systemError({
-            _tag: 'BadResource',
-            module: 'FileSystem',
-            method: 'makeDirectory',
-            pathOrDescriptor: path,
-            cause: new Error(`ENOTDIR: not a directory, mkdir '${path}'`),
-          }),
-        ),
-    })
-    const processes = CiProcesses.memory({ self: 1000, running: new Set() })
+    const failing = CiLockFilesMemory({
+      dir: '/x/file/locks',
+      failing: { on: 'prepare', message: "ENOTDIR: not a directory, mkdir '/x/file/locks'" },
+    }).layer
+    const processes = CiProcessesMemory({ self: 1000, running: new Set() })
     return Effect.gen(function* () {
       const error = yield* Effect.flip(
-        Effect.scoped(ciLock({ dir: '/x/file/locks', scope: 'machine', worktree: '/w/me', log: () => Effect.void })),
+        Effect.scoped(ciLock({ scope: 'machine', worktree: '/w/me', log: () => Effect.void })),
       )
       assert.instanceOf(error, CiLockError)
       assert.strictEqual(
         error.message,
         "cannot take the ci:local lock (ENOTDIR: not a directory, mkdir '/x/file/locks') — /x/file/locks/ci-local.lock; --no-lock runs without it",
       )
-    }).pipe(Effect.provide(Layer.mergeAll(failing, processes, Git.memory({}))))
+    }).pipe(Effect.provide(Layer.mergeAll(failing, processes, LocalCommitMemory())))
   })
 })

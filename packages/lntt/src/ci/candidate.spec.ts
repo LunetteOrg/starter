@@ -1,7 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import {
   announceComment,
-  type CandidateConfig,
   candidateBody,
   candidateName,
   carryOverDecision,
@@ -22,6 +21,7 @@ import {
   retargetDecision,
   sweepDecision,
 } from './candidate.ts'
+import type { CandidateConfig } from './domain/candidate-config.ts'
 
 const config: CandidateConfig = {
   base: 'main',

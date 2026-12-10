@@ -1,13 +1,10 @@
-// `lntt ci`: the project's CI on the local machine, and its candidate automation
-// (usage: bin/lntt.ts).
+// `lntt ci candidate` and `lntt ci proved`: the candidate's automation (usage: bin/lntt.ts).
+// `lntt ci local` is on effect/cli (src/ci/cli/local.ts).
 
-import { homedir } from 'node:os'
 import { basename } from 'node:path'
-import { cwd, env, stderr, stdout, version } from 'node:process'
+import { cwd, env, stderr, stdout } from 'node:process'
 import { parseArgs } from 'node:util'
 import { Exit, exit } from '../exit.ts'
-import type { LocalInput } from './app/local.ts'
-import { lockDir, pollInterval } from './domain/lock.ts'
 import { usageText } from './usage.ts'
 
 function usage(message?: string): never {
@@ -22,62 +19,6 @@ function guard<T>(parse: () => T): T {
   } catch (error) {
     usage((error as Error).message)
   }
-}
-
-// What `lntt ci local` runs with, from its arguments and the environment; a usage error is its
-// message.
-export function localInput(
-  args: string[],
-  environment: Record<string, string | undefined>,
-  home: string,
-  node: string,
-): LocalInput | { usage: string } {
-  let values: {
-    event: string
-    base?: string | undefined
-    job?: string[] | undefined
-    list: boolean
-    strict: boolean
-    'no-lock': boolean
-  }
-  try {
-    values = parseArgs({
-      args,
-      options: {
-        event: { type: 'string', default: 'pull_request' },
-        base: { type: 'string' },
-        job: { type: 'string', multiple: true },
-        list: { type: 'boolean', default: false },
-        strict: { type: 'boolean', default: false },
-        'no-lock': { type: 'boolean', default: false },
-      },
-    }).values
-  } catch (error) {
-    return { usage: (error as Error).message }
-  }
-  const event = values.event
-  if (event !== 'pull_request' && event !== 'push') return { usage: `--event is pull_request or push, not ${event}` }
-  const poll = pollInterval(environment)
-  return {
-    event,
-    ...(values.base !== undefined ? { base: values.base } : {}),
-    ...(values.job ? { only: values.job } : {}),
-    list: values.list,
-    strict: values.strict,
-    lock: !values['no-lock'],
-    lockDir: lockDir(environment, home),
-    ...(poll ? { poll } : {}),
-    node,
-  }
-}
-
-// `lntt ci local`: the arguments and the environment are read here, then the command runs on
-// Effect (src/ci/app/local.ts), which this edge loads only for it.
-async function local(args: string[]): Promise<never> {
-  const input = localInput(args, env, homedir(), version)
-  if ('usage' in input) usage(input.usage)
-  const { runLocal } = await import('./app/local.ts')
-  return runLocal(input)
 }
 
 // `lntt ci candidate`: the flags are checked here, then the automation runs on Effect
@@ -161,7 +102,6 @@ async function provedRun(args: string[]): Promise<never> {
 // `lntt ci <command> [...]`: the arguments after `ci`.
 export async function main([command, ...args]: string[]): Promise<never> {
   try {
-    if (command === 'local') return await local(args)
     if (command === 'candidate') return await candidateRun(args)
     if (command === 'proved') return await provedRun(args)
     usage()

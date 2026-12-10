@@ -6,12 +6,12 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as Effect from 'effect/Effect'
-import { CiProcessesLive } from '../../src/ci/adapters/machine-node.ts'
-import { CiProcesses } from '../../src/ci/app/lock.ts'
+import { CiProcessesNode } from '../../src/ci/adapters/ci-processes-node.ts'
+import { CiProcesses } from '../../src/ci/ports/ci-processes.ts'
 
 // The ci:local lock `lntt ci local` takes (src/ci/app/lock.ts), on the real file system and between
-// real processes: what neither the in-memory file system of src/ci/lock.spec.ts nor one process can
-// show. Its rules are src/ci/lock-rules.spec.ts's.
+// real processes: what neither the in-memory file system of src/ci/app/lock.spec.ts nor one process can
+// show. Its rules are src/ci/domain/lock.spec.ts's.
 
 let dir: string
 beforeEach(() => {
@@ -29,7 +29,9 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { acquire, CiProcesses } from ${JSON.stringify(here('../../src/ci/app/lock.ts'))}
+import { CiLockFilesDisk } from ${JSON.stringify(here('../../src/ci/adapters/ci-lock-files-disk.ts'))}
+import { acquire } from ${JSON.stringify(here('../../src/ci/app/lock.ts'))}
+import { CiProcesses } from ${JSON.stringify(here('../../src/ci/ports/ci-processes.ts'))}
 const [dir, name] = process.argv.slice(1)
 const dead = () => (existsSync(dir + '/dead') ? readFileSync(dir + '/dead', 'utf8').split('\\n') : [])
 while (!existsSync(dir + '/go')) await new Promise((r) => setTimeout(r, 1))
@@ -45,8 +47,8 @@ for (let round = 1; round <= 8; round++) {
     }),
   )
   await Effect.runPromise(
-    acquire({ path: dir + '/ci-local.lock', worktree: name, log: () => Effect.void, interval: 2 }).pipe(
-      Effect.provide(Layer.mergeAll(NodeFileSystem.layer, processes)),
+    acquire({ path: dir + '/ci-local.lock', worktree: name, log: () => Effect.void }).pipe(
+      Effect.provide(CiLockFilesDisk({ dir, poll: 2 }).pipe(Layer.provide(NodeFileSystem.layer), Layer.provideMerge(processes))),
     ),
   )
   appendFileSync(dir + '/log', 'in ' + name + '\\n')
@@ -87,7 +89,7 @@ for (let round = 1; round <= 8; round++) {
 
 describe('liveness', () => {
   const judged = <A>(f: (p: CiProcesses['Service']) => Effect.Effect<A>) =>
-    Effect.runPromise(Effect.flatMap(CiProcesses, f).pipe(Effect.provide(CiProcessesLive)))
+    Effect.runPromise(Effect.flatMap(CiProcesses, f).pipe(Effect.provide(CiProcessesNode('here'))))
 
   test('a running process, one of another user (EPERM), a finished one; a process group', async () => {
     assert.equal(await judged((p) => p.alive(process.pid)), true)

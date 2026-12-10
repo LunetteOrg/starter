@@ -2,21 +2,25 @@ import { assert, describe, it } from '@effect/vitest'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import * as PlatformError from 'effect/PlatformError'
-import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
-import * as Sink from 'effect/Sink'
-import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
 import * as TestConsole from 'effect/testing/TestConsole'
 import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
-import { Gh, GhError, type GhOperations } from '../../platform/gh.ts'
-import { Git, GitError, type GitOperations } from '../../platform/git.ts'
-import { memoryFileSystem } from '../../testing/file-system.ts'
-import { command, type LocalInput } from './local.ts'
-import { CiProcesses } from './lock.ts'
-import { Machine } from './run-jobs.ts'
+import {
+  CiFilesMemory,
+  CiLockFilesMemory,
+  CiProcessesMemory,
+  CircleCiMemory,
+  CommandsMemory,
+  LocalCommitMemory,
+  MachineMemory,
+  SignalsMemory,
+} from '../adapters/memory.ts'
+import type { CandidateConfig } from '../domain/candidate-config.ts'
+import { CiFailed } from '../domain/errors.ts'
+import type { EventName } from '../domain/event.ts'
+import type { LocalCommit } from '../ports/local-commit.ts'
+import { type LocalInput, local } from './local.ts'
 
 const ROOT = '/repo'
 const LOCKS = '/cache/lntt'
@@ -60,108 +64,47 @@ const input = (fields: Partial<LocalInput> = {}): LocalInput => ({
   list: false,
   strict: false,
   lock: true,
-  lockDir: LOCKS,
-  node: 'v24.0.0',
   ...fields,
 })
 
-// What a command does: `hang` never exits, `test -f must-exist` fails unless `exists`, any other
-// exits 0; `sh -c command -v` finds the commands in `onPath`; docker is not installed.
-interface Machinery {
-  exists?: boolean
-  onPath?: string[]
-}
-
-// A clone on feat/x with origin/main fetched, src/a.ts changed against it.
-const clone = (answers: Partial<GitOperations> = {}) =>
-  Git.memory({
-    status: Effect.succeed(''),
-    branch: Effect.succeed('feat/x'),
-    verify: (rev) =>
-      Effect.succeed(
-        rev === 'HEAD'
-          ? 'c0ffee1234'
-          : ['refs/remotes/origin/main^{commit}', 'origin/main', 'refs/remotes/origin/candidate/13^{commit}'].includes(
-                rev,
-              )
-            ? 'abc'
-            : null,
-      ),
-    changed: () => Effect.succeed(['src/a.ts']),
-    originUrl: Effect.succeed(''),
-    originHead: Effect.succeed('origin/main'),
-    pointingAt: () => Effect.succeed([]),
-    commonDir: Effect.succeed('/repo/.git'),
-    ...answers,
-  })
-
-// The world of one run: the repository's files, its configuration, git and GitHub, the machine.
+// The world of one run: the repository's files, its configuration, its commit. A command `hang`
+// never exits, `test -f must-exist` fails unless `exists`, any other exits 0.
 function world(
   options: {
     files?: Record<string, string>
     config?: Record<string, unknown>
-    git?: Partial<GitOperations>
-    gh?: Partial<GhOperations>
-  } & Machinery = {},
+    commit?: Partial<LocalCommit['Service']>
+    exists?: boolean
+  } = {},
 ) {
-  const fs = memoryFileSystem({ dirs: [ROOT, '/tmp', LOCKS] })
-  for (const [path, text] of Object.entries(options.files ?? { '.github/workflows/ci.yml': CI })) {
-    const at = `${ROOT}/${path}`
-    Effect.runSync(fs.dir(at.slice(0, at.lastIndexOf('/'))))
-    fs.files.set(at, { text, mtime: 0 })
-  }
+  const locks = CiLockFilesMemory()
   // What each command saw when it started: its argv, and the lock files present.
   const ran: { argv: string[]; locks: string[] }[] = []
-  const spawn = (command: ChildProcess.Command) =>
-    Effect.gen(function* () {
-      if (command._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
-      const argv = [command.command, ...command.args.map(String)]
-      if (command.command === 'docker') {
-        return yield* Effect.fail(
-          PlatformError.systemError({ _tag: 'NotFound', module: 'ChildProcess', method: 'spawn' }),
-        )
-      }
-      const last = argv.at(-1) ?? ''
-      let code = 0
-      if (command.command === 'sh' && argv[2] === 'command -v "$0"') code = options.onPath?.includes(last) ? 0 : 1
-      else {
-        ran.push({ argv, locks: [...fs.files.keys()].filter((path) => path.startsWith(`${LOCKS}/`)) })
-        if (last === 'test -f must-exist' && !options.exists) code = 1
-      }
-      return ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(500 + ran.length),
-        exitCode: last === 'hang' ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(code)),
-        isRunning: Effect.succeed(false),
-        kill: () => Effect.void,
-        stdin: Sink.drain,
-        stdout: Stream.empty,
-        stderr: Stream.empty,
-        all: Stream.empty,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-        unref: Effect.succeed(Effect.void),
-      })
-    })
-  // The command's temporary folder, in memory.
-  const files = Layer.effect(FileSystem.FileSystem)(
-    Effect.map(FileSystem.FileSystem, (service) =>
-      FileSystem.FileSystem.of({
-        ...service,
-        makeTempDirectoryScoped: () => Effect.as(service.makeDirectory('/tmp/ci', { recursive: true }), '/tmp/ci'),
-      }),
-    ),
-  ).pipe(Layer.provide(fs.layer))
+  const commands = CommandsMemory((argv) => {
+    ran.push({ argv, locks: [...locks.files.keys()] })
+    const last = argv.at(-1)
+    if (last === 'hang') return { hang: true }
+    return { code: last === 'test -f must-exist' && !options.exists ? 1 : 0 }
+  })
+  const files = Object.fromEntries(
+    Object.entries(options.files ?? { '.github/workflows/ci.yml': CI }).map(([path, text]) => [
+      `${ROOT}/${path}`,
+      text,
+    ]),
+  )
   const layer = Layer.mergeAll(
-    files,
-    clone(options.git),
-    Gh.memory({ repository: Effect.succeed('o/r'), openPullRequests: () => Effect.succeed([]), ...options.gh }),
+    LocalCommitMemory(options.commit),
+    CiFilesMemory(files),
+    CircleCiMemory(() => ({ config: {} })),
+    commands.layer,
+    MachineMemory(),
+    locks.layer,
+    CiProcessesMemory({ self: 1000, running: new Set() }),
+    SignalsMemory,
     ProjectConfigMemory({ data: options.config ?? {} }).layer,
-    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(spawn)),
-    Machine.memory([1, 1, 1], 4),
-    CiProcesses.memory({ self: 1000, running: new Set() }),
     TestConsole.layer,
   )
-  return { fs, ran, layer }
+  return { locks, ran, layer }
 }
 
 const output = Effect.gen(function* () {
@@ -173,19 +116,19 @@ const output = Effect.gen(function* () {
 
 describe('lntt ci local', () => {
   it.effect('refuses a dirty working tree, and runs nothing', () => {
-    const w = world({ git: { status: Effect.succeed(' M dirty') } })
+    const w = world({ commit: { uncommitted: Effect.succeed(' M dirty') } })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 1)
-      assert.match((yield* output).err, /^lntt ci: the working tree has uncommitted changes; .*\n M dirty$/)
+      const error = yield* Effect.flip(local(input()))
+      assert.instanceOf(error, CiFailed)
+      assert.match(error.message, /^the working tree has uncommitted changes; .*\n M dirty$/)
       assert.deepStrictEqual(w.ran, [])
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect('a workflow that does not parse is one line naming it, exit 1, and runs nothing', () => {
+  it.effect('a workflow that does not parse is a failure naming it, and runs nothing', () => {
     const w = world({ files: { '.github/workflows/ci.yml': 'on: pull_request\njobs:\n  a:\n    steps: 3\n' } })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 1)
-      assert.match((yield* output).err, /^lntt ci: \.github\/workflows\/ci\.yml: /)
+      assert.match((yield* Effect.flip(local(input()))).message, /^\.github\/workflows\/ci\.yml: /)
       assert.deepStrictEqual(w.ran, [])
     }).pipe(Effect.provide(w.layer))
   })
@@ -197,10 +140,10 @@ describe('lntt ci local', () => {
     }
     const w = world({ files, exists: true })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 0)
+      assert.strictEqual(yield* local(input()), 0)
       const lenient = (yield* output).out
       assert.match(lenient, /Not run \(⚠\) does not fail the run; --strict makes it fail\./)
-      assert.strictEqual(yield* command(input({ strict: true }), ROOT), 1)
+      assert.strictEqual(yield* local(input({ strict: true })), 1)
       // The report knows the run is strict: it no longer says what --strict would do.
       assert.notMatch((yield* output).out.slice(lenient.length), /--strict makes it fail/)
     }).pipe(Effect.provide(w.layer))
@@ -212,7 +155,7 @@ describe('lntt ci local', () => {
       exists: true,
     })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input({ only: ['ci.yml/ci'] }), ROOT), 0)
+      assert.strictEqual(yield* local(input({ only: ['ci.yml/ci'] })), 0)
       assert.match((yield* output).out, /1 passed, 0 failed, 0 cloud only, 0 skipped, 1 not selected with --job/)
       assert.notInclude(
         w.ran.map((r) => r.argv.at(-1)),
@@ -221,31 +164,30 @@ describe('lntt ci local', () => {
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect('an unknown --job is a usage error: exit 2, the jobs there are, and the usage', () => {
+  it.effect('an unknown --job is a CiUsage that lists the jobs there are', () => {
     const w = world()
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input({ only: ['nope'] }), ROOT), 2)
-      const { err } = yield* output
-      assert.match(err, /^lntt ci: no job nope \(ci\.yml\/ci\)\nusage: lntt ci local /)
+      const error = yield* Effect.flip(local(input({ only: ['nope'] })))
+      assert.deepStrictEqual([error._tag, error.message], ['CiUsage', 'no job nope (ci.yml/ci)'])
     }).pipe(Effect.provide(w.layer))
   })
 
   it.effect('the run holds the lock while its steps run, and gives it back; --no-lock runs without it', () => {
     const w = world({ exists: true })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 0)
+      assert.strictEqual(yield* local(input()), 0)
       assert.deepStrictEqual(w.ran.at(-1)?.locks, [`${LOCKS}/ci-local.lock`])
-      assert.strictEqual(w.fs.text(`${LOCKS}/ci-local.lock`), undefined)
-      assert.strictEqual(yield* command(input({ lock: false }), ROOT), 0)
+      assert.strictEqual(w.locks.text(`${LOCKS}/ci-local.lock`), undefined)
+      assert.strictEqual(yield* local(input({ lock: false })), 0)
       assert.deepStrictEqual(w.ran.at(-1)?.locks, [])
     }).pipe(Effect.provide(w.layer))
   })
 
   it.effect('--list prints the plan, runs nothing and takes no lock, even on a dirty tree', () => {
-    const w = world({ git: { status: Effect.succeed(' M dirty') } })
+    const w = world({ commit: { uncommitted: Effect.succeed(' M dirty') } })
     return Effect.gen(function* () {
-      yield* w.fs.put(`${LOCKS}/ci-local.lock`, '{"held":"by another run"}')
-      assert.strictEqual(yield* command(input({ list: true }), ROOT), 0)
+      yield* w.locks.put(`${LOCKS}/ci-local.lock`, '{"held":"by another run"}')
+      assert.strictEqual(yield* local(input({ list: true })), 0)
       const { out } = yield* output
       assert.match(out, /pull request feat\/x → main/)
       assert.match(out, /uses: actions\/checkout@v7\n\s+→ no-op: the working tree is the checkout/)
@@ -256,22 +198,23 @@ describe('lntt ci local', () => {
   it.effect('ci.local.lock: project takes a lock file per repository, named after its common dir', () => {
     const w = world({ exists: true, config: { ci: { local: { lock: 'project' } } } })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 0)
+      assert.strictEqual(yield* local(input()), 0)
       const [lock] = w.ran.at(-1)?.locks ?? []
       assert.match(lock ?? '', /^\/cache\/lntt\/ci-local-repo-[0-9a-f]{12}\.lock$/)
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect('a lock that cannot be taken is one line naming --no-lock, exit 1, and runs nothing', () => {
+  it.effect('a lock that cannot be taken is a CiLockError naming --no-lock, and runs nothing', () => {
     const w = world({
       config: { ci: { local: { lock: 'project' } } },
-      git: { commonDir: Effect.fail(new GitError({ args: ['rev-parse'], output: 'not a git repository' })) },
+      commit: { repository: Effect.fail(new CiFailed({ message: 'git rev-parse failed: not a git repository' })) },
     })
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input(), ROOT), 1)
+      const error = yield* Effect.flip(local(input()))
+      assert.strictEqual(error._tag, 'CiLockError')
       assert.match(
-        (yield* output).err,
-        /^lntt ci: cannot take the ci:local lock \(git rev-parse failed: not a git repository\) — \/cache\/lntt; --no-lock runs without it$/,
+        error.message,
+        /^cannot take the ci:local lock \(git rev-parse failed: not a git repository\) — \/cache\/lntt; --no-lock runs without it$/,
       )
       assert.deepStrictEqual(w.ran, [])
     }).pipe(Effect.provide(w.layer))
@@ -280,7 +223,7 @@ describe('lntt ci local', () => {
   it.effect('without ci.local: a machine lock, and a step stopped after 30 minutes, naming the load', () => {
     const w = world({ files: { '.github/workflows/ci.yml': CI.replace('echo lint', 'hang') }, exists: true })
     return Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(command(input(), ROOT))
+      const fiber = yield* Effect.forkChild(local(input()))
       yield* TestClock.adjust(Duration.minutes(30))
       assert.strictEqual(yield* Fiber.join(fiber), 1)
       assert.deepStrictEqual(w.ran[0]?.locks, [`${LOCKS}/ci-local.lock`])
@@ -297,7 +240,7 @@ describe('lntt ci local', () => {
       config: { ci: { local: { timeoutMinutes: 0.005 } } },
     })
     return Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(command(input(), ROOT))
+      const fiber = yield* Effect.forkChild(local(input()))
       yield* TestClock.adjust(Duration.millis(300))
       assert.strictEqual(yield* Fiber.join(fiber), 1)
       assert.match((yield* output).out, /\(timed out after 0\.3s — load /)
@@ -318,9 +261,9 @@ jobs:
     }
     const w = world({ files })
     return Effect.gen(function* () {
-      yield* command(input({ list: true }), ROOT)
+      yield* local(input({ list: true }))
       assert.match((yield* output).out, /pnpm test .*\n\s+→ runs on the host/)
-      yield* command(input({ list: true, base: 'candidate/1' }), ROOT)
+      yield* local(input({ list: true, base: 'candidate/1' }))
       assert.match((yield* output).out, /pnpm test .*\n\s+→ skipped: the condition is false for this event/)
     }).pipe(Effect.provide(w.layer))
   })
@@ -328,73 +271,46 @@ jobs:
 
 describe('the base', () => {
   const CANDIDATE = { delivery: { candidate: { prefix: 'candidate/' } } }
-  const open = { openPullRequests: () => Effect.succeed([{ number: 40, headRefName: 'candidate/13' }]) }
-
-  it.effect('with no candidate: origin/main', () => {
-    const w = world()
-    return Effect.gen(function* () {
-      yield* command(input({ list: true }), ROOT)
-      assert.match(
-        (yield* output).out,
-        /pull request feat\/x → main @ c0ffee12 \(diff against origin\/main, 1 files changed\)/,
-      )
-    }).pipe(Effect.provide(w.layer))
+  // The bases the commit was asked for, each answered candidate/13 from its fork point.
+  const asked: [EventName, CandidateConfig | null][] = []
+  const onCandidate = (warning: string | null = null): Partial<LocalCommit['Service']> => ({
+    base: (event, candidate) =>
+      Effect.sync(() => {
+        asked.push([event, candidate])
+        return { branch: 'candidate/13', ref: 'f0f0f0', warning }
+      }),
   })
 
-  it.effect('a push with no origin/main: an error that says to fetch, exit 1', () => {
-    const w = world({ git: { verify: (rev) => Effect.succeed(rev === 'HEAD' ? 'c0ffee1234' : null) } })
+  it.effect('the one the commit resolves, for the event and the project’s candidate', () => {
+    const w = world({ config: CANDIDATE, commit: onCandidate() })
+    asked.length = 0
     return Effect.gen(function* () {
-      assert.strictEqual(yield* command(input({ list: true, event: 'push' }), ROOT), 1)
-      assert.match(
-        (yield* output).err,
-        /^lntt ci: no origin\/main in this clone: run git fetch origin, or give --base$/,
-      )
-    }).pipe(Effect.provide(w.layer))
-  })
-
-  it.effect('an explicit --base wins over the open candidate', () => {
-    const w = world({ config: CANDIDATE, gh: open })
-    return Effect.gen(function* () {
-      yield* command(input({ list: true, base: 'main' }), ROOT)
-      assert.match((yield* output).out, /pull request feat\/x → main /)
-    }).pipe(Effect.provide(w.layer))
-  })
-
-  it.effect('GitHub unreachable: origin/main, and it says so', () => {
-    const w = world({
-      config: CANDIDATE,
-      gh: { openPullRequests: () => Effect.fail(new GhError({ args: ['pr', 'list'], output: 'offline' })) },
-    })
-    return Effect.gen(function* () {
-      yield* command(input({ list: true }), ROOT)
+      yield* local(input({ list: true }))
       const { out, err } = yield* output
-      assert.match(out, /pull request feat\/x → main /)
-      assert.match(err, /^lntt ci: .*the open candidate is unknown/)
+      assert.match(out, /pull request feat\/x → candidate\/13 @ c0ffee12 \(diff against f0f0f0, 1 files changed\)/)
+      assert.strictEqual(err, '')
+      assert.deepStrictEqual(
+        asked.map(([event, candidate]) => [event, candidate?.prefix]),
+        [['pull_request', 'candidate/']],
+      )
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect("a detached HEAD at a candidate's head: the candidate's pull request into main", () => {
-    const w = world({
-      config: CANDIDATE,
-      gh: open,
-      git: {
-        branch: Effect.succeed('HEAD'),
-        current: Effect.succeed(''),
-        // HEAD is the candidate's head.
-        verify: (rev) =>
-          Effect.succeed(
-            ['HEAD', 'origin/candidate/13'].includes(rev)
-              ? 'c0ffee1234'
-              : rev.startsWith('refs/remotes/origin/')
-                ? 'abc'
-                : null,
-          ),
-        pointingAt: () => Effect.succeed(['refs/remotes/origin/candidate/13']),
-      },
-    })
+  it.effect('a base that may be wrong is said on stderr', () => {
+    const w = world({ commit: onCandidate('the open candidate is unknown') })
     return Effect.gen(function* () {
-      yield* command(input({ list: true }), ROOT)
-      assert.match((yield* output).out, /pull request candidate\/13 → main /)
+      yield* local(input({ list: true }))
+      assert.strictEqual((yield* output).err, 'lntt ci: the open candidate is unknown')
+    }).pipe(Effect.provide(w.layer))
+  })
+
+  it.effect('an explicit --base wins, and none is resolved', () => {
+    const w = world({ config: CANDIDATE, commit: onCandidate() })
+    asked.length = 0
+    return Effect.gen(function* () {
+      yield* local(input({ list: true, base: 'main' }))
+      assert.match((yield* output).out, /pull request feat\/x → main /)
+      assert.deepStrictEqual(asked, [])
     }).pipe(Effect.provide(w.layer))
   })
 })

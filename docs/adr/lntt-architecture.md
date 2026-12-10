@@ -124,8 +124,8 @@ that moves it.
   the review checks this.
 - **A domain function's expected failure is a `Data.TaggedError` in a `Result`**, declared in the
   domain file that finds it; `app/` brings it into the program with `Effect.fromResult`. What a
-  check finds wrong in a project is its result, not a failure. The domains of `board`, `config`,
-  `messages`, `sync` and `worktree` throw plain errors, which their ports, use cases or adapters
+  check finds wrong in a project is its result, not a failure. The domains of `board`, `ci`,
+  `config`, `messages`, `sync` and `worktree` throw plain errors, which their ports, use cases or adapters
   turn into the area's failure; new domain functions there return a `Result`.
 
 ### Ports in the domain's terms

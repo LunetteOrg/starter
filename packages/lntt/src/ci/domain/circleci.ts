@@ -11,10 +11,10 @@
 // `base-revision`.
 
 import { parse, stringify } from 'yaml'
-import type { Event } from '../adapters/commit-git.ts'
 import { type Asks, changed as changedAgainst, processed as expand, joinPath, read } from './asks.ts'
 import { evaluateWhen, type PipelineValues, substituteParameters } from './circleci-when.ts'
 import type { CiConfig } from './config.ts'
+import type { Event } from './event.ts'
 import { cloudOnlyReason, type Job, type JobState, type Local, type Step } from './plan.ts'
 
 export interface Processed {

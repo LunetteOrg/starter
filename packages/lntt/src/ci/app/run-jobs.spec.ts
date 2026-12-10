@@ -4,98 +4,14 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
-import * as PlatformError from 'effect/PlatformError'
-import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
-import * as Sink from 'effect/Sink'
-import * as Stream from 'effect/Stream'
 import * as TestClock from 'effect/testing/TestClock'
-import type { Event } from '../adapters/commit-git.ts'
+import { CommandsMemory, MachineMemory, type Script } from '../adapters/memory.ts'
 import { SHELLS } from '../domain/actions.ts'
+import type { Event } from '../domain/event.ts'
 import type { Job, Local, Step } from '../domain/plan.ts'
 import { formatReport } from '../domain/report.ts'
-import { exitCode, ordered, timeoutText } from '../run.ts'
-import { Machine, machineLoad, type RunOptions, runJobs } from './run-jobs.ts'
-
-// What a command does in memory: it exits with `code` after `delayMs` on the Clock, never exits
-// (`hang`), or cannot start (`missing`); `stdout` is what it prints.
-interface Script {
-  code?: number
-  delayMs?: number
-  hang?: boolean
-  missing?: boolean
-  stdout?: string
-}
-
-// What the in-memory spawner saw of one command, and whether its scope released it (when the real
-// spawner stops its process group) or it was let go (unref: its background survives).
-interface Seen {
-  argv: string[]
-  cwd: string | undefined
-  env: Record<string, unknown> | undefined
-  extendEnv: boolean | undefined
-  killSignal: string | undefined
-  forceKillAfter: Duration.Input | undefined
-  pid: number
-  released: boolean
-  unref: boolean
-}
-
-const encode = (text: string) => new TextEncoder().encode(text)
-
-function inMemorySpawner(script: (argv: string[]) => Script = () => ({})) {
-  const seen: Seen[] = []
-  const spawn = (command: ChildProcess.Command) =>
-    Effect.gen(function* () {
-      if (command._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
-      const argv = [command.command, ...command.args.map(String)]
-      const behaviour = script(argv)
-      if (behaviour.missing) {
-        return yield* Effect.fail(
-          PlatformError.systemError({ _tag: 'NotFound', module: 'ChildProcess', method: 'spawn' }),
-        )
-      }
-      const { options } = command
-      const record: Seen = {
-        argv,
-        cwd: options.cwd,
-        env: options.env,
-        extendEnv: options.extendEnv,
-        killSignal: options.killSignal,
-        forceKillAfter: options.forceKillAfter,
-        pid: 100 + seen.length,
-        released: false,
-        unref: false,
-      }
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          record.released = true
-        }),
-      )
-      seen.push(record)
-      const code = behaviour.code ?? 0
-      const exitCode = behaviour.hang
-        ? Effect.never
-        : Effect.as(Effect.sleep(Duration.millis(behaviour.delayMs ?? 0)), ChildProcessSpawner.ExitCode(code))
-      return ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(record.pid),
-        exitCode,
-        isRunning: Effect.succeed(true),
-        kill: () => Effect.void,
-        stdin: Sink.drain,
-        stdout: Stream.make(encode(behaviour.stdout ?? '')),
-        stderr: Stream.empty,
-        all: Stream.empty,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-        unref: Effect.sync(() => {
-          record.unref = true
-          return Effect.void
-        }),
-      })
-    })
-  const layer = Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(spawn))
-  return { seen, layer }
-}
+import { exitCode, ordered, timeoutText } from '../domain/run.ts'
+import { machineLoad, type RunOptions, runJobs } from './run-jobs.ts'
 
 const command = (local: string, env: Record<string, string> = {}): Local => ({
   kind: 'run',
@@ -123,18 +39,18 @@ const byCommand = (argv: string[]): Script => {
   return exit ? { code: Number(exit[1]) } : {}
 }
 
-// Runs the jobs with the in-memory spawner and a machine of load 1.0 on 4 cores, moving the
+// Runs the jobs with the commands in memory and a machine of load 1.0 on 4 cores, moving the
 // TestClock by `advance` ms once they started.
-const running = (jobs: Job[], options: Partial<RunOptions>, spawner = inMemorySpawner(byCommand), advance = 0) =>
+const running = (jobs: Job[], options: Partial<RunOptions>, commands = CommandsMemory(byCommand), advance = 0) =>
   Effect.gen(function* () {
     const fiber = yield* Effect.forkChild(runJobs(jobs, { ...quiet, ...options }))
     if (advance > 0) yield* TestClock.adjust(Duration.millis(advance))
     return yield* Fiber.join(fiber)
-  }).pipe(Effect.provide(Layer.merge(spawner.layer, Machine.memory([1, 1, 1], 4))))
+  }).pipe(Effect.provide(Layer.merge(commands.layer, MachineMemory())))
 
 describe('runJobs', () => {
   it.effect('runs the steps in order, each a shell command with its env and CI=true, in a group of its own', () => {
-    const spawner = inMemorySpawner()
+    const commands = CommandsMemory()
     return Effect.gen(function* () {
       const results = yield* running(
         [
@@ -144,19 +60,18 @@ describe('runJobs', () => {
           ]),
         ],
         {},
-        spawner,
+        commands,
       )
       assert.deepStrictEqual(
-        spawner.seen.map((s) => s.argv.at(-1)),
+        commands.seen.map((s) => s.argv.at(-1)),
         ['echo one', 'echo two'],
       )
-      const [one] = spawner.seen
+      const [one] = commands.seen
       assert.deepStrictEqual(one?.argv, [...SHELLS.bash, 'echo one'])
       assert.strictEqual(one?.cwd, '/work')
       assert.deepStrictEqual(one?.env, { CI: 'true', X: 'x' })
-      assert.strictEqual(one?.extendEnv, true)
-      assert.strictEqual(one?.killSignal, 'SIGTERM')
-      assert.deepStrictEqual(one?.forceKillAfter, Duration.millis(5000))
+      assert.strictEqual(one?.output, 'ignore')
+      assert.strictEqual(one?.killAfterMs, 5000)
       assert.deepStrictEqual(
         results[0]?.steps.map((s) => s.status),
         ['passed', 'passed'],
@@ -166,7 +81,7 @@ describe('runJobs', () => {
   })
 
   it.effect('leaves what a passing command started in the background running; a failing one takes its group', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       yield* running(
         [
@@ -176,10 +91,10 @@ describe('runJobs', () => {
           ]),
         ],
         {},
-        spawner,
+        commands,
       )
       assert.deepStrictEqual(
-        spawner.seen.map((s) => [s.unref, s.released]),
+        commands.seen.map((s) => [s.letGo, s.released]),
         [
           [true, true],
           [false, true],
@@ -189,7 +104,7 @@ describe('runJobs', () => {
   })
 
   it.effect('after a failure only the steps that ask for it run', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const results = yield* running(
         [
@@ -200,10 +115,10 @@ describe('runJobs', () => {
           ]),
         ],
         {},
-        spawner,
+        commands,
       )
       assert.deepStrictEqual(
-        spawner.seen.map((s) => s.argv.at(-1)),
+        commands.seen.map((s) => s.argv.at(-1)),
         ['exit 3', 'echo report'],
       )
       assert.deepStrictEqual(
@@ -224,7 +139,7 @@ describe('runJobs', () => {
       const results = yield* running(
         [job('ci.yml/a', [{ label: 'x', local: command('x') }])],
         {},
-        inMemorySpawner(() => ({ missing: true })),
+        CommandsMemory(() => ({ missing: true })),
       )
       assert.deepStrictEqual([results[0]?.steps[0]?.status, results[0]?.steps[0]?.reason], ['failed', 'exit 127'])
     }),
@@ -300,7 +215,7 @@ describe('runJobs', () => {
   )
 
   it.effect('cloud-only, skipped and blocked jobs are reported, not run; --strict fails on blocked', () => {
-    const spawner = inMemorySpawner()
+    const commands = CommandsMemory()
     return Effect.gen(function* () {
       const results = yield* running(
         [
@@ -311,7 +226,7 @@ describe('runJobs', () => {
           job('ci.yml/c', [{ label: 'y', local: { kind: 'blocked', reason: 'secret' } }]),
         ],
         {},
-        spawner,
+        commands,
       )
       assert.deepStrictEqual(
         results.map((r) => [r.status, r.reason]),
@@ -321,7 +236,7 @@ describe('runJobs', () => {
           ['passed', undefined],
         ],
       )
-      assert.strictEqual(spawner.seen.length, 0)
+      assert.strictEqual(commands.seen.length, 0)
       assert.strictEqual(exitCode(results, { strict: false }), 0)
       assert.strictEqual(exitCode(results, { strict: true }), 1)
     })
@@ -410,7 +325,7 @@ describe('job conditions after needs', () => {
 
 describe('timeouts', () => {
   it.effect('a step that outlasts the timeout is released (its group stopped) and fails naming the load', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const results = yield* running(
         [
@@ -421,7 +336,7 @@ describe('timeouts', () => {
           ]),
         ],
         { timeoutMs: 300, load: Effect.succeed('load 9.0 / 8.0 / 7.0 on 4 cores') },
-        spawner,
+        commands,
         300,
       )
       assert.deepStrictEqual(
@@ -434,7 +349,7 @@ describe('timeouts', () => {
       )
       assert.deepStrictEqual([results[0]?.status, results[0]?.reason], ['failed', 'hang timed out'])
       assert.deepStrictEqual(
-        spawner.seen.map((s) => [s.argv.at(-1), s.released, s.unref]),
+        commands.seen.map((s) => [s.argv.at(-1), s.released, s.letGo]),
         [
           ['hang', true, false],
           ['echo report', true, true],
@@ -458,7 +373,7 @@ describe('timeouts', () => {
   it.effect(
     'a timeout well before the deadline fails its step alone: the run goes on, failure() steps included',
     () => {
-      const spawner = inMemorySpawner(byCommand)
+      const commands = CommandsMemory(byCommand)
       return Effect.gen(function* () {
         const results = yield* running(
           [
@@ -469,7 +384,7 @@ describe('timeouts', () => {
             job('ci.yml/b', [{ label: 'b', local: command('echo b') }]),
           ],
           { timeoutMs: 100, deadline: { at: START + 60_000, reason: 'the deadline' }, load: Effect.succeed('load') },
-          spawner,
+          commands,
           100,
         )
         assert.deepStrictEqual(
@@ -492,7 +407,7 @@ describe('timeouts', () => {
       const results = yield* running(
         [job('ci.yml/a', [{ label: 'slow', local: command('slow') }])],
         { timeoutMs: 2 ** 40, load: Effect.sync(() => `load ${++read}`) },
-        inMemorySpawner(() => ({ delayMs: 200 })),
+        CommandsMemory(() => ({ delayMs: 200 })),
         200,
       )
       assert.strictEqual(results[0]?.status, 'passed')
@@ -509,7 +424,7 @@ describe('timeouts', () => {
   )
 
   it.effect('the step is released before the load is read', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const results = yield* running(
         [job('ci.yml/a', [{ label: 'hang', local: command('hang') }])],
@@ -517,11 +432,11 @@ describe('timeouts', () => {
           timeoutMs: 100,
           // A slow Docker: the load answers once the step is released.
           load: Effect.gen(function* () {
-            while (!spawner.seen[0]?.released) yield* Effect.yieldNow
+            while (!commands.seen[0]?.released) yield* Effect.yieldNow
             return 'released first'
           }),
         },
-        spawner,
+        commands,
         100,
       )
       assert.strictEqual(results[0]?.steps[0]?.reason, 'timed out after 0.1s — released first')
@@ -585,7 +500,7 @@ describe('the deadline', () => {
   const reason = "the run passed the lock's maximum hold time of 120 minutes"
 
   it.effect('stops the running step, and skips what is left with its reason', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const results = yield* running(
         [
@@ -596,7 +511,7 @@ describe('the deadline', () => {
           job('ci.yml/b', [{ label: 'b', local: command('echo b') }]),
         ],
         { timeoutMs: 60_000, deadline: { at: 200, reason }, load: Effect.succeed('load 1.0') },
-        spawner,
+        commands,
         200,
       )
       assert.deepStrictEqual(
@@ -609,7 +524,7 @@ describe('the deadline', () => {
       assert.deepStrictEqual([results[1]?.status, results[1]?.reason], ['skipped', reason])
       assert.strictEqual(exitCode(results, { strict: false }), 1)
       assert.deepStrictEqual(
-        spawner.seen.map((s) => s.argv.at(-1)),
+        commands.seen.map((s) => s.argv.at(-1)),
         ['hang'],
       )
     })
@@ -642,7 +557,7 @@ describe('the deadline', () => {
 
 describe('stopping', () => {
   it.effect('a stop starts no further step, failure() steps and later jobs included, and stops the running one', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const stop = yield* Deferred.make<void>()
       const groups: (number | null)[] = []
@@ -670,13 +585,13 @@ describe('stopping', () => {
       )
       assert.deepStrictEqual([results[1]?.status, results[1]?.reason], ['skipped', 'interrupted'])
       assert.deepStrictEqual(groups, [100, null])
-      assert.strictEqual(spawner.seen[0]?.released, true)
-      assert.strictEqual(spawner.seen.length, 1)
-    }).pipe(Effect.provide(Layer.merge(spawner.layer, Machine.memory([1, 1, 1], 4))))
+      assert.strictEqual(commands.seen[0]?.released, true)
+      assert.strictEqual(commands.seen.length, 1)
+    }).pipe(Effect.provide(Layer.merge(commands.layer, MachineMemory())))
   })
 
   it.effect('an interrupt of the run releases the running step and records no group left', () => {
-    const spawner = inMemorySpawner(byCommand)
+    const commands = CommandsMemory(byCommand)
     return Effect.gen(function* () {
       const groups: (number | null)[] = []
       const fiber = yield* Effect.forkChild(
@@ -687,39 +602,27 @@ describe('stopping', () => {
       )
       while (groups.length === 0) yield* Effect.yieldNow
       yield* Fiber.interrupt(fiber)
-      assert.strictEqual(spawner.seen[0]?.released, true)
+      assert.strictEqual(commands.seen[0]?.released, true)
       assert.deepStrictEqual(groups, [100, null])
-    }).pipe(Effect.provide(Layer.merge(spawner.layer, Machine.memory([1, 1, 1], 4))))
+    }).pipe(Effect.provide(Layer.merge(commands.layer, MachineMemory())))
   })
 })
 
 describe('machineLoad', () => {
-  const load = (docker: (argv: string[]) => Script) =>
-    machineLoad.pipe(Effect.provide(Layer.merge(inMemorySpawner(docker).layer, Machine.memory([1.25, 2, 3.04], 8))))
+  const load = (containers: { all: number | null; testcontainers: number | null }) =>
+    machineLoad.pipe(Effect.provide(MachineMemory({ load: [1.25, 2, 3.04], cores: 8, containers })))
 
-  it.effect('names the load average and the cores; without Docker, no containers', () =>
+  it.effect('names the load average and the cores; the containers and Testcontainers’ among them when known', () =>
     Effect.gen(function* () {
-      assert.strictEqual(yield* load(() => ({ missing: true })), 'load 1.3 / 2.0 / 3.0 on 8 cores')
-    }),
-  )
-
-  it.effect('with Docker answering, the containers running and the Testcontainers among them', () =>
-    Effect.gen(function* () {
-      const answering = (testcontainers: Script) => (argv: string[]) =>
-        argv.includes('--filter') ? testcontainers : { stdout: 'a\nb\nc\n' }
+      assert.strictEqual(yield* load({ all: null, testcontainers: null }), 'load 1.3 / 2.0 / 3.0 on 8 cores')
       assert.strictEqual(
-        yield* load(answering({ stdout: 't\n' })),
+        yield* load({ all: 3, testcontainers: 1 }),
         'load 1.3 / 2.0 / 3.0 on 8 cores, 3 containers running (1 Testcontainers)',
       )
-      assert.strictEqual(yield* load(answering({ code: 1 })), 'load 1.3 / 2.0 / 3.0 on 8 cores, 3 containers running')
-    }),
-  )
-
-  it.effect('a Docker that does not answer within three seconds names no containers', () =>
-    Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(load(() => ({ hang: true })))
-      yield* TestClock.adjust(Duration.seconds(3))
-      assert.strictEqual(yield* Fiber.join(fiber), 'load 1.3 / 2.0 / 3.0 on 8 cores')
+      assert.strictEqual(
+        yield* load({ all: 3, testcontainers: null }),
+        'load 1.3 / 2.0 / 3.0 on 8 cores, 3 containers running',
+      )
     }),
   )
 })
