@@ -17,7 +17,7 @@ import { ProjectConfigMemory } from '../config/adapters/memory.ts'
 import { MailboxFilesAt } from '../messages/adapters/files.ts'
 import { CheckedOutMemory } from '../messages/adapters/memory.ts'
 import { MailboxFailed } from '../messages/ports/mailbox.ts'
-import { Gh } from '../platform/gh.ts'
+import { Gh, GhError } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
 import { PackageDir } from '../ports/package-dir.ts'
 import type { Closed, ReviewState } from '../review.ts'
@@ -29,6 +29,7 @@ import { lockPath } from '../worktree/domain/holder.ts'
 import { Pids } from '../worktree/ports/lock-files.ts'
 import { AgentsProcesses } from './agents.ts'
 import { command, type ReviewCommand } from './command.ts'
+import type { Reply } from './findings.ts'
 import { PlaceInvalid } from './place.ts'
 import { makeStore, ReviewStore } from './store.ts'
 
@@ -274,6 +275,9 @@ function world() {
     areas: [] as string[][],
     // A mailbox that cannot be found (outside a git repository).
     noMailbox: false,
+    // What gh answers of an issue: its page, or the error it prints.
+    issue: { url: 'https://github.com/o/r/issues/12' } as { url: string } | { error: string },
+    asked: [] as { repo: string; number: number }[],
   }
   const checked = Layer.succeed(Checks)(
     Checks.of({
@@ -318,7 +322,16 @@ function world() {
               )
           ).pipe(Layer.provideMerge(fs.layer)),
           repo.layer(),
-          Gh.memory({}),
+          Gh.memory({
+            issueLink: (query) =>
+              Effect.suspend(() => {
+                project.asked.push(query)
+                const { issue } = project
+                return 'url' in issue
+                  ? Effect.succeed({ title: 't', url: issue.url })
+                  : Effect.fail(new GhError({ args: ['api'], output: issue.error }))
+              }),
+          }),
           checked,
           MailboxFilesAt(project.noMailbox ? new MailboxFailed({ message: 'not a git repository' }) : BOX).pipe(
             Layer.provide(fs.layer),
@@ -344,7 +357,8 @@ function world() {
     lntt,
     round: (options: { base?: string; plan?: boolean } = {}) =>
       lntt({ kind: 'round', base: options.base ?? 'main', plan: options.plan ?? false }),
-    reply: (id: string, answer: string) => lntt({ kind: 'reply', id, answer }),
+    reply: (id: string, reply: string | Reply) =>
+      lntt({ kind: 'reply', id, reply: typeof reply === 'string' ? { kind: 'answer', text: reply } : reply }),
     allow: (rounds: number) => lntt({ kind: 'allow', rounds }),
     state: (branch = 'feat/1/x') => read<ReviewState>(`${STORE}/state/${branchKey(branch)}.json`),
     hasState: (branch = 'feat/1/x') => fs.files.has(`${STORE}/state/${branchKey(branch)}.json`),
@@ -916,31 +930,175 @@ describe('lntt review, a reply', () => {
           assert.deepStrictEqual(w.agent.calls, [], 'no agent started')
           assert.strictEqual(w.locked(), false, 'the lock goes with the refusal')
         }
-        assert.match((yield* w.reply('f9', 'no')).err, /error: no open finding f9 in the last round/)
+        assert.match((yield* w.reply('f9', 'no')).err, /error: no open finding f9 on this branch/)
       })
     },
   )
+})
+
+describe('lntt review, how a finding that does not block ends', () => {
+  const NOTES = '- [note] a.ts:1 — n — a\n- [note] (no anchor) — m — a'
+
+  it.effect(
+    'a round with notes open exits 1; each dropped with a reason, the branch is clean with no new round',
+    () => {
+      const w = world()
+      return Effect.gen(function* () {
+        w.agent.answers.REVIEW = NOTES
+        const r = yield* w.round()
+        assert.strictEqual(r.code, 1, r.err)
+        assert.match(r.out, /, not clean; 2 open \(0 blocking\),/)
+        assert.deepStrictEqual([w.events().at(-1)?.clean, w.events().at(-1)?.open], [false, 2])
+        const first = yield* w.reply('f1', 'the name is\n the API’s')
+        assert.deepStrictEqual(
+          [first.code, JSON.parse(first.out)],
+          [0, { id: 'f1', outcome: 'dropped', reason: 'the name is the API’s' }],
+        )
+        assert.match((yield* w.reply('f1', 'again')).err, /error: no open finding f1 on this branch/)
+        assert.strictEqual((yield* w.reply('f2', 'r')).code, 0)
+        assert.deepStrictEqual(w.agent.calls, ['REVIEW sonnet'], 'no reviewer and no verifier is asked')
+        // Nothing new to read: the branch is clean as its findings ended.
+        w.agent.answers.REVIEW = 'no findings'
+        const again = yield* w.round()
+        assert.strictEqual(again.code, 0, again.err)
+        assert.match(again.out, /, clean; 0 open, /)
+      })
+    },
+  )
+
+  it.effect('--fixed: refused with no commit since; then not clean until a round reads the commit', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      w.agent.answers.REVIEW = NOTES.split('\n')[0] as string
+      yield* w.round()
+      const early = yield* w.reply('f1', { kind: 'fixed' })
+      assert.strictEqual(early.code, 1)
+      assert.match(early.err, /error: f1: no commit since the round that found it/)
+      const fix = w.repo.commit({ 'a.ts': 'export const a = 3' })
+      const fixed = yield* w.reply('f1', { kind: 'fixed' })
+      assert.deepStrictEqual([fixed.code, JSON.parse(fixed.out)], [0, { id: 'f1', outcome: 'fixed', commit: fix }])
+      assert.strictEqual(w.state().unread, fix)
+      w.agent.answers.REVIEW = 'no findings'
+      w.agent.fails.add('REVIEW')
+      const failed = yield* w.round()
+      assert.strictEqual(failed.code, 1)
+      assert.strictEqual(w.state().unread, fix, 'a round that failed has not read it')
+      assert.include(failed.out, `not clean, no round has read the fix in ${fix}; 0 open`)
+      w.agent.fails.clear()
+      const read = yield* w.round()
+      assert.strictEqual(read.code, 0, read.err)
+      assert.strictEqual(w.state().unread, undefined)
+    })
+  })
+
+  it.effect('--fixed in a commit a round has already read ends the finding at once', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      w.agent.answers.REVIEW = NOTES.split('\n')[0] as string
+      yield* w.round()
+      w.repo.commit({ 'a.ts': 'export const a = 3' })
+      w.agent.answers.REVIEW = 'no findings'
+      assert.strictEqual((yield* w.round()).code, 1, 'the note is still open')
+      assert.strictEqual((yield* w.reply('f1', { kind: 'fixed' })).code, 0)
+      assert.strictEqual(w.state().unread, undefined)
+    })
+  })
+
+  it.effect('--issue ends it with the issue, read on GitHub first; a number that names none changes nothing', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      w.agent.answers.REVIEW = NOTES
+      yield* w.round()
+      for (const [issue, refusal] of [
+        [{ error: 'gh: Not Found (HTTP 404)' }, /error: no issue #12 in this repository$/m],
+        [
+          { error: 'error connecting to api.github.com' },
+          /error: GitHub could not be asked whether issue #12 exists \(error connecting/,
+        ],
+        [{ url: 'https://github.com/o/r/pull/12' }, /error: #12 is a pull request, not an issue/],
+      ] as const) {
+        w.project.issue = issue
+        const r = yield* w.reply('f1', { kind: 'issue', issue: 12 })
+        assert.strictEqual(r.code, 1)
+        assert.match(r.err, refusal)
+        assert.deepStrictEqual(w.ledger().closed, [])
+      }
+      w.project.issue = { url: 'https://github.com/o/r/issues/12' }
+      const r = yield* w.reply('f1', { kind: 'issue', issue: 12 })
+      assert.deepStrictEqual([r.code, JSON.parse(r.out)], [0, { id: 'f1', outcome: 'followed-up', issue: 12 }])
+      assert.deepStrictEqual(w.project.asked.at(-1), { repo: '{owner}/{repo}', number: 12 })
+      assert.strictEqual(w.ledger().closed[0]?.issue, 12)
+    })
+  })
+
+  it.effect('a blocking finding: --fixed is refused, --decided ends it as a person’s decision', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      Object.assign(w.agent.answers, BLOCKER)
+      yield* w.round()
+      const fixed = yield* w.reply('f1', { kind: 'fixed' })
+      assert.match(fixed.err, /error: f1 is a blocking blocker: the next round says whether it is fixed/)
+      const calls = w.agent.calls.length
+      const decided = yield* w.reply('f1', { kind: 'decided', reason: 'accepted for now' })
+      assert.strictEqual(decided.code, 0, decided.err)
+      assert.deepStrictEqual(JSON.parse(decided.out), {
+        id: 'f1',
+        outcome: 'dropped',
+        reason: 'accepted for now',
+        decided: true,
+      })
+      assert.strictEqual(w.agent.calls.length, calls, 'no reviewer is asked')
+      assert.strictEqual((yield* w.round()).code, 0)
+    })
+  })
+
+  it.effect('a ledger an older lntt wrote: its accepted and pre-existing entries are open, and end by a reply', () => {
+    const w = world()
+    return Effect.gen(function* () {
+      yield* w.round()
+      const old = { round: 1, severity: 'note', path: 'c.md', line: 2, what: 'old', cited: 'x' }
+      yield* w.putLedger(
+        JSON.stringify({
+          branch: 'feat/1/x',
+          closed: [
+            { ...old, id: 'f1', outcome: 'accepted', reason: 'a note' },
+            { ...old, id: 'f2', severity: 'blocker', outcome: 'pre-existing', reason: 'on a line' },
+          ],
+        }),
+      )
+      const open = yield* w.round()
+      assert.strictEqual(open.code, 1)
+      assert.match(open.out, /, not clean; 2 open \(0 blocking, 1 pre-existing\), 0 replied, 0 closed/)
+      assert.match(open.out, /^ {2}f1 note c\.md:2 — old\n {2}pre-existing f2 blocker c\.md:2 — old$/m)
+      assert.strictEqual((yield* w.reply('f1', 'no effect')).code, 0)
+      assert.strictEqual((yield* w.reply('f2', 'out of date on purpose')).code, 0)
+      assert.deepStrictEqual(
+        w.ledger().closed.map((c) => [c.id, c.outcome, c.preexisting ?? false]),
+        [
+          ['f1', 'dropped', false],
+          ['f2', 'dropped', true],
+        ],
+      )
+      assert.strictEqual((yield* w.round()).code, 0)
+    })
+  })
 })
 
 describe('lntt review, the ledger of the findings the branch closed', () => {
   it.effect('a round that failed, or an empty delta, closes nothing', () => {
     const w = world()
     return Effect.gen(function* () {
-      const note = '- [note] (no anchor) — n — a'
-      w.agent.answers.REVIEW = `${note}\n- [warning] a.ts:1 — w — a`
+      w.agent.answers.REVIEW = '- [warning] a.ts:1 — w — a'
       w.agent.fails.add('VERIFY')
       assert.strictEqual((yield* w.round()).code, 1)
       assert.strictEqual(w.ledgerText(), undefined, 'a failed verifier: nothing closed')
       w.agent.fails.clear()
-      Object.assign(w.agent.answers, { REVIEW: note, VERIFY: 'refuted\nno' })
+      Object.assign(w.agent.answers, { REVIEW: 'no findings', VERIFY: 'refuted\nno' })
       assert.strictEqual((yield* w.round()).code, 0)
       assert.deepStrictEqual(
         w.ledger().closed.map((c) => [c.id, c.severity, c.outcome]),
-        [
-          ['f1', 'warning', 'fixed'],
-          ['f3', 'note', 'accepted'],
-        ],
-        'the warning the failed round left, and the note of this one',
+        [['f1', 'warning', 'fixed']],
+        'the warning the failed round left',
       )
       const before = w.ledgerText()
       assert.strictEqual((yield* w.round()).code, 0)
@@ -966,7 +1124,7 @@ describe('lntt review, the ledger of the findings the branch closed', () => {
     })
   })
 
-  it.effect('past delivery.review.warningRounds a confirmed warning does not block, and is accepted open', () => {
+  it.effect('past delivery.review.warningRounds a confirmed warning stays open, and the author ends it', () => {
     const w = world()
     return Effect.gen(function* () {
       w.withConfig((review) => {
@@ -978,12 +1136,16 @@ describe('lntt review, the ledger of the findings the branch closed', () => {
       assert.notMatch(first.err, /past delivery\.review\.warningRounds/)
       w.repo.commit({ 'a.ts': 'export const a = 3' })
       const second = yield* w.round()
-      assert.strictEqual(second.code, 0, second.err)
+      assert.strictEqual(second.code, 1, 'open, so not clean')
       assert.deepStrictEqual(w.state().result.blocking, ['blocker'])
       assert.match(second.err, /round 2 is past delivery\.review\.warningRounds \(1\): only blockers block/)
+      assert.deepStrictEqual(w.ledger().closed, [])
+      const calls = w.agent.calls.length
+      assert.strictEqual((yield* w.reply('f1', 'no caller passes it')).code, 0)
+      assert.strictEqual(w.agent.calls.length, calls, 'no reviewer is asked')
       assert.deepStrictEqual(
-        w.ledger().closed.map((c) => [c.id, c.outcome]),
-        [['f1', 'accepted']],
+        w.ledger().closed.map((c) => [c.id, c.outcome, c.reason]),
+        [['f1', 'dropped', 'no caller passes it']],
       )
       w.repo.commit({ 'a.ts': 'export const a = 4' })
       Object.assign(w.agent.answers, BLOCKER)

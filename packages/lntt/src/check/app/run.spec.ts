@@ -123,7 +123,7 @@ describe('the results of lntt check', () => {
   it.effect('body reads the body where the command says', () =>
     Effect.gen(function* () {
       const found = yield* check({ kind: 'area', area: 'body', check: '-', body: 'stdin' }, { stdin: 'no block' })
-      assert.deepStrictEqual(statuses(found), ['FAIL body/retrospective'])
+      assert.deepStrictEqual(statuses(found), ['FAIL body/retrospective', 'PASS body/findings'])
       assert.match(found[0]?.message ?? '', /^stdin: /)
     }),
   )

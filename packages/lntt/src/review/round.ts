@@ -31,6 +31,7 @@ import {
   renderReviewPrompt,
   renderVerifyPrompt,
   repeats,
+  SEVERITIES,
   unreadableLines,
   verdict,
   verifiersFor,
@@ -158,20 +159,19 @@ export const runRound = <E>(
       reviewed.push({ ...job, session: answer.reply.session, findings })
     }
     // Fresh reviewers read only the delta, so a finding still open from the last round
-    // would go unseen: it goes back to the verifiers, at any severity, and stays while
-    // they cannot refute it on the new head. Without verifiers it stays until withdrawn.
-    // Notes are reported once, in the round that found them, and not carried; nor is a
-    // finding the ledger closed (a warning accepted open past warningRounds).
+    // would go unseen: it is carried. A blocker or a warning goes back to the verifiers and stays
+    // while they cannot refute it on the new head; without verifiers it stays until withdrawn. A
+    // note stays until the author ends it. A finding in the ledger is not carried: it ended there,
+    // or it is open there.
     const ledger = input.closed ?? []
     const closedIds = new Set(ledger.map((c) => c.id))
-    const carried = open
-      .filter((f) => f.verdict !== 'withdrawn' && f.severity !== 'note' && !closedIds.has(f.id))
-      .map((f) => ({ ...f }))
+    const carried = open.filter((f) => f.verdict !== 'withdrawn' && !closedIds.has(f.id)).map((f) => ({ ...f }))
     const last = Math.max(0, ...[...open, ...ledger].map((f) => Number(f.id.slice(1)) || 0))
     // A fresh finding at the anchor of one still open is the same finding: it joins it. A
     // pre-existing mark on a line the branch wrote, or on a finding with no line, is dropped:
     // the finding is reported as any other.
     const fresh = mergeFindings(reviewed, last)
+      .map((f) => ({ ...f, head: input.head }))
       .map((f) =>
         !f.preexisting || (f.path !== null && f.line !== null && input.untouched?.(f.path, f.line)) ? f : unmarked(f),
       )
@@ -179,8 +179,12 @@ export const runRound = <E>(
         const same = f.path !== null && carried.find((c) => c.path === f.path && c.line === f.line)
         // The same agent finding it again replaces its own entry: its new session is the one
         // a reply resumes.
-        if (same)
+        if (same) {
           same.foundBy = [...same.foundBy.filter((b) => !f.foundBy.some((n) => n.agent === b.agent)), ...f.foundBy]
+          // Found again as something worse: it is that now, and no verifier has read it yet.
+          if (SEVERITIES.indexOf(f.severity) < SEVERITIES.indexOf(same.severity))
+            Object.assign(same, { severity: f.severity, what: f.what, action: f.action, verdict: 'unverified' })
+        }
         return !same
       })
     // A finding on a line past the end of its file is refuted before any verifier is
@@ -207,8 +211,12 @@ export const runRound = <E>(
       }
     }
     const kept = found.filter((f) => carried.some((c) => c.id === f.id)).length
-    const verified = (i: number): boolean =>
-      config.verify !== null && (i < kept || config.verify.severities.includes((found[i] as Found).severity))
+    const verified = (i: number): boolean => {
+      const { severity } = found[i] as Found
+      return (
+        config.verify !== null && ((i < kept && severity !== 'note') || config.verify.severities.includes(severity))
+      )
+    }
 
     const checks: { finding: number; agent: Agent }[] = []
     found.forEach((f, i) => {

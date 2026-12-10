@@ -193,16 +193,18 @@ state of the theme and the friction. Also say:
 - **A candidate automation retargets draft pull requests** after they open (from the base
   branch to the open candidate, and a stacked one twice). Read each pull request's base with
   `gh` before listing the merge order.
-- **A review stops where the coordinator says.** Name the rule in the child's context: a round
-  cap, or stop when only notes and findings outside the issue remain, and list those in the
-  pull request. A round that is not empty at the cap is reported as such.
+- **A review stops where the coordinator says,** with nothing open. Name the rule in the
+  child's context: a round cap, or stop when only notes and findings outside the issue
+  remain. The child ends each of those itself, fixed or dropped with a reason, or proposes an
+  issue, which the person confirms through you; what is open at the cap comes to you as a
+  question, finding by finding.
 - **A child's review state is read in its worktree** with `pnpm exec lntt review status`
   (or asked of the child), never from its files: they are one per branch, in a place the project may have moved.
 - **Ask each child for its review cost in one line:** rounds, tokens and USD. Agents report
   cost differently (tokens, USD, nothing).
 - **A skipped optional verifier** (a free model that timed out or was rate limited) is
   reported in the round's `skipped`; say in the child's context that a round with skipped
-  verifiers still counts, and that the confirmed findings are what block.
+  verifiers still counts, and that the confirmed findings are what the next round must see fixed.
 - **What worked:** a sibling signals a stacked child by message (the base is pushed and its
   interface stable) and the stacked child starts from that branch; the theme section names the
   files shared between siblings; a child puts an open decision to the coordinator through the

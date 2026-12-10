@@ -29,12 +29,13 @@ import { runCommand } from '../run-command.ts'
 import { heldBy } from '../worktree/app/lock.ts'
 import type { Holder } from '../worktree/domain/holder.ts'
 import { LockLive } from '../worktree/live.ts'
+import { bodyLines } from './findings.ts'
 import { placeLive, placeOf } from './place.ts'
 import { closedIn, legacyRounds, noRoundLine, stateView, summary, withDefaults } from './view.ts'
 
 // A command as src/review-cli.ts parsed it.
 export type StatusCommand =
-  | { kind: 'status'; json: boolean; query?: string; clear: boolean; prune: boolean; dryRun: boolean }
+  | { kind: 'status'; json: boolean; query?: string; body: boolean; clear: boolean; prune: boolean; dryRun: boolean }
   | { kind: 'cost'; json: boolean; query?: string }
 
 // What status, cost, --clear or --prune refuses or cannot read: reported by its message, exit 1.
@@ -67,7 +68,8 @@ const holderName = (holder: Holder): string => holder.command ?? 'a round'
 export function folded(state: ReviewState, view: ReturnType<typeof stateView>): string[] {
   const { result } = state
   return [
-    `findings: ${result.findings.length} (${view.open.length} open)`,
+    `findings: ${result.findings.length}`,
+    `open: ${view.open.length}`,
     `refuted: ${result.refuted.length}`,
     `repeated: ${result.closed.length}`,
     `closed: ${view.closed.length}`,
@@ -271,7 +273,8 @@ const readCostState = Effect.fnUntraced(function* (dir: string, branch: string) 
 })
 
 // What `lntt review status` reads: the current branch's state, each level folded, one line of
-// outcome and one per thing to act on; the whole of it with --json, a part with --query. The exit
+// outcome and one per thing to act on; the whole of it with --json, a part with --query, the lines
+// the pull request body takes with --body. The exit
 // code says which: 0 clean, 1 something to act on, 3 at the limit, 4 no round on this branch.
 const status = Effect.fnUntraced(function* (parsed: Extract<StatusCommand, { kind: 'status' }>, home: string) {
   const git = yield* Git
@@ -296,14 +299,21 @@ const status = Effect.fnUntraced(function* (parsed: Extract<StatusCommand, { kin
       const noRound = (exitCode: number) => (exitCode === 5 ? { code: 4, line } : null)
       return { query: { ...query(none, parsed.query, parsed.json, 4), onFailure: noRound } } as Ending
     }
-    yield* out(parsed.json ? JSON.stringify(none, null, 2) : line)
+    // Not among the lines a person pastes into a pull request body.
+    if (parsed.body) yield* Console.error(line)
+    else yield* out(parsed.json ? JSON.stringify(none, null, 2) : line)
     return { code: 4 } as Ending
   }
   const { state, updated } = own
   const result = state.result
   const { maxRounds } = reviewConfig(yield* (yield* ProjectConfig).data)
-  const view = stateView(state, maxRounds, closedIn(yield* ledgerFile(dir, state.branch), state.branch))
+  const ledger = closedIn(yield* ledgerFile(dir, state.branch), state.branch)
+  const view = stateView(state, maxRounds, ledger)
   const code = view.clean ? 0 : view.atLimit ? 3 : 1
+  if (parsed.body) {
+    for (const line of bodyLines(result, ledger)) yield* out(line)
+    return { code } as Ending
+  }
   if (!parsed.json && parsed.query === undefined) {
     yield* out([...folded(state, view), ...summary(state, view, runningText)].join('\n'))
     return { code } as Ending
@@ -326,13 +336,15 @@ const status = Effect.fnUntraced(function* (parsed: Extract<StatusCommand, { kin
       head: result.head,
       clean: view.clean,
       atLimit: view.atLimit,
+      // The commit of a fix the author declared that no round has read, or null.
+      unread: state.unread ?? null,
       blocking: result.blocking,
       scope: result.scope,
       lenses: result.lenses,
       open: view.open,
       replied: view.replied,
       closed: view.closed,
-      // The ledger's pre-existing entries: for the pull request body, apart from what blocks.
+      // Every pre-existing finding of the branch, with how it ended; the open ones are in `open` too.
       preexisting: view.preexisting,
       failed: result.failed,
       partial: result.partial,

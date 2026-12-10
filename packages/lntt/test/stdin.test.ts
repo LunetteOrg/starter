@@ -26,7 +26,7 @@ describe('a command that reads stdin waits for a writer that starts late and rea
       '<!-- retro:start -->\n- **Friction:** none\n- **Review cost:** 1 round, 0.4M tokens, $0.52\n<!-- retro:end -->'
     const r = await lateWriter(['check', 'body', '-', '--json'], dir, body)
     assert.equal(r.status, 0, r.stderr)
-    assert.equal(JSON.parse(r.stdout).status, 'PASS')
+    assert.match(r.stdout, /"check":"retrospective","status":"PASS"/)
   })
 })
 

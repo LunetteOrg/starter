@@ -122,7 +122,7 @@ function world(
       const full: StatusCommand =
         'kind' in parsed && parsed.kind === 'cost'
           ? parsed
-          : { kind: 'status', json: false, clear: false, prune: false, dryRun: false, ...parsed }
+          : { kind: 'status', json: false, body: false, clear: false, prune: false, dryRun: false, ...parsed }
       const ended = yield* command(full, HOME)
       const out = (yield* TestConsole.logLines).join('\n')
       const err = (yield* TestConsole.errorLines).join('\n')
@@ -140,8 +140,9 @@ describe('lntt review status', () => {
       const w = world({ files: { [state()]: JSON.stringify(stateOf()) } })
       const r = yield* w.lntt({})
       assert.strictEqual(r.code, 0, r.err)
-      assert.deepStrictEqual(r.out.split('\n').slice(0, 8), [
-        'findings: 0 (0 open)',
+      assert.deepStrictEqual(r.out.split('\n').slice(0, 9), [
+        'findings: 0',
+        'open: 0',
         'refuted: 0',
         'repeated: 0',
         'closed: 0',
@@ -160,6 +161,46 @@ describe('lntt review status', () => {
       assert.deepStrictEqual([doc.branch, doc.running, doc.state.current, doc.state.merged], [BRANCH, null, true, null])
       assert.deepStrictEqual([doc.state.round, doc.state.maxRounds, doc.state.limit, doc.state.clean], [1, 4, 4, true])
       assert.match(doc.state.updated, /^\d{4}-\d\d-\d\dT/)
+    }),
+  )
+
+  it.effect('a note, or a fix no round has read, is something to act on: exit 1', () =>
+    Effect.gen(function* () {
+      const note = { ...BLOCKER, severity: 'note', verdict: 'unverified' } as typeof BLOCKER
+      const open = yield* world({ files: { [state()]: JSON.stringify(stateOf([note])) } }).lntt({})
+      assert.strictEqual(open.code, 1)
+      assert.match(open.out, /, not clean; 1 open \(0 blocking\)/)
+      const unread = { [state()]: JSON.stringify(stateOf([], { unread: 'def5678' })) }
+      const fixed = yield* world({ files: unread }).lntt({ json: true })
+      const doc = JSON.parse(fixed.out).state
+      assert.deepStrictEqual([fixed.code, doc.clean, doc.unread, doc.open], [1, false, 'def5678', []])
+    }),
+  )
+
+  it.effect('--body: the lines of the pull request body alone, with the exit code of status', () =>
+    Effect.gen(function* () {
+      const entry = { round: 1, path: 'c.md', line: 2, cited: 'x', what: 'stale' }
+      const closed = [
+        { ...entry, id: 'f1', severity: 'blocker', outcome: 'followed-up', issue: 12, decided: true },
+        { ...entry, id: 'f2', severity: 'note', outcome: 'pre-existing', reason: 'r' },
+      ]
+      const files = {
+        [state()]: JSON.stringify(stateOf([BLOCKER])),
+        [ledger()]: JSON.stringify({ branch: BRANCH, closed }),
+      }
+      const r = yield* world({ files }).lntt({ body: true })
+      assert.deepStrictEqual(
+        [r.code, r.out.split('\n')],
+        [
+          1,
+          [
+            '- f1 [blocker] `c.md:2` — stale — followed up: #12 (decided by a person)',
+            '- f2 [note] [pre-existing] `c.md:2` — stale — open',
+          ],
+        ],
+      )
+      const none = yield* world().lntt({ body: true })
+      assert.deepStrictEqual([none.code, none.out, none.err], [4, '', 'lntt review: no round on feat/1/x yet'])
     }),
   )
 
