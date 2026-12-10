@@ -577,8 +577,8 @@ last round's summary on stdout, a `limit` event in the progress file, exit 3. On
 orchestrator as a message the round does not wait for (`asked` in the event,
 `lntt review: limit: sent <id>` on stderr). `allow`
 gives the current branch more rounds, kept in its state; the configuration and the
-other branches stay as they are. A run with no file to read (no new commit, or an
-empty one) is not a round and is never stopped.
+other branches stay as they are. A run with no file to read (no new commit, an
+empty one, vendored files alone) is not a round and is never stopped.
 
 ### Where the state is kept
 
