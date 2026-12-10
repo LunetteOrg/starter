@@ -9,6 +9,7 @@ import { TestRunner } from './scratch.ts'
 import {
   addedLines,
   addedLinesOf,
+  type Coverage,
   focus,
   levels,
   parseLcov,
@@ -330,6 +331,31 @@ describe('lntt check tests touched', () => {
     assert.strictEqual(
       touchedResult('src/price.ts', new Set([1, 2, 3, 4]), groups, covered, '/scratch', false).message,
       'lines 1: test/a.test.ts; lines 2: test/a.test.ts, test/b.test.ts; lines 3-4: no test runs them',
+    )
+  })
+
+  it('a coverage run that timed out is said with its file and its limit, beside a level with no coverage', () => {
+    const groups = [
+      { level: { name: 'unit' } as never, files: ['test/a.test.ts', 'test/b.test.ts'] },
+      { level: { name: 'cli' } as never, files: ['test/c.test.ts'] },
+      { level: { name: 'e2e' } as never, files: ['test/d.test.ts'] },
+    ]
+    const message = (runs: Record<string, Coverage>) =>
+      touchedResult('src/price.ts', new Set([1]), groups, (test) => runs[test] ?? null, '/scratch', false).message
+    const ran = new Map([['/scratch/src/price.ts', new Set([1])]])
+    const all = 'test/a.test.ts, test/b.test.ts, test/c.test.ts, test/d.test.ts'
+    assert.strictEqual(
+      message({
+        'test/a.test.ts': { timedOutAfter: 1 },
+        'test/b.test.ts': { timedOutAfter: 1 },
+        'test/c.test.ts': { timedOutAfter: 300 },
+        'test/d.test.ts': ran,
+      }),
+      `lines 1: tests that import it, from imports (coverage timed out after 1 s: test/a.test.ts, test/b.test.ts; coverage timed out after 300 s: test/c.test.ts): ${all}`,
+    )
+    assert.strictEqual(
+      message({ 'test/a.test.ts': ran, 'test/b.test.ts': ran, 'test/c.test.ts': { timedOutAfter: 300 } }),
+      `lines 1: tests that import it, from imports (no coverage for their level; coverage timed out after 300 s: test/c.test.ts): ${all}`,
     )
   })
 })

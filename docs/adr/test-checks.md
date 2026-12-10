@@ -52,7 +52,8 @@ reason, and sits at the lowest level where its assertion can; that is judged by 
     (`coverage: false` in the options it passes) and gets the tests from imports alone:
     the message says `coverage not run` for a level that has `coverage`, and `no coverage
     for their level` for one that has none; `lntt check tests touched` run by hand keeps
-    coverage where a level has it. Coverage says which tests to run and which lines no
+    coverage where a level has it, and a run past its level's `timeoutSeconds` leaves the
+    tests to the imports too, the message naming its file and that limit. Coverage says which tests to run and which lines no
     test reaches; it is not an acceptance criterion. Coverage of the project belongs to
     a periodic check of the whole project (#311), not to a review round or a pull
     request.

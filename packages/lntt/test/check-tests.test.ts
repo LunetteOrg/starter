@@ -246,7 +246,7 @@ describe('lntt check tests touched', () => {
     assert.equal(worktrees(), 1)
   })
 
-  test('a test file that outlasts its level timeoutSeconds is stopped, and its tests come from imports', () => {
+  test('a test file that outlasts its level timeoutSeconds is stopped: its tests come from imports, and the message says it timed out', () => {
     changeProject({ coverage: 'sleep 60 # {files} {out}', timeoutSeconds: 1 })
     changeNext()
     const started = Date.now()
@@ -255,7 +255,7 @@ describe('lntt check tests touched', () => {
     assert.equal(r.status, 0)
     assert.match(
       r.results.find((x) => x.path === 'src/price.ts')?.message ?? '',
-      /lines 11: tests that import it, from imports \(no coverage for their level\): test\/price\.test\.ts/,
+      /lines 11: tests that import it, from imports \(coverage timed out after 1 s: test\/price\.test\.ts\): test\/price\.test\.ts/,
     )
   })
 

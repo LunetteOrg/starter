@@ -463,42 +463,63 @@ function ranges(lines: number[]): string {
   return parts.join(', ')
 }
 
-// The lines one test file runs, by coverage, or null when its level has none: its level's coverage
-// command run in the scratch, its lcov report read from a folder of its own under `out`.
+// What coverage says of one test file: the lines it runs, by file; the limit in seconds its run
+// went past; or null when its level has no coverage.
+export type Coverage = Map<string, Set<number>> | { timedOutAfter: number } | null
+
+// The coverage of one test file: its level's coverage command run in the scratch, its lcov report
+// read from a folder of its own under `out`. A report left by a run that timed out may be cut: it
+// is not read.
 const coverageOf = Effect.fnUntraced(function* (
   level: Level,
   test: string,
   scratchRoot: string,
   out: string,
-  cache: Map<string, Map<string, Set<number>> | null>,
+  cache: Map<string, Coverage>,
 ) {
   const hit = cache.get(test)
   if (hit !== undefined) return hit
-  let lines: Map<string, Set<number>> | null = null
+  let lines: Coverage = null
   if (level.coverage !== null) {
     const fs = yield* FileSystem.FileSystem
     const p = yield* Path.Path
     const dir = yield* fs.makeTempDirectory({ directory: out, prefix: 'cov-' })
     const cwd = p.join(scratchRoot, level.cwd)
-    yield* (yield* TestRunner).run(
+    const run = yield* (yield* TestRunner).run(
       commandFor(p, level.coverage, level, [test], dir),
       cwd,
       Duration.seconds(level.timeoutSeconds),
     )
     const lcov = yield* fs.readFileString(p.join(dir, 'lcov.info')).pipe(Effect.option)
-    if (lcov._tag === 'Some') lines = parseLcov(p, lcov.value, cwd)
+    if (run.timedOut) lines = { timedOutAfter: level.timeoutSeconds }
+    else if (lcov._tag === 'Some') lines = parseLcov(p, lcov.value, cwd)
   }
   cache.set(test, lines)
   return lines
 })
 
+// Why the tests of a file come from imports alone: the levels with no coverage, then the runs that
+// timed out, their files by limit.
+function whyImports(runs: [string, Coverage][]): string {
+  const late = new Map<number, string[]>()
+  for (const [test, run] of runs) {
+    if (run !== null && 'timedOutAfter' in run) {
+      late.set(run.timedOutAfter, [...(late.get(run.timedOutAfter) ?? []), test])
+    }
+  }
+  return [
+    ...(runs.some(([, run]) => run === null) ? ['no coverage for their level'] : []),
+    ...[...late].map(([seconds, tests]) => `coverage timed out after ${seconds} s: ${tests.join(', ')}`),
+  ].join('; ')
+}
+
 // What one changed file's lines are run by: the tests that import it, and (`covered`, per test)
-// the lines each runs, null for a test whose level has no coverage or was not asked for it.
+// what coverage says of each; `covered` is null when no coverage was run.
 export function touchedResult(
   file: string,
   lines: Set<number>,
   groups: Candidate[],
-  covered: ((test: string) => Map<string, Set<number>> | null) | null,
+  covered: ((test: string) => Coverage) | null,
   scratchRoot: string,
   skipped: boolean,
 ): Result {
@@ -507,25 +528,19 @@ export function touchedResult(
     return result('touched', 'INFO', file, null, `lines ${ranges([...lines])}: no test imports this file`)
   }
   const hits = new Map<string, string[]>()
-  let viaCoverage = true
-  for (const g of groups) {
-    for (const test of g.files) {
-      const run = covered ? covered(test) : null
-      if (run === null) {
-        viaCoverage = false
-        continue
-      }
-      const hit = [...run.entries()].find(([abs]) => abs.endsWith(`/${file}`) || abs === `${scratchRoot}/${file}`)
-      for (const n of lines) if (hit?.[1].has(n)) hits.set(`${n}`, [...(hits.get(`${n}`) ?? []), test])
-    }
+  const runs = all.map((test): [string, Coverage] => [test, covered ? covered(test) : null])
+  for (const [test, run] of runs) {
+    if (!(run instanceof Map)) continue
+    const hit = [...run.entries()].find(([abs]) => abs.endsWith(`/${file}`) || abs === `${scratchRoot}/${file}`)
+    for (const n of lines) if (hit?.[1].has(n)) hits.set(`${n}`, [...(hits.get(`${n}`) ?? []), test])
   }
-  if (!viaCoverage) {
+  if (runs.some(([, run]) => !(run instanceof Map))) {
     return result(
       'touched',
       'INFO',
       file,
       null,
-      `lines ${ranges([...lines])}: tests that import it, from imports (${skipped ? 'coverage not run' : 'no coverage for their level'}): ${all.join(', ')}`,
+      `lines ${ranges([...lines])}: tests that import it, from imports (${skipped ? 'coverage not run' : whyImports(runs)}): ${all.join(', ')}`,
     )
   }
   const byTests = new Map<string, number[]>()
@@ -557,7 +572,7 @@ export const touched = Effect.fnUntraced(function* (options: CheckOptions, s: Sc
   const skipped = (groups: Candidate[]) => !useCoverage && groups.some((g) => g.level.coverage !== null)
   const scratchRoot = useCoverage ? (yield* scratch(options.root)).root : null
   const out = scratchRoot === null ? '' : yield* fs.makeTempDirectoryScoped({ prefix: 'lntt-cov-' })
-  const cache = new Map<string, Map<string, Set<number>> | null>()
+  const cache = new Map<string, Coverage>()
   const results: Result[] = []
   for (const [file, lines] of changed) {
     if (!(yield* fs.exists(p.join(options.root, file)))) {
@@ -565,7 +580,7 @@ export const touched = Effect.fnUntraced(function* (options: CheckOptions, s: Sc
       continue
     }
     const groups = candidates(s.config, s.tree, file, graph)
-    const runs = new Map<string, Map<string, Set<number>> | null>()
+    const runs = new Map<string, Coverage>()
     if (scratchRoot !== null) {
       for (const g of groups) {
         for (const test of g.files) runs.set(test, yield* coverageOf(g.level, test, scratchRoot, out, cache))
