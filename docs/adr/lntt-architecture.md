@@ -262,8 +262,7 @@ test and their harness.
   layer says nothing about which port a program reaches or which technology an adapter wraps.
 - **Ports shaped by the technology** (`Gh.graphql`, `Git` commands). They tie each use case to
   GitHub and git, which the goals of `lntt` allow to change.
-- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads (what
-  [lntt-command](./lntt-command.md#decision) describes today). It saves some tens of
+- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves some tens of
   milliseconds at start, and keeps a parser, help text and error handling per group to
   maintain by hand.
 - **`--json` and `--query` as global flags of `lntt`.** A flag of the root command is written
