@@ -565,8 +565,9 @@ is the reason it is dropped, and no agent runs. `--fixed`, refused on a blocking
 with no commit since the round that found it, ends it at the head. `--issue <n>` asks GitHub
 for the issue, in the repository `gh` works on (`gh repo set-default`), and closes nothing when
 it is not there, is a pull request or GitHub does not answer. `--decided "<reason>"` drops any finding. On a blocking finding `--issue` and
-`--decided` are a person's decision, which lntt records and cannot prove. The flag goes right
-after the id. stdout is JSON: `id`, `withdrawn` and `replies` when reviewers answered, else
+`--decided` are a person's decision, which lntt records and cannot prove. A flag
+takes no words beside it, so quote the answer and the reason: words beside a flag exit 2 and close
+nothing. An answer that starts with a dash goes after `--` (`lntt review reply f3 -- "- as agreed"`). stdout is JSON: `id`, `withdrawn` and `replies` when reviewers answered, else
 `id`, `outcome` (`fixed`, `dropped`, `followed-up`) and its `commit`, `reason` or `issue`,
 with `decided` for a person's. Exit 1 on a refusal, or when a reviewer keeps the finding.
 

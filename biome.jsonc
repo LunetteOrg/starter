@@ -47,8 +47,7 @@
     // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
     // shared src/ports/: no import cycle, and each folder imports only what the record's table
     // allows. Between areas, a file imports another area's domain/, ports/ and app/. A spec
-    // imports what it tests and its harness, so the folder rules leave the specs out. review/ is
-    // half way: the files still beside its folders, and src/review-*.ts, take their place in #369.
+    // imports what it tests and its harness, so the folder rules leave the specs out.
     {
       "includes": [
         "packages/lntt/src/board/**",
@@ -229,7 +228,7 @@
       // cli/: domain/, ports/, Effect's CLI; app/ and live.ts only with import(), when a command
       // runs.
       "includes": [
-        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/cli/**",
+        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/cli/**",
         "!**/*.spec.ts"
       ],
       "linter": {

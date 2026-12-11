@@ -16,6 +16,8 @@ const claude: HeadlessAgent = { kind: 'claude' }
 const optional: HeadlessAgent = { kind: 'claude', optional: true }
 const q = (prompt: string, agent = claude): AgentQuestion => ({ agent, prompt, label: prompt })
 
+const prompts = (asked: AgentQuestion[]) => asked.map(({ prompt }) => prompt)
+
 const recorded = () => {
   const events: string[] = []
   const progress = (event: AgentProgress) =>
@@ -62,7 +64,7 @@ describe('askAll', () => {
         agents.asked.map((q) => q.prompt),
         ['A'],
       )
-      assert.deepStrictEqual(agents.released, ['A'])
+      assert.deepStrictEqual(prompts(agents.released), ['A'])
       assert.deepStrictEqual(events, ['start A', `end A ${10 * 60_000}`, 'end B 0'])
     }).pipe(Effect.provide(agents.layer))
   })
@@ -85,7 +87,7 @@ describe('askAll', () => {
         answers.map((a) => (a.ok ? a.reply.text : a.error)),
         ['re fast', 're slow', 'stopped: the other agents answered 120s before'],
       )
-      assert.deepStrictEqual(agents.released, ['extra'])
+      assert.deepStrictEqual(prompts(agents.released), ['extra'])
     }).pipe(Effect.provide(agents.layer))
   })
 

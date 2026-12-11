@@ -1,6 +1,6 @@
 // The agents in memory: `answer` says what each question gets, a reply's text (with a session, a cost
 // and tokens of its own when given) or an Error, after the minutes `after` gives it on the Clock. The
-// record keeps every question asked, and the prompts of the agents released before they answered.
+// record keeps every question asked, and those whose agent was released before it answered.
 
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -14,9 +14,10 @@ export interface AgentsState {
   problems?: string[]
 }
 
-export function AgentsMemory({ answer = () => 'no findings', after = () => 0, problems = [] }: AgentsState = {}) {
+export function AgentsMemory(state: AgentsState = {}) {
+  const { answer = () => 'no findings', after = () => 0 } = state
   const asked: AgentQuestion[] = []
-  const released: string[] = []
+  const released: AgentQuestion[] = []
   const layer = Layer.succeed(Agents)(
     Agents.of({
       ask: (question) =>
@@ -32,8 +33,8 @@ export function AgentsMemory({ answer = () => 'no findings', after = () => 0, pr
             tokens: null,
             ...(typeof given === 'string' ? { text: given } : given),
           }
-        }).pipe(Effect.onInterrupt(() => Effect.sync(() => released.push(question.prompt)))),
-      problems: () => Effect.succeed(problems),
+        }).pipe(Effect.onInterrupt(() => Effect.sync(() => released.push(question)))),
+      problems: () => Effect.sync(() => state.problems ?? []),
     }),
   )
   return { asked, released, layer }
