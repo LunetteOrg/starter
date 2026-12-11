@@ -1,13 +1,11 @@
 // `lntt validate`: the schema, checked on reading, then what it cannot express. A failure is a
 // ConfigInvalid; a warning (what matches the schema and still reads otherwise) is said and the
 // file stays valid; a delivery.review lntt review refuses is its own error, at its first round.
-// The warnings of delivery.review come from src/review.ts, imported from where it is until review
-// takes the shape of docs/adr/lntt-architecture.md (#369), a named exception in biome.jsonc.
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import { reviewConfig, reviewWarnings } from '../../review.ts'
 import { checkMissing, checkReferences } from '../domain/references.ts'
+import { reviewRounds, reviewWarnings } from '../domain/review-rounds.ts'
 import { ConfigInvalid, ProjectConfig } from '../ports/project-config.ts'
 
 export interface Validation {
@@ -28,11 +26,7 @@ export function validation(path: string, data: Record<string, unknown>): Validat
     ...(missing.length > 0 ? [`a key the board skills need is missing:\n${indent(missing)}`] : []),
   ]
   if (parts.length > 0) return { failure: `${path}: ${parts.join('\n')}`, warnings: [] }
-  let warnings: string[] = []
-  try {
-    warnings = reviewWarnings(reviewConfig(data))
-  } catch {}
-  return { failure: null, warnings }
+  return { failure: null, warnings: reviewWarnings(reviewRounds(data)) }
 }
 
 export const validateConfig = Effect.gen(function* () {

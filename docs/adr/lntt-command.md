@@ -34,13 +34,11 @@ lntt ask | inbox | answer
 lntt ci local | candidate | proved
 ```
 
-- **One entry point, one module per command group.** The groups that have taken the shape of
-  [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`: `lntt --help`
-  prints effect/cli's help on stdout and exits 0, and `help` is no command. `lntt review`, whose
-  code has not yet taken that shape, is dispatched by `bin/lntt.ts` to its own module,
-  `src/review-cli.ts`, which parses its commands, a usage error exiting 2 before Effect loads, and
-  runs them on Effect from `src/review/`. A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+- **One entry point, one module per command group.** The groups are one `effect/cli`
+  command in `src/main.ts`, each in the shape of [lntt-architecture](./lntt-architecture.md), and
+  `bin/lntt.ts` sends it every command, `--help` and `-h` included: `lntt --help` prints
+  effect/cli's help on stdout and exits 0, and `help` is no command. What a group runs on loads
+  only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -177,7 +175,7 @@ rests on these criteria:
    adapters' cost lands only in a project that pins a released `@lntt/lntt`: the
    template does not depend on it yet (#60), and this repo runs it from the workspace.
 3. **The configuration is a contract between versions.** The agent tools read
-   `delivery.review` (`reviewConfig` in `packages/lntt/src/review.ts`) and `coordinator`
+   `delivery.review` (`reviewConfig` in `packages/lntt/src/review/domain/config.ts`) and `coordinator`
    (`gateOf` in `packages/lntt/src/worktree/domain/coordinator.ts`); `lntt worktree start` reads `delivery.candidate`
    and `delivery.branches` through the gate's branch code; `lntt inbox --wait` and `--follow`
    read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`liveChildren` in
@@ -198,7 +196,7 @@ rests on these criteria:
    `lntt get` and `lntt set` (gates) and `lntt board ready` (an agent tool);
    `commit-message` (`lntt get`, commitlint) and `roadmap` (`lntt get`, `lntt set`) stay on
    the gate side. In the code, `lntt review` runs the check
-   areas in-process (`packages/lntt/src/review/command.ts` through the `Checks` port,
+   areas in-process (`packages/lntt/src/review/app/round.ts` through the `Checks` port,
    `packages/lntt/src/check/ports/checks.ts`), and `lntt worktree start` names branches with
    the gate's code (`packages/lntt/src/worktree/app/start.ts` imports `branchName` and
    `checkBranch`).

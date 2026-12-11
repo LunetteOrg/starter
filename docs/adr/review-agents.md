@@ -89,7 +89,8 @@ same way every time; the `review` skill keeps the judgement.
   author's list with the proofs; otherwise undecided.
 - **Rounds:** the first reads the branch from the base (`--base`, else the one every
   `lntt` command resolves: [worktree tooling](./worktree-tooling.md#decision)), later ones the commits after the
-  last reviewed one, with fresh reviewers; findings still open go back to the verifiers
+  last reviewed one, with fresh reviewers. When that commit is no longer in the branch (a rebase,
+  an amended commit), the round reads the whole branch again. Findings still open go back to the verifiers
   on the new head, except the notes, which stay open with no verifier. The
   state and the ledger are one file each per branch, named by the branch, every character
   percent-encoded and a capital as `%` and its lower-case hexadecimal code (`feat/1/x` is
@@ -170,6 +171,11 @@ same way every time; the `review` skill keeps the judgement.
     a blocking finding, are the person's: lntt cannot tell who typed them, as with
     `lntt review allow`, so the pull request body shows each with its severity and
     `decided by a person`.
+  - **`lntt review reply` stops when in doubt.** `--fixed`, `--issue <n>` and
+    `--decided "<reason>"` exclude each other, and each excludes an answer: words left over, such
+    as those of a reason with no quotes, exit 2 and close nothing, so no finding ends in a way
+    other than the one written. An answer that holds a flag is quoted, one that starts with a
+    dash follows `--`.
   - `lntt review status --body` prints the findings the pull request body lists: the
     dropped, the ones their reviewers withdrew, the followed up and the pre-existing, each
     with its end, and any finding still open, as `open`. `lntt check body`
@@ -263,7 +269,8 @@ same way every time; the `review` skill keeps the judgement.
   line, to `<git dir>/lntt-review.progress`: the round with the pid of `lntt review`
   and the Claude Code session that started it (`CLAUDE_CODE_SESSION_ID`, or none),
   each phase with its total, each agent's start and end, a beat every 15 seconds, the
-  end, the error, or the limit with the findings and failures still open. `lntt review
+  end, the error, or the limit with the findings and failures still open. A file that cannot be
+  written fails no round: its events are lost, stderr carries the lines. `lntt review
   allow` starts the file again with an `allow` event, so the limit leaves the band. The
   `lunette` plugin's band reads it and draws the round above the Claude Code prompt, with no Claude turn (a spinner, the
   phase as a bar, the tokens, the agents running), and tells a dead or silent run from a
@@ -287,9 +294,9 @@ same way every time; the `review` skill keeps the judgement.
   finding (kept or withdrawn, and carried with it while it stays open); it closes when
   they all withdraw it. A disagreement that remains goes to the person. Only a blocking
   finding is discussed: for any other the answer is the reason it is dropped, and no agent runs.
-- **The runner is its own module** (`src/headless.ts`): several agents and providers
-  asked the same question at once, headless and read-only, for any practice that needs
-  it; the review is its first user.
+- **The runner is a use case of its own** (`askAll` in `src/review/app/ask-agents.ts`, over the port
+  `Agents`): several agents and providers asked at once, headless and read-only, for any practice that
+  needs it. The library exports it as a `Promise` over the caller's own `Spawn` (`src/lib/review.ts`).
 
 ## Consequences
 
@@ -309,6 +316,10 @@ same way every time; the `review` skill keeps the judgement.
   whoever reads the pull request body.
 - A failed round counts toward `maxRounds`: a reviewer that keeps failing can bring a
   branch to the limit with nothing found, and the person decides there.
+- The band knows a round only from its progress file. With one that cannot be written from the
+  start it draws nothing; with one that stops taking writes it says there is no news from
+  `lntt review` and, once the process ends, that the round stopped without finishing, when it
+  may have ended well. stderr and `lntt review status` say how it went.
 - The diff travels in the prompt: a very large change may not fit an agent's context.
 - The adapters follow `claude -p` and `opencode run`, whose flags change; the tests pin
   the calls, a trial round against the real tools confirms them.

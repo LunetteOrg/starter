@@ -172,6 +172,8 @@ describe('a usage error passes the catch-all of its command', () => {
     ['ci'],
     ['ci', 'nothing'],
     ['ci', 'proved'],
+    ['review', 'allow'],
+    ['review', 'nope'],
   ]) {
     test(args.join(' '), () => {
       const r = cli(p, args)
@@ -181,14 +183,11 @@ describe('a usage error passes the catch-all of its command', () => {
     })
   }
 
-  for (const args of [['review', 'allow', 'x']]) {
-    test(args.join(' '), () => {
-      const r = cli(p, args)
-      assert.equal(r.status, 2, r.stderr)
-      assert.match(r.stderr, /usage: /)
-      assert.doesNotMatch(r.stderr, /lntt exits|Exit/)
-    })
-  }
+  test('review allow x: the command’s own, one line', () => {
+    const r = cli(p, ['review', 'allow', 'x'])
+    assert.equal(r.status, 2, r.stderr)
+    assert.equal(r.stderr, 'lntt review: give the rounds to allow, a whole number from 1\n')
+  })
 })
 
 // Each command that takes --json, run through a pipe on a document longer than a pipe's

@@ -1,7 +1,6 @@
 // lntt on effect/cli (docs/adr/lntt-architecture.md#the-cli-and-the-library-are-driving-adapters):
 // every area's command composed under `lntt`, and the exit codes of the lntt command
-// (docs/adr/lntt-command.md#decision). bin/lntt.ts sends here every command but `review`,
-// which has not yet taken that record's shape.
+// (docs/adr/lntt-command.md#decision).
 //
 // Exit codes: a usage error (a CliError: an unknown subcommand or flag, flags that do not go
 // together) exits 2, after effect/cli or the command has printed it; an expected failure of an area
@@ -33,6 +32,7 @@ import { pr } from './pull-request/cli/pr.ts'
 import { runQuery } from './query.ts'
 import { refs } from './refs/cli/refs.ts'
 import { retro } from './retro/cli/retro.ts'
+import { review } from './review/cli/review.ts'
 import { runCommand } from './run-command.ts'
 import { syncCommands } from './sync/cli/sync.ts'
 import { env } from './worktree/cli/env.ts'
@@ -51,6 +51,7 @@ export const lntt = Command.make('lntt').pipe(
     pr,
     refs,
     retro,
+    review,
     ...syncCommands,
     worktree,
   ]),
