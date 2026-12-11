@@ -5,7 +5,7 @@
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import type * as Effect from 'effect/Effect'
-import type { CandidateIssue, CandidatePr, OpenPullRequest, PullRequest } from '../domain/candidate.ts'
+import type { CandidateIssue, HandledPullRequest, OpenCandidate, OpenPullRequest } from '../domain/candidate.ts'
 
 // A step of the automation failed: a call refused, an answer that is not what was asked for, or
 // what the steps of a run that went on past each other left undone.
@@ -37,14 +37,14 @@ export class CandidateRepository extends Context.Service<
     readonly repository: Run<string>
 
     // The open pull requests into `base` from a branch under `prefix`.
-    readonly candidates: (query: { repo: string; base: string; prefix: string }) => Run<CandidatePr[]>
+    readonly candidates: (query: { repo: string; base: string; prefix: string }) => Run<OpenCandidate[]>
     // The branches under `prefix`, and the branches any pull request, open or closed, came from.
     readonly branchesUnder: (query: { repo: string; prefix: string }) => Run<string[]>
     readonly headsUnder: (query: { repo: string; prefix: string }) => Run<string[]>
     readonly tipOf: (query: { repo: string; branch: string }) => Run<BranchTip>
     // Every open pull request, with its last change of base.
     readonly openPullRequests: (query: { repo: string }) => Run<OpenPullRequest[]>
-    readonly pullRequest: (query: { repo: string; number: number }) => Run<PullRequest>
+    readonly pullRequest: (query: { repo: string; number: number }) => Run<HandledPullRequest>
     // The open pull requests from `head` into `base`.
     readonly pullRequestsFrom: (query: {
       repo: string

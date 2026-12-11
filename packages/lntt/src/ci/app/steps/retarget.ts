@@ -3,12 +3,12 @@
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import { type PullRequest, retargetDecision } from '../../domain/candidate.ts'
+import { type HandledPullRequest, retargetDecision } from '../../domain/candidate.ts'
 import { moveOnto } from './move-onto.ts'
 import { createCandidate, ensureRetrospective, openCandidate } from './open-candidate.ts'
 import type { CandidateRun } from './run.ts'
 
-export const retarget = Effect.fnUntraced(function* (run: CandidateRun, pr: PullRequest) {
+export const retarget = Effect.fnUntraced(function* (run: CandidateRun, pr: HandledPullRequest) {
   const decision = retargetDecision(run.config, pr)
   yield* Console.log(
     `candidate: #${pr.number} (${pr.headRef} → ${pr.baseRef}): ${decision.move ? 'moving it' : 'it stays'}, ${decision.reason}.`,

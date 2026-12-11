@@ -7,10 +7,10 @@ import { openCandidateOf } from '../../../base/names.ts'
 import { retroComment } from '../../../pull-request/domain/retrospective.ts'
 import { shortSha, workflowLine } from '../../domain/automation-line.ts'
 import {
-  type CandidatePr,
   candidateName,
   candidateNumber,
   nextCandidateNumber,
+  type OpenCandidate,
   orphanCandidate,
 } from '../../domain/candidate.ts'
 import { candidateBody } from '../../domain/candidate-body.ts'
@@ -58,14 +58,14 @@ export const createCandidate = Effect.fnUntraced(function* ({ repo, config }: Ca
     title: `${name} ${n}`,
     body: candidateBody(config, n),
   })
-  return { number, headRefName: branch, created: true } satisfies CandidatePr
+  return { number, headRefName: branch, created: true } satisfies OpenCandidate
 })
 
 // The candidate's retrospective comment, written when it has none: on the candidate just
 // created, and on one a run left without it (a write that failed after the pull request was
 // created), so the next run repairs it. A failure is a warning, never a reason not to move the pull
 // request: `lntt retro add` writes the comment too, and `lntt check body` reports it.
-export const ensureRetrospective = ({ repo, config }: CandidateRun, candidate: CandidatePr) =>
+export const ensureRetrospective = ({ repo, config }: CandidateRun, candidate: OpenCandidate) =>
   Effect.gen(function* () {
     const repository = yield* CandidateRepository
     if (!candidate.created) {

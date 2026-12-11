@@ -8,7 +8,7 @@ import { sameName } from '../../../board/domain/names.ts'
 import { holdsLine } from '../../../board/domain/ready.ts'
 import { ReadyBoard } from '../../../board/ports/ready-board.ts'
 import { numberList } from '../../domain/automation-line.ts'
-import type { PullRequest } from '../../domain/candidate.ts'
+import type { HandledPullRequest } from '../../domain/candidate.ts'
 import { candidateClosingReferences } from '../../domain/candidate-body.ts'
 import { closingReferences, issueNumber } from '../../domain/closing-references.ts'
 import { type ReadyReport, readyComment, readyMarker } from '../../domain/ready-report.ts'
@@ -21,7 +21,7 @@ import type { CandidateRun } from './run.ts'
 // Which pull request closed which issue: those merged into the candidate; an issue none
 // of them names is the candidate's own. The list is only evidence: when it cannot be
 // read, every issue is the candidate's own and the moves go on.
-const closers = Effect.fnUntraced(function* ({ repo }: CandidateRun, pr: PullRequest) {
+const closers = Effect.fnUntraced(function* ({ repo }: CandidateRun, pr: HandledPullRequest) {
   const repository = yield* CandidateRepository
   const merged = yield* repository
     .bodiesMergedInto({ repo, base: pr.headRef })
@@ -42,7 +42,7 @@ const closers = Effect.fnUntraced(function* ({ repo }: CandidateRun, pr: PullReq
 // An issue already at Ready is listed there, and one further along is someone's already and is left
 // alone. The board's refusals (the Projects token's, a Project without the statuses) are notices, as
 // for every board move here.
-export const readyAfterMerge = Effect.fnUntraced(function* (run: CandidateRun, pr: PullRequest) {
+export const readyAfterMerge = Effect.fnUntraced(function* (run: CandidateRun, pr: HandledPullRequest) {
   const { repo, config } = run
   const rules = config.ready
   if (!rules?.blockedBy) return null

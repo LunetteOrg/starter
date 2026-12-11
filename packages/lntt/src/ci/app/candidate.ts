@@ -31,7 +31,7 @@ import * as Effect from 'effect/Effect'
 import type { ReadyBoard } from '../../board/ports/ready-board.ts'
 import { ProjectConfig } from '../../config/ports/project-config.ts'
 import { workflowLine } from '../domain/automation-line.ts'
-import { isCandidateMerge, type PullRequest, pullRequestNumber } from '../domain/candidate.ts'
+import { type HandledPullRequest, isCandidateMerge, pullRequestNumber } from '../domain/candidate.ts'
 import { candidateConfigOf } from '../domain/candidate-config.ts'
 import type { CandidateBoard } from '../ports/candidate-board.ts'
 import { CandidateRepository } from '../ports/candidate-repository.ts'
@@ -73,7 +73,7 @@ const followOrWarn = (run: CandidateRun) =>
 // The candidate is merged: its issues close, the pull requests it left behind move, and
 // the issues that waited on the closed ones are checked. One failing does not stop the
 // others; the run fails after all of them.
-export const candidateMerged = (run: CandidateRun, pr: PullRequest) =>
+export const candidateMerged = (run: CandidateRun, pr: HandledPullRequest) =>
   together<CandidateRepository | CandidateBoard | ReadyBoard>([
     closeCandidateIssues(run, pr),
     carryOver(run, pr),
@@ -83,7 +83,7 @@ export const candidateMerged = (run: CandidateRun, pr: PullRequest) =>
 // What the event asks for; first, the sweep of pull requests a dropped event left behind and the
 // candidate following the base. Both run on every event: the concurrency group drops a pending run
 // when a newer one arrives, and the newer one catches up.
-export const handle = Effect.fnUntraced(function* (run: CandidateRun, action: string, pr: PullRequest) {
+export const handle = Effect.fnUntraced(function* (run: CandidateRun, action: string, pr: HandledPullRequest) {
   yield* sweep(run)
   yield* followOrWarn(run)
   if (action === 'opened' || action === 'ready_for_review') yield* retarget(run, pr)
@@ -117,7 +117,7 @@ export const candidate = Effect.fnUntraced(function* (asked: CandidateAsked) {
     return true
   }
   let action: string
-  let pr: PullRequest
+  let pr: HandledPullRequest
   if (asked.pr !== undefined) {
     pr = yield* repository.pullRequest({ repo, number: yield* Effect.fromResult(pullRequestNumber(asked.pr)) })
     action = asked.event ?? (pr.merged ? 'closed' : 'opened')

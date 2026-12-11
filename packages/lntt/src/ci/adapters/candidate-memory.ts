@@ -5,7 +5,7 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type { BoardEntry } from '../domain/board-entry.ts'
-import type { OpenPullRequest, PullRequest } from '../domain/candidate.ts'
+import type { HandledPullRequest, OpenPullRequest } from '../domain/candidate.ts'
 import type { ProvingJob, ProvingPullRequest, ProvingRun } from '../domain/proved.ts'
 import { CandidateBoard, CandidateBoardFailed, CandidateBoardRefused } from '../ports/candidate-board.ts'
 import { CandidateFailed, CandidateRepository } from '../ports/candidate-repository.ts'
@@ -14,7 +14,7 @@ import { NotProved, ProvedRuns } from '../ports/proved-runs.ts'
 import { Trigger, type TriggerEvent, TriggerUnread } from '../ports/trigger.ts'
 
 // A pull request in memory: open, from this repository, unless it says otherwise.
-export interface MemoryPullRequest extends PullRequest {
+export interface MemoryPullRequest extends HandledPullRequest {
   closed?: boolean
   mergedAt?: string
   lastBaseChange?: OpenPullRequest['lastBaseChange']

@@ -37,6 +37,98 @@ describe('CandidateRepositoryGitHub', () => {
     }).pipe(Effect.provide(g.layer))
   })
 
+  it.effect('each list asks for its state, its branch and the fields it gives', () => {
+    const g = github((line) => {
+      if (line.startsWith('api')) return '[{"ref":"refs/heads/candidate/4"},{"ref":"refs/heads/candidate/5"}]'
+      return line.includes('--state all') ? '[{"headRefName":"candidate/3"}]' : '[{"number":7,"body":"b"}]'
+    })
+    return Effect.gen(function* () {
+      const repository = yield* CandidateRepository
+      const given = { ...REPO, base: 'candidate/4' }
+      const seven = [{ number: 7, body: 'b' }]
+      assert.deepStrictEqual(yield* repository.pullRequestsFrom({ ...REPO, head: 'candidate/4', base: 'main' }), seven)
+      assert.deepStrictEqual(yield* repository.mergedInto(given), seven)
+      assert.deepStrictEqual(yield* repository.bodiesMergedInto(given), seven)
+      assert.deepStrictEqual(yield* repository.headsUnder({ ...REPO, prefix: 'candidate/' }), ['candidate/3'])
+      const branches = yield* repository.branchesUnder({ ...REPO, prefix: 'candidate/' })
+      assert.deepStrictEqual(branches, ['candidate/4', 'candidate/5'])
+      assert.deepStrictEqual(
+        g.reads.map((args) => args.join(' ')),
+        [
+          'pr list --repo o/r --state open --head candidate/4 --base main --json number,body',
+          'pr list --repo o/r --state merged --base candidate/4 --limit 500 --json number,title,body,mergedAt',
+          'pr list --repo o/r --state merged --base candidate/4 --limit 500 --json number,body',
+          'pr list --repo o/r --state all --search head:candidate/ --limit 100 --json headRefName',
+          'api repos/o/r/git/matching-refs/heads/candidate/',
+        ],
+      )
+    }).pipe(Effect.provide(g.layer))
+  })
+
+  it.effect('how far a branch is behind, the tip of one, an issue, or a pull request under its number', () => {
+    const g = github((line) => {
+      if (line.includes('/compare/')) return '{"behindBy":2,"base":"b"}'
+      if (line.includes('/commits/')) return '{"sha":"s","commit":{"tree":{"sha":"t"}}}'
+      return JSON.stringify({ state: 'open', isPr: line.includes('/issues/8') })
+    })
+    return Effect.gen(function* () {
+      const repository = yield* CandidateRepository
+      const compared = yield* repository.behind({ ...REPO, base: 'main', head: 'candidate/4' })
+      assert.deepStrictEqual(compared, { behindBy: 2, base: 'b' })
+      assert.deepStrictEqual(yield* repository.tipOf({ ...REPO, branch: 'main' }), { sha: 's', tree: 't' })
+      const issues = [yield* repository.issue({ ...REPO, number: 7 }), yield* repository.issue({ ...REPO, number: 8 })]
+      assert.deepStrictEqual(issues, [
+        { number: 7, state: 'open', isPr: false },
+        { number: 8, state: 'open', isPr: true },
+      ])
+      const asIssue = '--jq {state: .state, isPr: (.pull_request != null)}'
+      assert.deepStrictEqual(
+        g.reads.map((args) => args.join(' ')),
+        [
+          'api repos/o/r/compare/main...candidate/4 --jq {behindBy: .behind_by, base: .base_commit.sha}',
+          'api repos/o/r/commits/main',
+          `api repos/o/r/issues/7 ${asIssue}`,
+          `api repos/o/r/issues/8 ${asIssue}`,
+        ],
+      )
+    }).pipe(Effect.provide(g.layer))
+  })
+
+  it.effect('a pull request: merged when it has a date, from a fork when it crosses, without what GitHub lacks', () => {
+    const view = { number: 7, title: 't', baseRefName: 'main', headRefName: 'x', labels: [{ name: 'hotfix' }] }
+    const said = {
+      7: { ...view, body: null, mergedAt: null, author: null },
+      8: { ...view, number: 8, body: 'b', mergedAt: 'now', author: { login: 'me' }, isCrossRepository: true },
+    }
+    const g = github((line) => JSON.stringify(line.startsWith('pr view 7 ') ? said[7] : said[8]))
+    return Effect.gen(function* () {
+      const repository = yield* CandidateRepository
+      const same = { title: 't', baseRef: 'main', headRef: 'x', labels: ['hotfix'] }
+      assert.deepStrictEqual(yield* repository.pullRequest({ ...REPO, number: 7 }), {
+        ...{ number: 7, ...same, body: '', merged: false },
+      })
+      assert.deepStrictEqual(yield* repository.pullRequest({ ...REPO, number: 8 }), {
+        ...{ number: 8, ...same, body: 'b', merged: true, author: 'me', fromFork: true },
+      })
+      assert.strictEqual(
+        g.reads[0]?.join(' '),
+        'pr view 7 --repo o/r --json number,title,body,baseRefName,headRefName,labels,mergedAt,author,isCrossRepository',
+      )
+    }).pipe(Effect.provide(g.layer))
+  })
+
+  it.effect('the comments of an issue and of a pull request, from every page, one without a body empty', () => {
+    const g = github((line) =>
+      line.includes('/issues/9/') ? '["a"]\n["b","c"]' : '{"id":1,"body":"told"}\n{"id":2,"body":null}',
+    )
+    return Effect.gen(function* () {
+      const repository = yield* CandidateRepository
+      assert.deepStrictEqual(yield* repository.issueComments({ ...REPO, number: 9 }), ['a', 'b', 'c'])
+      assert.deepStrictEqual(yield* repository.pullRequestComments({ ...REPO, number: 7 }), ['told', ''])
+      assert.ok(g.reads.every((args) => args.includes('--paginate')))
+    }).pipe(Effect.provide(g.layer))
+  })
+
   it.effect('a draft pull request: its body on stdin, its number back, 0 when gh said nothing (a dry run)', () =>
     Effect.gen(function* () {
       const create = (said: string) => {

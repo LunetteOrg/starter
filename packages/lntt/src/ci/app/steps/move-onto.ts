@@ -1,7 +1,7 @@
 // A pull request moved onto a candidate, with the comment that tells it.
 
 import * as Effect from 'effect/Effect'
-import type { CandidatePr } from '../../domain/candidate.ts'
+import type { OpenCandidate } from '../../domain/candidate.ts'
 import { movedComment } from '../../domain/candidate-comments.ts'
 import { CandidateRepository } from '../../ports/candidate-repository.ts'
 import type { CandidateRun } from './run.ts'
@@ -9,7 +9,7 @@ import type { CandidateRun } from './run.ts'
 export const moveOnto = Effect.fnUntraced(function* (
   { repo, config }: CandidateRun,
   number: number,
-  candidate: CandidatePr,
+  candidate: OpenCandidate,
 ) {
   const repository = yield* CandidateRepository
   yield* repository.retarget({ repo, number, base: candidate.headRefName })

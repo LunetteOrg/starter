@@ -6,7 +6,7 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Gh, type GhError } from '../../platform/gh.ts'
-import type { CandidatePr, OpenPullRequest } from '../domain/candidate.ts'
+import type { OpenCandidate, OpenPullRequest } from '../domain/candidate.ts'
 import { CandidateFailed, CandidateRepository, type MergedPullRequest } from '../ports/candidate-repository.ts'
 import { ghDocument, ghLines, listOf } from './gh-answers.ts'
 
@@ -107,7 +107,7 @@ export const CandidateRepositoryGitHub = (options: { readonly repository?: strin
               '--json',
               'number,headRefName,headRefOid,body',
             ],
-            listOf<CandidatePr>,
+            listOf<OpenCandidate>,
           ),
         branchesUnder: ({ repo, prefix }) =>
           read(['api', `repos/${repo}/git/matching-refs/heads/${prefix}`], (refs) =>

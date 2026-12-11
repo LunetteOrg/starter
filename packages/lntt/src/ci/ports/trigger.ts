@@ -4,7 +4,7 @@
 import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import type * as Effect from 'effect/Effect'
-import type { PullRequest } from '../domain/candidate.ts'
+import type { HandledPullRequest } from '../domain/candidate.ts'
 
 // The event could not be read.
 export class TriggerUnread extends Data.TaggedError('TriggerUnread')<{ message: string }> {}
@@ -13,7 +13,7 @@ export class TriggerUnread extends Data.TaggedError('TriggerUnread')<{ message: 
 export class TriggerMissing extends Data.TaggedError('TriggerMissing')<{ message: string }> {}
 
 export type TriggerEvent =
-  | { readonly kind: 'pull-request'; readonly action: string; readonly pr: PullRequest }
+  | { readonly kind: 'pull-request'; readonly action: string; readonly pr: HandledPullRequest }
   // Any other event: the ref it is about, and what a line calls it.
   | { readonly kind: 'other'; readonly ref: string; readonly name: string }
 

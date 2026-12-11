@@ -133,6 +133,24 @@ describe('follow', () => {
     }),
   )
 
+  it.effect('a candidate read without its commit is followed from where it is published', () =>
+    Effect.gen(function* () {
+      const a = yield* following({ published: { 'candidate/4': 'fetched' } }, { branches: {} })
+      assert.strictEqual(a.outcome, 'updated')
+      assert.include(a.history.asked, 'replay fetched on main-sha')
+    }),
+  )
+
+  it.effect('a candidate that moved is said with both commits, though the base was brought', () =>
+    Effect.gen(function* () {
+      const a = yield* following({ published: { 'candidate/4': 'newer' } })
+      assert.include(
+        a.lines,
+        'candidate: candidate/4 moved between the read (old) and the fetch (newer): left as it is, the next run follows main.',
+      )
+    }),
+  )
+
   it.effect('the base already in the candidate, or no candidate open: the history is not asked', () =>
     Effect.gen(function* () {
       const ancestor = yield* following({}, { behind: {} })

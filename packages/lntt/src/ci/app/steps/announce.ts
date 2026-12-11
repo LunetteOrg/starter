@@ -3,7 +3,7 @@
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import { numberList } from '../../domain/automation-line.ts'
-import type { CandidatePr } from '../../domain/candidate.ts'
+import type { OpenCandidate } from '../../domain/candidate.ts'
 import { announceComment, isAnnounced } from '../../domain/candidate-comments.ts'
 import { closingReferences } from '../../domain/closing-references.ts'
 import { CandidateRepository } from '../../ports/candidate-repository.ts'
@@ -15,7 +15,7 @@ import type { CandidateRun } from './run.ts'
 // The issues told now, every open one, and the failures, which the caller reports.
 export const announce = Effect.fnUntraced(function* (
   run: CandidateRun,
-  candidate: CandidatePr,
+  candidate: OpenCandidate,
   prs: ReadonlyArray<{ body: string | null }>,
 ) {
   const repository = yield* CandidateRepository

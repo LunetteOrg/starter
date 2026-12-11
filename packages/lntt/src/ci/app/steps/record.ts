@@ -4,7 +4,7 @@
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import { numberList } from '../../domain/automation-line.ts'
-import { candidateNumber, type PullRequest } from '../../domain/candidate.ts'
+import { candidateNumber, type HandledPullRequest } from '../../domain/candidate.ts'
 import { recordMerges } from '../../domain/candidate-body.ts'
 import { closingReferences } from '../../domain/closing-references.ts'
 import type { CandidateBoard } from '../../ports/candidate-board.ts'
@@ -14,7 +14,7 @@ import { setBoardStatus } from './board-status.ts'
 import { failed, failIfAny, together } from './failures.ts'
 import type { CandidateRun } from './run.ts'
 
-export const record = Effect.fnUntraced(function* (run: CandidateRun, pr: PullRequest) {
+export const record = Effect.fnUntraced(function* (run: CandidateRun, pr: HandledPullRequest) {
   const repository = yield* CandidateRepository
   const { repo, config } = run
   if (!pr.merged || candidateNumber(config, pr.baseRef) === null) {

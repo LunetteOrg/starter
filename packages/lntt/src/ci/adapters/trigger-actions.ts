@@ -5,7 +5,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Predicate from 'effect/Predicate'
-import type { PullRequest } from '../domain/candidate.ts'
+import type { HandledPullRequest } from '../domain/candidate.ts'
 import { Trigger, type TriggerEvent, TriggerUnread } from '../ports/trigger.ts'
 
 // The pull request of a `pull_request` event.
@@ -20,7 +20,7 @@ interface EventPullRequest {
   user?: { login: string } | null
 }
 
-export function pullRequestOfEvent(pr: EventPullRequest): PullRequest {
+export function pullRequestOfEvent(pr: EventPullRequest): HandledPullRequest {
   return {
     number: pr.number,
     title: pr.title,

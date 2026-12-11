@@ -13,7 +13,7 @@ import { matchAutomated } from '../../sync/domain/automated.ts'
 import type { CandidateConfig } from './candidate-config.ts'
 
 // The pull request an event is about.
-export interface PullRequest {
+export interface HandledPullRequest {
   number: number
   title: string
   body: string
@@ -38,7 +38,7 @@ export interface OpenPullRequest {
 }
 
 // An open candidate's pull request.
-export interface CandidatePr {
+export interface OpenCandidate {
   number: number
   headRefName: string
   // The candidate's head when it was read.
@@ -153,7 +153,10 @@ export function orphanCandidate(
 }
 
 // The merged candidate pull request: `<prefix><N>` → base.
-export function isCandidateMerge(config: CandidateConfig, pr: Pick<PullRequest, 'merged' | 'baseRef' | 'headRef'>) {
+export function isCandidateMerge(
+  config: CandidateConfig,
+  pr: Pick<HandledPullRequest, 'merged' | 'baseRef' | 'headRef'>,
+) {
   return pr.merged && pr.baseRef === config.base && candidateNumber(config, pr.headRef) !== null
 }
 

@@ -4,7 +4,7 @@
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import { guardDecision, type PullRequest, pullRequestNumber } from '../domain/candidate.ts'
+import { guardDecision, type HandledPullRequest, pullRequestNumber } from '../domain/candidate.ts'
 import type { CandidateConfig } from '../domain/candidate-config.ts'
 import { CandidateRepository } from '../ports/candidate-repository.ts'
 import { Trigger, TriggerMissing } from '../ports/trigger.ts'
@@ -28,7 +28,7 @@ const eventPullRequest = Effect.gen(function* () {
 
 // Whether the pull request passes.
 export const guard = Effect.fnUntraced(function* (config: CandidateConfig, asked: string | undefined) {
-  const pr: PullRequest = yield* asked === undefined ? eventPullRequest : namedPullRequest(asked)
+  const pr: HandledPullRequest = yield* asked === undefined ? eventPullRequest : namedPullRequest(asked)
   const { pass, reason } = guardDecision(config, pr)
   yield* Console.log(
     pass ? `candidate guard: #${pr.number} passes: ${reason}.` : `::error title=Not on the candidate::${reason}`,
