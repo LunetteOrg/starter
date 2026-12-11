@@ -99,8 +99,9 @@ describe('CandidateRepositoryGitHub', () => {
     const said = {
       7: { ...view, body: null, mergedAt: null, author: null },
       8: { ...view, number: 8, body: 'b', mergedAt: 'now', author: { login: 'me' }, isCrossRepository: true },
+      9: { ...view, number: 9, body: '', mergedAt: null, isCrossRepository: false },
     }
-    const g = github((line) => JSON.stringify(line.startsWith('pr view 7 ') ? said[7] : said[8]))
+    const g = github((line) => JSON.stringify(said[Number(line.split(' ')[2]) as keyof typeof said]))
     return Effect.gen(function* () {
       const repository = yield* CandidateRepository
       const same = { title: 't', baseRef: 'main', headRef: 'x', labels: ['hotfix'] }
@@ -110,6 +111,7 @@ describe('CandidateRepositoryGitHub', () => {
       assert.deepStrictEqual(yield* repository.pullRequest({ ...REPO, number: 8 }), {
         ...{ number: 8, ...same, body: 'b', merged: true, author: 'me', fromFork: true },
       })
+      assert.strictEqual((yield* repository.pullRequest({ ...REPO, number: 9 })).fromFork, false)
       assert.strictEqual(
         g.reads[0]?.join(' '),
         'pr view 7 --repo o/r --json number,title,body,baseRefName,headRefName,labels,mergedAt,author,isCrossRepository',
