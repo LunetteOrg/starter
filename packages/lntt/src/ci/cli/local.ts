@@ -9,12 +9,9 @@
 // A red CI exits 1 and says nothing more than its report; a run that cannot start is `lntt ci:
 // <message>`, exit 1; a usage error, a --job the configuration does not have included, exits 2.
 
-import * as Console from 'effect/Console'
 import * as Context from 'effect/Context'
-import * as CliError from 'effect/cli/CliError'
 import * as Command from 'effect/cli/Command'
 import * as Flag from 'effect/cli/Flag'
-import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
@@ -25,9 +22,9 @@ import type { CiProcesses } from '../ports/ci-processes.ts'
 import type { CircleCi } from '../ports/circleci.ts'
 import type { Commands } from '../ports/commands.ts'
 import type { LocalCommit } from '../ports/local-commit.ts'
-import { CiFailed } from '../ports/local-commit.ts'
 import type { Machine } from '../ports/machine.ts'
 import type { Signals } from '../ports/signals.ts'
+import { CiRed, ciOutcome } from './outcome.ts'
 
 export type LocalPorts =
   | LocalCommit
@@ -47,9 +44,6 @@ export const LocalLayer = Context.Reference<Layer.Layer<LocalPorts>>('@lntt/lntt
     // biome-ignore lint/style/noRestrictedImports: loaded with import() when the command runs (docs/adr/lntt-architecture.md)
     Layer.unwrap(Effect.promise(() => import('../live.ts')).pipe(Effect.map((live) => live.LocalLive))),
 })
-
-// The CI is red: its report, already on stdout, says it, so there is no message.
-export class CiRed extends Data.TaggedError('CiRed')<{ message: '' }> {}
 
 const on = (name: string, description: string) =>
   Flag.Boolean(name).pipe(Flag.withoutNegation, Flag.withDescription(description), Flag.withDefault(false))
@@ -89,19 +83,7 @@ export const local = Command.make(
           strict,
           lock: !noLock,
         })
-        .pipe(
-          Effect.provide(layer),
-          Effect.catch(
-            (error): Effect.Effect<never, CliError.CliError | CiFailed> =>
-              error._tag === 'CiUsage'
-                ? // Found by the run, which knows the jobs: effect/cli prints only its parser's.
-                  Effect.andThen(
-                    Console.error(`lntt ci: ${error.message}`),
-                    Effect.fail(new CliError.ValidationError({ message: error.message })),
-                  )
-                : Effect.fail(new CiFailed({ message: `lntt ci: ${error.message}` })),
-          ),
-        )
+        .pipe(Effect.provide(layer), Effect.catch(ciOutcome))
       if (code !== 0) return yield* new CiRed({ message: '' })
     }),
 ).pipe(

@@ -13,6 +13,12 @@ import type { Address, Message, Started } from '../domain/rules.ts'
 // What the mailbox refuses or cannot do: said by its message, exit 1.
 export class MailboxFailed extends Data.TaggedError('MailboxFailed')<{ message: string }> {}
 
+// An inbox that waits has no child left to wait for: exit 3, not 1 (an error or a timeout), not 2
+// (usage).
+export class NoWriters extends Data.TaggedError('NoWriters')<{ message: string }> {
+  readonly exitCode = 3
+}
+
 // A file of started/: the branch it names, its marker (null when it is not the branch's own or
 // cannot be read) and when it was last written (null when that cannot be told).
 export interface MarkerFile {

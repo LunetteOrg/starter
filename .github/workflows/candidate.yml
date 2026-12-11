@@ -13,7 +13,7 @@ name: Candidate
 # candidate's pull request what it moved and what is missing for the rest. Hotfixes stay
 # on the default branch. Prefix, base, hotfix markers and board statuses:
 # delivery.candidate in .agents/config.jsonc; the logic: `lntt ci candidate`
-# (packages/lntt/src/ci/candidate.ts); the flow:
+# (packages/lntt/src/ci/app/candidate.ts); the flow:
 # docs/process/delivery.md.
 #
 # When the default branch moves while a candidate is open (a hotfix, a Dependabot pull

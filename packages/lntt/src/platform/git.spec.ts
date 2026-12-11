@@ -6,27 +6,21 @@ import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
 import { WorkingDir } from '../ports/working-dir.ts'
-import { Git, GitError, GitLive, gitWith } from './git.ts'
+import { Git, GitLive } from './git.ts'
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
 // git as a spawner in memory: what it was asked and where, and its answer by its arguments; `dir`,
 // when given, is the WorkingDir.
-function git(
-  answer: (args: string[]) => { out?: string; err?: string; code?: number } | 'missing',
-  dir?: string,
-  options?: Parameters<typeof gitWith>[0],
-) {
+function git(answer: (args: string[]) => { out?: string; err?: string; code?: number } | 'missing', dir?: string) {
   const asked: string[][] = []
   const cwds: (string | undefined)[] = []
-  const envs: (Record<string, unknown> | undefined)[] = []
   const spawn = (command: ChildProcess.Command) =>
     Effect.gen(function* () {
       if (command._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
       const args = command.args.map(String)
       asked.push([command.command, ...args])
       cwds.push(command.options.cwd)
-      envs.push(command.options.env)
       const said = answer(args)
       if (said === 'missing')
         return yield* PlatformError.systemError({
@@ -50,12 +44,12 @@ function git(
       })
     })
   const layer = Layer.mergeAll(
-    (options === undefined ? GitLive : gitWith(options)).pipe(
+    GitLive.pipe(
       Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(ChildProcessSpawner.make(spawn))),
     ),
     dir === undefined ? Layer.empty : Layer.succeed(WorkingDir)(dir),
   )
-  return { asked, cwds, envs, layer }
+  return { asked, cwds, layer }
 }
 
 describe('Git on the machine', () => {
@@ -65,7 +59,6 @@ describe('Git on the machine', () => {
       const g = git((args) => {
         if (args.includes('ls-files')) return { out: 'a.ts\0dir/b c.ts\0' }
         if (args.includes('--name-status')) return args.includes('nowhere...HEAD') ? { code: 128 } : { out: 'M\ta.ts' }
-        if (args.includes('--absolute-git-dir')) return { out: '/top/.git\n' }
         return { out: '' }
       })
       return Effect.gen(function* () {
@@ -75,10 +68,6 @@ describe('Git on the machine', () => {
         yield* repo.addedFrom('/p', 'main')
         assert.strictEqual(yield* repo.nameStatus('/p', 'main...HEAD', 'main'), 'M\ta.ts')
         assert.strictEqual(yield* repo.nameStatus('/p', 'nowhere...HEAD'), null)
-        assert.strictEqual(yield* repo.gitDirOf('/p'), '/top/.git')
-        yield* repo.addWorktree('/top', '/tmp/s/tree')
-        yield* repo.addWorktree('.', '/tmp/f', { rev: 'abc', hooks: false })
-        yield* repo.removeWorktree('/top', '/tmp/s/tree')
         assert.deepStrictEqual(g.asked, [
           [
             'git',
@@ -159,22 +148,6 @@ describe('Git on the machine', () => {
             '.',
             ':(top,exclude,glob,attr:linguist-vendored)*/**',
           ],
-          ['git', '-C', '/p', 'rev-parse', '--absolute-git-dir'],
-          ['git', '-C', '/top', 'worktree', 'add', '--detach', '--quiet', '/tmp/s/tree', 'HEAD'],
-          [
-            'git',
-            '-C',
-            '.',
-            '-c',
-            'core.hooksPath=/dev/null',
-            'worktree',
-            'add',
-            '--detach',
-            '--quiet',
-            '/tmp/f',
-            'abc',
-          ],
-          ['git', '-C', '/top', 'worktree', 'remove', '--force', '/tmp/s/tree'],
         ])
       }).pipe(Effect.provide(g.layer))
     },
@@ -337,79 +310,6 @@ describe('Git on the machine', () => {
         ['git', 'branch', '-m', 'feat/1/x'],
       ])
       assert.deepStrictEqual(g.cwds, ['.', '.', '.', '.'], "the WorkingDir is the process's directory by default")
-    }).pipe(Effect.provide(g.layer))
-  })
-})
-
-describe('the follow of the candidate', () => {
-  it.effect('in memory, an operation not answered fails as git would, the ones that are not functions too', () =>
-    Effect.gen(function* () {
-      const error = yield* Effect.flip((yield* Git).isShallow)
-      assert.instanceOf(error, GitError)
-      assert.strictEqual(error.message, 'git isShallow failed: not in this repository')
-    }).pipe(Effect.provide(Git.memory({}))),
-  )
-
-  it.effect('reads each outcome, a failure included, without failing; the hooks never run on its rebase', () => {
-    const g = git((args) => (args.includes('rebase') ? { err: 'CONFLICT (content)\n', code: 1 } : { out: 'true\n' }))
-    return Effect.gen(function* () {
-      const repo = yield* Git
-      assert.deepStrictEqual(yield* repo.isShallow, { status: 0, stdout: 'true', stderr: '' })
-      assert.deepStrictEqual(yield* repo.rebaseIn({ dir: '/w', onto: 'abc' }), {
-        status: 1,
-        stdout: '',
-        stderr: 'CONFLICT (content)',
-      })
-      assert.deepStrictEqual(g.asked[1], [
-        'git',
-        '-C',
-        '/w',
-        '-c',
-        'core.hooksPath=/dev/null',
-        'rebase',
-        '--keep-empty',
-        'abc',
-      ])
-      yield* repo.fetchBranches({ branches: ['main', 'candidate/4'], unshallow: true })
-      assert.deepStrictEqual(g.asked[2], [
-        'git',
-        'fetch',
-        '--no-tags',
-        '--unshallow',
-        'origin',
-        '+refs/heads/main:refs/remotes/origin/main',
-        '+refs/heads/candidate/4:refs/remotes/origin/candidate/4',
-      ])
-    }).pipe(Effect.provide(g.layer))
-  })
-
-  it.effect('pushes with a lease on the head as read, without the hooks, and with the environment given', () => {
-    const g = git(() => ({}), '/clone', { env: { GIT_CONFIG_COUNT: '1' } })
-    return Effect.gen(function* () {
-      yield* (yield* Git).pushBranch({ sha: 'new', branch: 'candidate/4', expected: 'old' })
-      assert.deepStrictEqual(g.asked[0], [
-        'git',
-        '-c',
-        'core.hooksPath=/dev/null',
-        'push',
-        '--force-with-lease=refs/heads/candidate/4:old',
-        'origin',
-        'new:refs/heads/candidate/4',
-      ])
-      assert.deepStrictEqual(g.envs[0], { GIT_CONFIG_COUNT: '1' })
-      assert.strictEqual(g.cwds[0], '/clone')
-    }).pipe(Effect.provide(g.layer))
-  })
-
-  it.effect('a dry run prints the push and makes none; the rest still runs', () => {
-    const lines: string[] = []
-    const g = git(() => ({ out: 'sha' }), '/clone', { dryRun: (line) => lines.push(line) })
-    return Effect.gen(function* () {
-      const repo = yield* Git
-      assert.strictEqual((yield* repo.pushBranch({ sha: 'new', branch: 'candidate/4' })).status, 0)
-      yield* repo.headIn('/w')
-      assert.deepStrictEqual(lines, ['[dry-run] git push origin new:refs/heads/candidate/4'])
-      assert.deepStrictEqual(g.asked, [['git', '-C', '/w', 'rev-parse', 'HEAD']])
     }).pipe(Effect.provide(g.layer))
   })
 })

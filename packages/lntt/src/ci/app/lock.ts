@@ -9,7 +9,6 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import {
-  CiLockError,
   failureReason,
   GROUP_WAIT_MS,
   GUARD_STALE_MS,
@@ -32,7 +31,7 @@ import {
   waitingLine,
   withGroup,
 } from '../domain/lock.ts'
-import { CiLockFiles } from '../ports/ci-lock-files.ts'
+import { CiLockError, CiLockFiles } from '../ports/ci-lock-files.ts'
 import { CiProcesses } from '../ports/ci-processes.ts'
 import { LocalCommit } from '../ports/local-commit.ts'
 

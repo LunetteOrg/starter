@@ -8,12 +8,7 @@
 // record never got written, or the owner has held it past the maximum hold time and failed to
 // stop.
 
-import * as Data from 'effect/Data'
-
 export type LockScope = 'machine' | 'project'
-
-// The lock could not be taken: one line, naming the lock and --no-lock.
-export class CiLockError extends Data.TaggedError('CiLockError')<{ message: string }> {}
 
 // Who runs: the record without the moment the lock was taken.
 export interface Identity {

@@ -54,7 +54,8 @@ export function highestCandidate(refs: string[], prefix: string): string | null 
 }
 
 // The open candidate among the open pull requests into the base whose head starts with the
-// prefix: the lowest by number, as the candidate automation reads it (src/ci/candidate.ts).
+// prefix: the lowest by number, as the candidate automation reads it
+// (src/ci/app/steps/open-candidate.ts).
 export function openCandidateOf<T extends { headRefName: string }>(prs: T[], prefix: string): T | null {
   const candidates = prs.filter((pr) => candidateNumber(prefix, pr.headRefName) !== null)
   candidates.sort(

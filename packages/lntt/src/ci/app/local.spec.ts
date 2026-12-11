@@ -165,11 +165,11 @@ describe('lntt ci local', () => {
     }).pipe(Effect.provide(w.layer))
   })
 
-  it.effect('an unknown --job is a CiUsage that lists the jobs there are', () => {
+  it.effect('an unknown --job is an UnknownJob that lists the jobs there are', () => {
     const w = world()
     return Effect.gen(function* () {
       const error = yield* Effect.flip(local(input({ only: ['nope'] })))
-      assert.deepStrictEqual([error._tag, error.message], ['CiUsage', 'no job nope (ci.yml/ci)'])
+      assert.deepStrictEqual([error._tag, error.message], ['UnknownJob', 'no job nope (ci.yml/ci)'])
     }).pipe(Effect.provide(w.layer))
   })
 

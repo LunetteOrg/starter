@@ -2,7 +2,7 @@
 // `board.fields.status.ready`, as far as a machine can tell, and what is missing for the
 // others (docs/process/board.md, Status). Two use cases read it: `lntt board ready`
 // (../app/ready.ts) assesses every issue at the first status; the candidate's merge
-// (src/ci/candidate-steps.ts) the issues waiting on what it closed. Whether the body lets
+// (src/ci/app/steps/ready-after-merge.ts) the issues waiting on what it closed. Whether the body lets
 // an agent start cold is a judgement, and no part of it.
 //
 // The rules come from the configuration, with no name written here, and each criterion

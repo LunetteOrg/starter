@@ -15,15 +15,14 @@ have live and in-memory layers. What the code does not have is one place for eac
   `review.ts` (the round), `review-store.ts` (its state) and the modules of `review/`, with no
   name that tells which is which.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
-  with every command's operations and a generic `graphql(query, vars)`; the candidate automation
-  sends GraphQL strings through it, so a spec of `lntt ci candidate` answers GraphQL, and a board
-  on GitLab would change the program. The use cases call `Git`'s commands directly, so the
-  worktree workflow is git's worktree, by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends two command groups to parsers of
-  their own, each with its own copy of the handling of a usage error.
+  with the operations of several commands and a generic `graphql(query, vars)`: a command that
+  sends GraphQL strings through it has specs that answer GraphQL, and a board on GitLab would
+  change the program. A use case that calls `Git`'s commands directly is git's by construction.
+- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends `lntt review` to a parser of its own,
+  with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review.ts`, `ci/candidate-steps.ts`, `platform/gh.ts`) and
+- **Files that hold several roles** (`review.ts`, `platform/gh.ts`) and
   import cycles kept alive by dynamic `import()`.
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
@@ -75,7 +74,8 @@ src/
     domain/               data, errors and rules: plain functions over values, nothing of the machine
     ports/                Context.Service interfaces, in the area's terms
     adapters/             one file per technology: github.ts, memory.ts
-    app/                  the use cases: Effect programs that ask only for ports
+    app/                  the use cases: Effect programs that ask only for ports; the steps of a long one
+                          in a folder of their own, one file each (ci/app/steps/)
     cli/                  the area's Command (effect/cli)
     live.ts               the area's live layers: its adapters, composed
   platform/               adapters shared across areas: process, git, gh, fs, stdin
@@ -140,16 +140,23 @@ that moves it.
   }>()('@lntt/lntt/board/BoardStore') {}
   ```
 
-  GraphQL lives in `board/adapters/github.ts` and nowhere else; a board on GitLab is another
-  adapter beside it.
+  GraphQL lives in the adapters that reach GitHub (`board/adapters/github.ts` and
+  `ready-board-github.ts`, `ci/adapters/candidate-repository-github.ts` and
+  `candidate-board-github.ts`), over the runner of `platform/gh.ts`, and in no port or use case; a
+  board on GitLab is another adapter beside them.
 - **Where the technology is a standard, the port takes its concepts, not its commands.** Version
   control is two ports, by intent: `Workspace` (where the work on an issue happens: a git
   worktree, a clone, a Jujutsu workspace, a branch in place) and `History` (how the work is
   recorded and published: commits and a push, Jujutsu changes and bookmarks, a store that is
-  published at the end). A use case never names `git add`, a staging area or a worktree.
+  published at the end), declared in `ci/ports/history.ts`, its first user. A use case never names `git add`, a staging area or a worktree.
 - **A port's expected failure is declared in the port's file** (`BoardFailed` in
   `board/ports/board-store.ts`), as a `Data.TaggedError`: it says what went wrong in reaching
   outside, where a domain error says which rule the values break.
+- **A use case fails with an error declared in the file of a port it uses:** the port's own, or a
+  separate one when the command must tell it apart (`LockedError` in
+  `worktree/ports/lock-files.ts`, beside `LockFailed`). A caller imports a port and its failures
+  from one place, and `ports/` is importable from every area. What only a command of `cli/` raises,
+  to give its exit code, is declared there.
 - **Each port has one way in.** The configuration is `ProjectConfig`, the `config` area's port,
   which the other areas import from `config/ports/`; only its adapters read the files. A process
   is started only in `platform/process` (`start`, `run`, `which`), used by adapters; a use case

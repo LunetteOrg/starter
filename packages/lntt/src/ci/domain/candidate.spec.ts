@@ -1,27 +1,18 @@
 import { assert, describe, it } from '@effect/vitest'
 import {
-  announceComment,
-  candidateBody,
   candidateName,
   carryOverDecision,
   closeDecision,
-  closingReferences,
-  followDecision,
-  gitAuthEnv,
   guardDecision,
-  isAnnounced,
   isCandidateMerge,
   isHotfix,
-  issueNumber,
   nextCandidateNumber,
   orphanCandidate,
   pickBoard,
-  prFromEvent,
-  recordMerges,
   retargetDecision,
   sweepDecision,
 } from './candidate.ts'
-import type { CandidateConfig } from './domain/candidate-config.ts'
+import type { CandidateConfig } from './candidate-config.ts'
 
 const config: CandidateConfig = {
   base: 'main',
@@ -135,103 +126,6 @@ describe('guardDecision', () => {
   })
 })
 
-describe('prFromEvent', () => {
-  const event = (fields = {}) => ({
-    pull_request: {
-      number: 7,
-      title: 't',
-      body: null,
-      base: { ref: 'main', repo: { full_name: 'o/r' } },
-      head: { ref: 'feat/3/x', repo: { full_name: 'o/r' } },
-      user: { login: 'octocat' },
-      ...fields,
-    },
-  })
-
-  it('the author and whether the head is a fork', () => {
-    assert.strictEqual(prFromEvent(event()).author, 'octocat')
-    assert.strictEqual(prFromEvent(event()).fromFork, false)
-    assert.strictEqual(prFromEvent(event({ head: { ref: 'x', repo: { full_name: 'someone/r' } } })).fromFork, true)
-    // A deleted fork has no head repository: not this one.
-    assert.strictEqual(prFromEvent(event({ head: { ref: 'x', repo: null } })).fromFork, true)
-  })
-
-  it('a deleted account (user null) leaves the author out, an event without repositories the fork out', () => {
-    assert.strictEqual(prFromEvent(event({ user: null })).author, undefined)
-    const bare = prFromEvent(event({ base: { ref: 'main' }, head: { ref: 'x' } }))
-    assert.strictEqual(bare.fromFork, undefined)
-  })
-})
-
-describe('closingReferences', () => {
-  it('every keyword form, in any case, with or without a colon, once each', () => {
-    const body = [
-      'Closes #1',
-      'closed #2',
-      'CLOSE #3',
-      'Fixes: #4',
-      'fixed #5, fix #6',
-      'Resolves #7',
-      'resolved o/r#8',
-      'resolve #9',
-      'fixes #1',
-    ].join('\n')
-    assert.deepStrictEqual(closingReferences(body), ['#1', '#2', '#3', '#4', '#5', '#6', '#7', 'o/r#8', '#9'])
-  })
-
-  it('no keyword, code and HTML comments do not count', () => {
-    assert.deepStrictEqual(closingReferences('Refs #2\nsee #3\nprefixes #4'), [])
-    assert.deepStrictEqual(closingReferences('Closes #1\n`Closes #2`\n```\nCloses #3\n```\n<!-- Closes #4 -->'), ['#1'])
-    assert.deepStrictEqual(closingReferences(null), [])
-  })
-})
-
-describe('candidateBody', () => {
-  it('a sentence naming the candidate, then the two empty lists', () => {
-    const body = candidateBody(config, 3)
-    assert.match(body, /^Candidate 3: pull requests into `main` land here/)
-    assert.match(body, /<!-- candidate:prs:start -->\n<!-- candidate:prs:end -->/)
-    assert.match(body, /<!-- candidate:closes:start -->\n<!-- candidate:closes:end -->/)
-  })
-})
-
-describe('recordMerges', () => {
-  it('adds the pull request line and its closing lines, once', () => {
-    const pr = { number: 70, title: 'ci: cache', closes: ['#69', '#71'] }
-    const body = recordMerges(candidateBody(config, 3), [pr])
-    assert.match(body, /- #70 ci: cache\n/)
-    assert.match(body, /Closes #69\nCloses #71\n/)
-    assert.strictEqual(recordMerges(body, [pr]), body)
-  })
-
-  it('lists in the order given and does not repeat a shared issue', () => {
-    const later = recordMerges(candidateBody(config, 3), [{ number: 123, title: 'b', closes: ['#6'] }])
-    const both = recordMerges(later, [
-      { number: 12, title: 'a', closes: ['#5'] },
-      { number: 123, title: 'b', closes: ['#5', '#6'] },
-    ])
-    assert.match(both, /- #12 a\n- #123 b\n/)
-    assert.match(both, /Closes #5\nCloses #6\n/)
-    assert.strictEqual(both.match(/Closes #5/g)?.length, 1)
-  })
-
-  it('keeps lines written by hand after the rebuilt ones', () => {
-    const body = candidateBody(config, 3)
-      .replace('<!-- candidate:prs:end -->', '- by hand\n<!-- candidate:prs:end -->')
-      .replace('<!-- candidate:closes:end -->', 'Closes #9\n<!-- candidate:closes:end -->')
-    const next = recordMerges(body, [{ number: 7, title: 't', closes: ['#1'] }])
-    assert.match(next, /- #7 t\n- by hand\n/)
-    assert.match(next, /Closes #1\nCloses #9\n/)
-  })
-
-  it('a body without the markers gets both blocks at the end, its text kept', () => {
-    const body = recordMerges('Written by hand.', [{ number: 7, title: 't', closes: ['#1'] }])
-    assert.ok(body.startsWith('Written by hand.\n\n'))
-    assert.match(body, /- #7 t/)
-    assert.match(body, /Closes #1/)
-  })
-})
-
 describe('isCandidateMerge', () => {
   it('only the merged candidate into the base', () => {
     assert.strictEqual(isCandidateMerge(config, { merged: true, baseRef: 'main', headRef: 'candidate/4' }), true)
@@ -281,45 +175,6 @@ describe('carryOverDecision', () => {
   })
 })
 
-describe('issues', () => {
-  it('issueNumber: this repo, in any case; another repo is not ours', () => {
-    assert.strictEqual(issueNumber('#12', 'LunetteOrg/starter'), 12)
-    assert.strictEqual(issueNumber('lunetteorg/Starter#12', 'LunetteOrg/starter'), 12)
-    assert.strictEqual(issueNumber('LunetteOrg/other#12', 'LunetteOrg/starter'), null)
-  })
-
-  it('the announcement names the candidate and is recognised per candidate', () => {
-    const comment = announceComment(config, { candidateBranch: 'candidate/4', candidatePr: 40 })
-    assert.match(comment, /candidate 4 \(#40\) will close this issue/)
-    assert.strictEqual(isAnnounced(['ok', comment], 'candidate/4'), true)
-    assert.strictEqual(isAnnounced([comment], 'candidate/14'), false)
-    assert.strictEqual(isAnnounced([comment], 'candidate/41'), false)
-    assert.strictEqual(isAnnounced([null], 'candidate/4'), false)
-  })
-
-  it('closeDecision: open issues close, closed ones and pull requests stay', () => {
-    assert.deepStrictEqual(
-      closeDecision([
-        { number: 1, state: 'open', isPr: false },
-        { number: 2, state: 'closed', isPr: false },
-        { number: 3, state: 'open', isPr: true },
-        { number: 4, state: 'OPEN', isPr: false },
-      ]),
-      { close: [1, 4], alreadyClosed: [2], notIssues: [3] },
-    )
-  })
-})
-
-describe('closing references as issue URLs', () => {
-  it('a full issue URL after the keyword counts, as owner/repo#N', () => {
-    assert.deepStrictEqual(closingReferences('Closes https://github.com/LunetteOrg/starter/issues/31\nFixes #2'), [
-      'LunetteOrg/starter#31',
-      '#2',
-    ])
-    assert.deepStrictEqual(closingReferences('Closes https://github.com/o/r/pull/3'), [])
-  })
-})
-
 describe('sweepDecision', () => {
   const open = (number: number, fields = {}) => ({
     number,
@@ -349,6 +204,20 @@ describe('sweepDecision', () => {
   })
 })
 
+describe('closeDecision', () => {
+  it('closeDecision: open issues close, closed ones and pull requests stay', () => {
+    assert.deepStrictEqual(
+      closeDecision([
+        { number: 1, state: 'open', isPr: false },
+        { number: 2, state: 'closed', isPr: false },
+        { number: 3, state: 'open', isPr: true },
+        { number: 4, state: 'OPEN', isPr: false },
+      ]),
+      { close: [1, 4], alreadyClosed: [2], notIssues: [3] },
+    )
+  })
+})
+
 describe('pickBoard', () => {
   const own = { name: 'own' }
   const withToken = (t: string) => ({ name: t })
@@ -362,63 +231,5 @@ describe('pickBoard', () => {
     assert.strictEqual(pickBoard(undefined, true, own, withToken), undefined)
     assert.strictEqual(pickBoard(undefined, false, own, withToken), own)
     assert.strictEqual(pickBoard('', true, own, withToken), undefined)
-  })
-})
-
-describe('followDecision', () => {
-  it('no candidate open: nothing', () => {
-    assert.deepStrictEqual(followDecision(config, { candidate: null, behindBy: 3, prsInto: [] }), {
-      path: 'none',
-      reason: 'no candidate open',
-    })
-  })
-
-  it('the base is an ancestor of the candidate: nothing', () => {
-    assert.deepStrictEqual(followDecision(config, { candidate: 'candidate/4', behindBy: 0, prsInto: [12] }), {
-      path: 'none',
-      reason: 'main is an ancestor of candidate/4',
-    })
-  })
-
-  it('the base moved and nobody stands on the candidate: rebase', () => {
-    assert.deepStrictEqual(followDecision(config, { candidate: 'candidate/4', behindBy: 2, prsInto: [] }), {
-      path: 'rebase',
-      reason: 'main moved and no pull request is open into candidate/4: rebase',
-    })
-  })
-
-  it('the base moved and pull requests are open into the candidate: merge', () => {
-    assert.deepStrictEqual(followDecision(config, { candidate: 'candidate/4', behindBy: 1, prsInto: [15, 12] }), {
-      path: 'merge',
-      reason: 'main moved and #12, #15 are open into candidate/4: merge main into it, no rewrite',
-    })
-    assert.strictEqual(
-      followDecision(config, { candidate: 'candidate/4', behindBy: 1, prsInto: [12] }).reason,
-      'main moved and #12 is open into candidate/4: merge main into it, no rewrite',
-    )
-  })
-
-  it('the base name comes from the configuration', () => {
-    const trunk = { ...config, base: 'trunk' }
-    assert.strictEqual(
-      followDecision(trunk, { candidate: 'candidate/4', behindBy: 1, prsInto: [] }).reason,
-      'trunk moved and no pull request is open into candidate/4: rebase',
-    )
-  })
-})
-
-describe('gitAuthEnv', () => {
-  it('in Actions with a token: an extra header in the environment, never in the arguments', () => {
-    const extra = gitAuthEnv({ GITHUB_ACTIONS: 'true', GH_TOKEN: 'tok' })
-    assert.deepStrictEqual(extra, {
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
-      GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from('x-access-token:tok').toString('base64')}`,
-    })
-  })
-
-  it('from a terminal, or without a token: nothing', () => {
-    assert.deepStrictEqual(gitAuthEnv({ GH_TOKEN: 'tok' }), {})
-    assert.deepStrictEqual(gitAuthEnv({ GITHUB_ACTIONS: 'true' }), {})
   })
 })
