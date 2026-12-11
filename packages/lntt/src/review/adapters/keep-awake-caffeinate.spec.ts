@@ -26,9 +26,17 @@ describe('the Mac kept awake while lntt runs', () => {
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect('with no caffeinate (not macOS, not installed) the round goes on', () =>
-    untilExit.pipe(Effect.provide(over('missing').layer)),
-  )
+  it.effect('with no caffeinate (not macOS, not installed) the round goes on', () => {
+    const { asked, layer } = over('missing')
+    return Effect.gen(function* () {
+      assert.strictEqual((yield* Effect.result(untilExit))._tag, 'Success')
+      assert.deepStrictEqual(
+        asked.map(({ command }) => command),
+        ['caffeinate'],
+        'it was looked for',
+      )
+    }).pipe(Effect.provide(layer))
+  })
 
   it.effect('one that cannot start for another reason is a failure', () => {
     const denied = Layer.succeed(ChildProcessSpawner.ChildProcessSpawner)(
