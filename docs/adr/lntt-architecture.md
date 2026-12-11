@@ -67,7 +67,7 @@ the hexagon:
 ```
 src/
   main.ts                 the CLI: every area's command and the exit codes
-  lib/                    the library a script imports (index.ts, ci.ts)
+  lib/                    the library's Promise functions (review.ts)
   ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
     domain/               data, errors and rules: plain functions over values, nothing of the machine
@@ -211,7 +211,9 @@ that moves it.
 
 An exported name says what it is read alone, in an import or a search across the package:
 `ReviewVerdict`, `ReadyVerdict`, `LockVerdict`; `AgentsFile`, `AgentProcess`, the port `Agents`.
-A short name stays inside the `domain/` file that defines it.
+A short name stays inside the `domain/` file that defines it. The library's public names are a
+contract with the scripts that import them: `src/index.ts` exports an area's name under the public one
+where the two differ (`AgentReply` as `Reply`).
 
 ### Tests
 
@@ -220,7 +222,7 @@ A short name stays inside the `domain/` file that defines it.
 | unit, level `unit` | `*.spec.ts` beside the file | nothing real: plain functions, use cases over `memory` adapters, a `Command` over `Command.runWith` |
 | adapter, level `adapters` | `*.test.ts` beside the adapter in `packages/lntt/src` | a service CI starts on its own, with no secret: git, the file system and processes in a temp dir |
 | adapter on a sandbox, level `sandbox` | `*.sandbox.ts` beside the adapter in `packages/lntt/src` | an external service, on a sandbox account reached with a token (GitHub's `lunette-sandbox`, `LNTT_SANDBOX_*`); with no sandbox named a test skips, saying so, and a sandbox named in part fails the file (the other cases in the header of `board/adapters/github.sandbox.ts`) |
-| end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary |
+| end-to-end, level `cli` | `packages/lntt/test/<area>/*.test.ts` | the `lntt` binary, or the library as a script imports it |
 
 A file's suffix says what its adapter needs: an adapter whose service CI starts takes `*.test.ts`;
 one that reaches an external service with a token takes `*.sandbox.ts`. `adapters` and `sandbox` are

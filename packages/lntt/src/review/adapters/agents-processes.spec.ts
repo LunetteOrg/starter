@@ -5,6 +5,7 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
+import * as PlatformError from 'effect/PlatformError'
 import { type ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Sink from 'effect/Sink'
 import * as Stream from 'effect/Stream'
@@ -34,6 +35,8 @@ interface Script {
   stderr?: string
   code?: number
   hang?: boolean
+  // The command that cannot be started.
+  missing?: string
 }
 
 const encode = (text: string) => new TextEncoder().encode(text)
@@ -43,6 +46,13 @@ function inMemorySpawner(script: Script) {
   const spawn = (command: ChildProcess.Command) =>
     Effect.gen(function* () {
       if (command._tag !== 'StandardCommand') return yield* Effect.die('a piped command')
+      if (command.command === script.missing)
+        return yield* PlatformError.systemError({
+          _tag: 'NotFound',
+          module: 'ChildProcess',
+          method: 'spawn',
+          pathOrDescriptor: command.command,
+        })
       const { options } = command
       const input = options.stdin
       const stdin = Stream.isStream(input)
@@ -133,6 +143,15 @@ describe('runAgent', () => {
     },
   )
 
+  it.effect('fails with AgentFailed when the process does not start', () => {
+    const spawner = inMemorySpawner({ missing: 'claude' })
+    return Effect.gen(function* () {
+      const error = yield* Effect.flip(runAgent(invocation, { env: {} }))
+      assert.instanceOf(error, AgentFailed)
+      assert.match(error.message, /NotFound: ChildProcess\.spawn \(claude\)/)
+    }).pipe(Effect.provide(spawner.layer))
+  })
+
   it.effect('names stdout when the agent fails with nothing on stderr', () => {
     const spawner = inMemorySpawner({ code: 1, stdout: 'not logged in' })
     return Effect.gen(function* () {
@@ -191,6 +210,17 @@ describe('the agents as processes', () => {
       assert.deepStrictEqual(answers, [{ ok: false, error: 'claude exited 2: quota exceeded' }])
       assert.strictEqual(spawner.seen[0]?.env?.LNTT_SPEC_INHERITED, 'yes')
       assert.strictEqual(spawner.seen[0]?.extendEnv, false)
+    }).pipe((effect) => asked(effect, spawner))
+  })
+
+  it.effect('an agent whose process does not start is a failure in its place, and the others answer', () => {
+    const reply = JSON.stringify({ result: 'r', session_id: 's', is_error: false })
+    const spawner = inMemorySpawner({ stdout: reply, missing: 'opencode' })
+    return Effect.gen(function* () {
+      const [absent, there] = yield* askAll([{ ...question, agent: { kind: 'opencode', model: 'x/y' } }, question])
+      assert.isFalse(absent?.ok)
+      assert.match(absent?.ok === false ? absent.error : '', /NotFound: ChildProcess\.spawn \(opencode\)/)
+      assert.isTrue(there?.ok)
     }).pipe((effect) => asked(effect, spawner))
   })
 

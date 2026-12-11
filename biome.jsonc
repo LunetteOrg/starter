@@ -47,7 +47,8 @@
     // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
     // shared src/ports/: no import cycle, and each folder imports only what the record's table
     // allows. Between areas, a file imports another area's domain/, ports/ and app/. A spec
-    // imports what it tests and its harness, so the folder rules leave the specs out.
+    // imports what it tests and its harness, so the folder rules leave the specs out. review/ is
+    // half way: the files still beside its folders, and src/review-*.ts, take their place in #369.
     {
       "includes": [
         "packages/lntt/src/board/**",

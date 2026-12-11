@@ -174,7 +174,9 @@ layers (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.
   usage error exiting 2 before Effect loads, and what the command takes from the session (the directory, the operator's home, the variables, the platform).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
-  needs no Effect, and they export what a script outside `lntt` uses: there is no synchronous
+  writes no Effect. Importing `@lntt/lntt` loads of Effect what the plain functions and their errors
+  are made of (`effect/Data`, `effect/Result`, the `Context` of a port's file), and no use case, live
+  layer or Node service. They export what a script outside `lntt` uses: there is no synchronous
   form of what `lntt` reads on Effect (the configuration, the ci:local lock, the worktree
   adapters, the CI's loaders). A library function whose logic is on Effect (`askAll`,
   `runRound`, `runJobs`, `commitlintConfig`) imports its Effect form with `await import(...)`

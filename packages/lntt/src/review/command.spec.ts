@@ -265,6 +265,8 @@ function world() {
     invalid: null as string | null,
     // The place of the state store that cannot be resolved, as resolvePlace refuses it.
     placeInvalid: null as string | null,
+    // lntt's own prompt texts, or why they cannot be read.
+    texts: TEMPLATES as typeof TEMPLATES | Error,
     // A bug of lntt, where lntt check's areas are reached last before the agents.
     defect: false,
     // lntt check's results for the lenses named after its areas, and the times it ran.
@@ -338,7 +340,7 @@ function world() {
           pids,
           LockFilesFs.pipe(Layer.provide(fs.layer)),
           AgentsProcesses(project.env).pipe(Layer.provideMerge(agent.layer)),
-          PromptTextsMemory(TEMPLATES),
+          PromptTextsMemory(project.texts),
           Path.layer,
           // Fresh: each run is a process with its own terminal.
           Layer.fresh(TestConsole.layer),
@@ -415,6 +417,27 @@ describe('lntt review, a round', () => {
       })
     },
   )
+
+  it.effect("a round and a reply that cannot read lntt's prompt texts fail with that line, exit 1", () => {
+    const w = world()
+    Object.assign(w.agent.answers, BLOCKER)
+    return Effect.gen(function* () {
+      w.project.texts = new Error('agents/review/reply.md cannot be read')
+      const round = yield* w.round()
+      assert.strictEqual(round.code, 1)
+      assert.match(round.err, /^lntt review: error: agents\/review\/reply\.md cannot be read$/m)
+      assert.deepStrictEqual(w.agent.calls, [])
+      w.project.texts = TEMPLATES
+      yield* w.round()
+      const calls = w.agent.calls.length
+      w.project.texts = new Error('agents/review/reply.md cannot be read')
+      const reply = yield* w.reply('f1', 'wrong')
+      assert.strictEqual(reply.code, 1)
+      assert.match(reply.err, /^lntt review: error: agents\/review\/reply\.md cannot be read$/m)
+      assert.strictEqual(w.agent.calls.length, calls, 'no agent is asked')
+      assert.strictEqual(w.locked(), false)
+    })
+  })
 
   it.effect(
     'refused: a configuration that does not validate, a dirty tree, a detached HEAD; each an error line and event',
