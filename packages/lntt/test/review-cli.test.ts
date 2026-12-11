@@ -18,7 +18,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Checked, Closed } from '../src/review.ts'
+import type { ClosedFinding } from '../src/review/domain/ledger.ts'
+import type { CheckedFinding } from '../src/review/domain/verdict.ts'
 import { branchKey } from '../src/review-store.ts'
 import { type Clone, clone } from './clone.ts'
 
@@ -263,7 +264,7 @@ describe('lntt review, end to end with a fake agent', () => {
     assert.doesNotMatch(readFileSync(log, 'utf8'), /^VERIFY/m)
     const result = reading()
     assert.deepEqual(
-      result.preexisting.map((c: Closed) => [c.id, c.outcome, c.cited]),
+      result.preexisting.map((c: ClosedFinding) => [c.id, c.outcome, c.cited]),
       [['f1', 'pre-existing', 'Orca 1.2']],
     )
     const early = lntt(['reply', 'f1', '--fixed'])
@@ -282,7 +283,7 @@ describe('lntt review, end to end with a fake agent', () => {
     })
     assert.equal(again.code, 1, again.err)
     assert.deepEqual(
-      reading().open.map((f: Checked) => [f.path, f.verdict, f.preexisting]),
+      reading().open.map((f: CheckedFinding) => [f.path, f.verdict, f.preexisting]),
       [
         ['a.ts', 'confirmed', undefined],
         ['c.md', 'confirmed', undefined],
@@ -293,7 +294,7 @@ describe('lntt review, end to end with a fake agent', () => {
     const status = lntt(['status'])
     assert.match(status.out, /^ {2}pre-existing f1 warning c\.md:2 — Orca 1\.2 is stale$/m)
     assert.deepEqual(
-      reading().preexisting.map((c: Closed) => c.id),
+      reading().preexisting.map((c: ClosedFinding) => c.id),
       ['f1'],
     )
 

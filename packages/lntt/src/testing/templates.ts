@@ -1,11 +1,11 @@
 // lntt's own prompt texts (agents/), for the specs of a review: as the Templates a round fills, and
 // as files under a package directory of an in-memory FileSystem, for a command that reads them
-// (src/review/templates.ts). Not published: tsconfig.build.json leaves src/testing/ out.
+// (src/review/adapters/prompt-texts-package.ts). Not published: tsconfig.build.json leaves src/testing/ out.
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Templates } from '../review.ts'
+import type { PromptTemplates } from '../review/domain/prompt-templates.ts'
 
 const AGENTS = fileURLToPath(new URL('../../agents/', import.meta.url))
 const read = (...parts: string[]) => readFileSync(join(AGENTS, ...parts), 'utf8')
@@ -21,7 +21,7 @@ export const AGENT_FILES: Record<string, string> = Object.fromEntries(
     .map((name) => [name, read(name)]),
 )
 
-export const TEMPLATES: Templates = {
+export const TEMPLATES: PromptTemplates = {
   common: read('review', 'common.md'),
   beforeProduction: read('review', 'before-production.md'),
   lenses: Object.fromEntries(LENSES.map((name) => [name.slice(0, -3), read('review', name)])),

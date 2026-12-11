@@ -12,18 +12,17 @@ tags: [lntt, effect, architecture, hexagonal, ports, adapters, cli, tests]
 have live and in-memory layers. What the code does not have is one place for each concern:
 
 - **One command is spread across unrelated files.** A review is `review-cli.ts` (arguments),
-  `review.ts` (the round), `review-store.ts` (its state) and the modules of `review/`, with no
-  name that tells which is which.
+  `review-store.ts` (its state) and the modules of `review/`, some in the folders of the shape
+  below and some beside them.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
   with the operations of several commands and a generic `graphql(query, vars)`: a command that
   sends GraphQL strings through it has specs that answer GraphQL, and a board on GitLab would
   change the program. A use case that calls `Git`'s commands directly is git's by construction.
 - **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends `lntt review` to a parser of its own,
   with its own copy of the handling of a usage error.
-- **The same task done several ways:** test layers named `memory`, `at`, `fromSpawn`, `none`,
+- **The same task done several ways:** test layers named `memory`, `at`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review.ts`, `platform/gh.ts`) and
-  import cycles kept alive by dynamic `import()`.
+- **Files that hold several roles** (`review/command.ts`, `platform/gh.ts`).
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
@@ -72,6 +71,7 @@ src/
   ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
     domain/               data, errors and rules: plain functions over values, nothing of the machine
+    prompts/              the texts an area's agents are asked with, rendered from values (review/ alone)
     ports/                Context.Service interfaces, in the area's terms
     adapters/             one file per technology: github.ts, memory.ts
     app/                  the use cases: Effect programs that ask only for ports; the steps of a long one
@@ -84,9 +84,10 @@ src/
 | Folder | May import |
 |---|---|
 | `domain/` | other `domain/` files, the package's JSON schemas, plain libraries (a parser, a validator), and of Effect `effect/Data`, `effect/Result`, `effect/Schema` and `effect/Glob` alone: no `node:` |
+| `prompts/` | what `domain/` may: a prompt is a plain function from values to text |
 | the shared `src/ports/` | Effect: nothing of `lntt` |
 | `ports/` | `domain/`, the shared `src/ports/`, Effect |
-| `app/` | `domain/`, `ports/`, the shared `src/ports/`, Effect |
+| `app/` | `domain/`, `prompts/`, `ports/`, the shared `src/ports/`, Effect |
 | `adapters/` | `domain/`, `ports/`, the shared `src/ports/`, `platform/`, Effect |
 | `cli/` | `domain/`, `ports/`, Effect's CLI; `app/` and `live.ts` with `import()` |
 | `live.ts`, `main.ts`, `lib/` | anything: they compose |
@@ -108,7 +109,7 @@ record, so a static one still fails.
 An area takes this shape in one change, with its tests and the passages of the other records
 that describe its code. Before that change, new code in the area (a new command, a new use case)
 takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (`review.ts`) is
+the code it fixes. A piece shared across areas that has not moved yet (`base/names.ts`) is
 imported from where it is, as a named exception to the table in `biome.jsonc` with the issue
 that moves it.
 
@@ -202,7 +203,8 @@ that moves it.
   (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
-  use case with its live layers. No file in an area imports `lib/`. Two of its
+  use case with its live layers, and a function whose domain form gives a `Result` throws an `Error`
+  (`reviewConfig`). No file in an area imports `lib/`. Two of its
   modules are outside that folder: `src/index.ts` and `src/ci/index.ts`.
 
 ### Names

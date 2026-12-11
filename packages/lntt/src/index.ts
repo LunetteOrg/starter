@@ -16,22 +16,18 @@ export {
 export { commitlintConfig } from './commitlint.ts'
 export { ConfigError, type Format, type Located, NoConfigError } from './config/domain/files.ts'
 export type { Operator } from './config/domain/operator.ts'
-export { getConfigValue, getValue, type Loaded, projectPhase } from './config/domain/project.ts'
+export { getConfigValue, getValue, type Loaded, type Phase, projectPhase } from './config/domain/project.ts'
+export { reviewWarnings } from './config/domain/review-rounds.ts'
+export type { Host } from './host.ts'
 export {
-  type Answer,
+  type Ask,
   type AskOptions,
   askAll,
-  type HeadlessAgent,
   headlessInvocation,
-  type Invocation,
   parseReply,
-  providerOf,
-  type Question,
-  type Reply,
-  type Spawn,
-  timerMs,
-} from './headless.ts'
-export type { Host } from './host.ts'
+  reviewConfig,
+  runRound,
+} from './lib/review.ts'
 export {
   entry,
   type Mention,
@@ -41,47 +37,39 @@ export {
   type Resolved,
   type Why,
 } from './refs/domain/refs.ts'
+export type { Invocation } from './review/adapters/agent-cli.ts'
+export type { Spawn } from './review/adapters/agents-spawn.ts'
 export {
-  type Ask,
+  type AgentAnswer as Answer,
+  type AgentQuestion as Question,
+  type AgentReply as Reply,
   agentLabel,
-  type Checked,
-  type Closed,
+  type HeadlessAgent,
+  providerOf,
+  timerMs,
+} from './review/domain/agent.ts'
+export { lensApplies, type ReviewConfig, type ReviewLens as Lens, TEST_PATHS } from './review/domain/config.ts'
+export { type ReviewCost, type RoundCost, reviewCost } from './review/domain/cost.ts'
+export { roundClean } from './review/domain/endings.ts'
+export { type Finding, type FoundFinding as Found, mergeFindings, type Severity } from './review/domain/finding.ts'
+export {
+  type ClosedFinding as Closed,
+  type ClosedLedger as Ledger,
   closedEntry,
   closeRound,
-  type Finding,
-  type Found,
-  isNoFindings,
-  type Ledger,
-  type Lens,
-  lensApplies,
-  mergeFindings,
-  type Phase,
-  parseFindings,
+  repeats,
+} from './review/domain/ledger.ts'
+export { isNoFindings, parseFindings, unreadableFindings } from './review/domain/reviewer-reply.ts'
+export { type RoundRange as Range, type RoundResult, reviewedAfter } from './review/domain/round.ts'
+export { type ReviewState, roundCosts, roundLimit, roundRange } from './review/domain/state.ts'
+export { touchedLines } from './review/domain/touched-lines.ts'
+export {
+  type CheckedFinding as Checked,
   parseOutcome,
   parseWithdrawal,
-  type Range,
-  type ReviewConfig,
-  type ReviewCost,
-  type ReviewState,
-  type RoundCost,
-  type RoundResult,
-  repeats,
-  reviewConfig,
-  reviewCost,
-  reviewedAfter,
-  reviewWarnings,
-  roundClean,
-  roundCosts,
-  roundLimit,
-  roundRange,
-  runRound,
-  type Severity,
-  TEST_PATHS,
-  touchedLines,
-  unreadableFindings,
   verdict,
   verifiersFor,
-} from './review.ts'
+} from './review/domain/verdict.ts'
 export { INSTALL_HOOK, MARKETPLACE, PLUGIN, SETTINGS, type SettingsEntry } from './sync/domain/claude-settings.ts'
 export { type InstalledSkill, SKILL_DIRS } from './sync/domain/skills.ts'
 export {

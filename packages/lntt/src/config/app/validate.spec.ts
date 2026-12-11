@@ -13,6 +13,13 @@ describe('lntt validate past the schema', () => {
     assert.match(failure ?? '', /^\/p\/\.agents\/config\.jsonc: a value names no entry of its list:\n {2}/)
   })
 
+  it('warns of the rounds also when lntt review would refuse a lens for having no brief', () => {
+    const review = { maxRounds: 2, warningRounds: 2, reviewers: { story: { with: [{ kind: 'claude' }] } } }
+    const { failure, warnings } = validation('/p/.agents/config.jsonc', { delivery: { review } })
+    assert.strictEqual(failure, null)
+    assert.match(warnings.join('\n'), /no round blocks on blockers only/)
+  })
+
   it.effect('a warning is said on stderr and the file holds; a failure is a ConfigInvalid', () =>
     Effect.gen(function* () {
       yield* validateConfig.pipe(
