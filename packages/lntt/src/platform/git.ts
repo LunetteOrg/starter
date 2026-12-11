@@ -26,7 +26,7 @@ export class GitError extends Data.TaggedError('GitError')<{
 
 type Run<A> = Effect.Effect<A, GitError>
 
-export interface GitOperations extends FollowOperations {
+export interface GitOperations {
   // `git status --porcelain`: '' for a clean tree.
   readonly status: Run<string>
   // The branch HEAD names, 'HEAD' when it is detached.
@@ -82,12 +82,6 @@ export interface GitOperations extends FollowOperations {
   readonly addedFrom: (dir: string, base: string, attrs?: string) => Run<string>
   // `git diff --name-status -M <range>`, the paths unquoted; null when the range does not resolve.
   readonly nameStatus: (dir: string, range: string, attrs?: string) => Run<string | null>
-  // `git rev-parse --absolute-git-dir` in `dir`.
-  readonly gitDirOf: (dir: string) => Run<string>
-  // A detached worktree at `path` of HEAD, or of `rev` (with no hooks when `hooks` is false), and
-  // its removal.
-  readonly addWorktree: (dir: string, path: string, options?: { rev?: string; hooks?: boolean }) => Run<void>
-  readonly removeWorktree: (dir: string, path: string) => Run<void>
 }
 
 export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/Git') {
@@ -98,9 +92,6 @@ export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/G
     const fn = (name: string) => () => missing(name)
     return Layer.succeed(Git)(
       Git.of({
-        ...(Object.fromEntries(
-          FOLLOW_OPERATIONS.map((name) => [name, name === 'isShallow' ? missing(name) : fn(name)]),
-        ) as unknown as FollowOperations),
         status: missing('status'),
         branch: missing('branch'),
         current: missing('current'),
@@ -125,18 +116,11 @@ export class Git extends Context.Service<Git, GitOperations>()('@lntt/lntt/git/G
         listFiles: fn('listFiles'),
         addedFrom: fn('addedFrom'),
         nameStatus: fn('nameStatus'),
-        gitDirOf: fn('gitDirOf'),
-        addWorktree: fn('addWorktree'),
-        removeWorktree: fn('removeWorktree'),
         ...answers,
       }),
     )
   }
 }
-
-// The project's hooks, off: they do not run on the candidate automation's own worktree, rebase and
-// push.
-const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
 
 // The project's own paths, as a pathspec: the whole tree less the files inside a folder that
 // .gitattributes marks linguist-vendored (a vendored repository, read and never changed:
@@ -151,219 +135,119 @@ const attrSource = (attrs: string | undefined) => (attrs === undefined ? [] : [`
 // The paths of a -z listing.
 const split = (out: string) => out.split('\0').filter(Boolean)
 
-// git on the machine, in the WorkingDir; with `env` added to its environment (the candidate
-// automation's authentication in Actions); in a dry run, a push is printed through `dryRun`
-// (`[dry-run] git push <args>`) instead of made.
-export const gitWith = (options: { env?: Record<string, string>; dryRun?: (line: string) => void } = {}) =>
-  Layer.effect(Git)(
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      // Its stdout without the trailing newline, and its exit code.
-      const exec = (args: string[]) =>
-        runProcess('git', args, options.env === undefined ? {} : { env: options.env }).pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          Effect.mapError((error) => new GitError({ args, output: error.message })),
-        )
-      const run = (...args: string[]) =>
-        Effect.flatMap(exec(args), ({ out, err, code }) =>
-          code === 0 ? Effect.succeed(out) : Effect.fail(new GitError({ args, output: err, code })),
-        )
-      // Its output, or null for any exit but 0: an answer of "none", not a failure.
-      const ask = (...args: string[]) => Effect.map(exec(args), ({ out, code }) => (code === 0 ? out : null))
-      return Git.of({
-        status: run('status', '--porcelain'),
-        branch: run('rev-parse', '--abbrev-ref', 'HEAD'),
-        current: run('branch', '--show-current'),
-        verify: (rev) => ask('rev-parse', '--verify', '--quiet', rev),
-        originHead: ask('symbolic-ref', '--short', 'refs/remotes/origin/HEAD'),
-        pointingAt: (rev, pattern) =>
-          Effect.map(run('for-each-ref', `--points-at=${rev}`, '--format=%(refname)', pattern), (out) =>
-            out.split('\n').filter(Boolean),
-          ),
-        originUrl: Effect.map(ask('remote', 'get-url', 'origin'), (url) => url ?? ''),
-        remotes: Effect.map(exec(['config', '--get-regexp', '^remote\\..*\\.(url|gh-resolved)$']), ({ out, code }) =>
-          code === 0 ? out : code === 1 ? '' : null,
-        ),
-        renameBranch: (name) => Effect.asVoid(run('branch', '-m', name)),
-        short: (rev) => run('rev-parse', '--short', rev),
-        subject: (rev) => run('log', '-1', '--format=%s', rev),
-        root: run('rev-parse', '--show-toplevel'),
-        gitDir: run('rev-parse', '--absolute-git-dir'),
-        commonDir: run('rev-parse', '--path-format=absolute', '--git-common-dir'),
-        mergeBase: (a, b) => run('merge-base', a, b),
-        // A commit git no longer knows (a rebase dropped it) is no ancestor either.
-        isAncestor: (a, b) => Effect.map(exec(['merge-base', '--is-ancestor', a, b]), ({ code }) => code === 0),
-        changed: (range, attrs) =>
-          Effect.map(run(...attrSource(attrs), 'diff', '--name-only', range, ...OWN), (out) =>
-            out.split('\n').filter(Boolean),
-          ),
-        diff: (range, attrs) => run(...attrSource(attrs), 'diff', range, ...OWN),
-        written: (range, attrs) =>
-          run(
-            ...attrSource(attrs),
-            '-c',
-            'core.quotePath=false',
-            'diff',
-            '-U0',
-            '--no-color',
-            '--no-ext-diff',
-            '--no-relative',
-            '--src-prefix=a/',
-            '--dst-prefix=b/',
-            range,
-            ...OWN,
-          ),
-        worktrees: (gitDir) => run('--git-dir', gitDir, 'worktree', 'list', '--porcelain'),
-        branchRefs: run('for-each-ref', '--format=%(refname)%09%(upstream:track)', 'refs/heads', 'refs/remotes'),
-        listFiles: (dir, options = {}) =>
-          Effect.map(
-            run(
-              '-C',
-              dir,
-              ...attrSource(options.attrs),
-              'ls-files',
-              '-z',
-              ...(options.others ? [] : ['--cached']),
-              '--others',
-              '--exclude-standard',
-              ...OWN_HERE,
-            ),
-            split,
-          ),
-        // With --attr-source, git 2.54 and 2.56.1 crash now and then (exit 133, 134, 139) comparing the
-        // working tree beside a large vendored folder, repos/effect every time, when they read the
-        // index with several threads; with one, never.
-        addedFrom: (dir, base, attrs = base) =>
-          run(
-            '-C',
-            dir,
-            ...attrSource(attrs),
-            '-c',
-            'core.quotePath=false',
-            '-c',
-            'core.preloadIndex=false',
-            'diff',
-            '-U0',
-            '--no-renames',
-            '--no-color',
-            '--no-ext-diff',
-            '--relative',
-            '--src-prefix=a/',
-            '--dst-prefix=b/',
-            base,
-            ...OWN_HERE,
-          ),
-        nameStatus: (dir, range, attrs) =>
-          ask(
-            '-C',
-            dir,
-            ...attrSource(attrs),
-            '-c',
-            'core.quotePath=false',
-            'diff',
-            '--name-status',
-            '-M',
-            '--no-color',
-            range,
-            ...OWN_HERE,
-          ),
-        gitDirOf: (dir) => run('-C', dir, 'rev-parse', '--absolute-git-dir'),
-        addWorktree: (dir, path, { rev = 'HEAD', hooks = true } = {}) =>
-          Effect.asVoid(
-            run('-C', dir, ...(hooks ? [] : NO_HOOKS), 'worktree', 'add', '--detach', '--quiet', path, rev),
-          ),
-        removeWorktree: (dir, path) => Effect.asVoid(run('-C', dir, 'worktree', 'remove', '--force', path)),
-        ...followOperations(
-          (args) => Effect.map(exec(args), ({ out, err, code }) => ({ status: code, stdout: out.trim(), stderr: err })),
-          options.dryRun,
-        ),
-      })
-    }),
-  )
-
 // git on the machine, in the WorkingDir.
-export const GitLive = gitWith()
-
-// --- The candidate following its base (src/ci/candidate.ts) -------------------------------------
-//
-// What the candidate automation runs on the clone to follow the base: each git command's outcome,
-// its exit code included, since the automation reads a conflict or a refused push from it. A
-// GitError only when git cannot start. The project's hooks do not run on the automation's own
-// rebase and push.
-
-export interface GitResult {
-  status: number
-  stdout: string
-  stderr: string
-}
-
-export interface FollowOperations {
-  readonly isShallow: Run<GitResult>
-  // Fetches `branches` from origin into their remote refs, unshallowing a shallow clone.
-  readonly fetchBranches: (fetch: { branches: string[]; unshallow: boolean }) => Run<GitResult>
-  // In the worktree `dir`: a rebase onto `onto` that keeps empty commits, its abort, HEAD, and the
-  // files in conflict.
-  readonly rebaseIn: (rebase: { dir: string; onto: string }) => Run<GitResult>
-  readonly abortRebaseIn: (dir: string) => Run<GitResult>
-  readonly headIn: (dir: string) => Run<GitResult>
-  readonly conflictsIn: (dir: string) => Run<GitResult>
-  // The tree of a merge of `theirs` into `ours`, with the names of the files in conflict.
-  readonly mergeTree: (merge: { ours: string; theirs: string }) => Run<GitResult>
-  readonly commitTree: (commit: { tree: string; parents: string[]; messages: string[] }) => Run<GitResult>
-  // Pushes `sha` to origin's `branch`, with a lease on `expected` when given.
-  readonly pushBranch: (push: { sha: string; branch: string; expected?: string }) => Run<GitResult>
-}
-
-export const FOLLOW_OPERATIONS = [
-  'isShallow',
-  'fetchBranches',
-  'rebaseIn',
-  'abortRebaseIn',
-  'headIn',
-  'conflictsIn',
-  'mergeTree',
-  'commitTree',
-  'pushBranch',
-] as const satisfies ReadonlyArray<keyof FollowOperations>
-
-// The arguments of a push, as git is run with them and a dry run prints them.
-export const pushArgs = ({ sha, branch, expected }: { sha: string; branch: string; expected?: string }) => [
-  ...(expected === undefined ? [] : [`--force-with-lease=refs/heads/${branch}:${expected}`]),
-  'origin',
-  `${sha}:refs/heads/${branch}`,
-]
-
-export function followOperations(
-  run: (args: string[]) => Run<GitResult>,
-  dryRun?: (line: string) => void,
-): FollowOperations {
-  return {
-    isShallow: run(['rev-parse', '--is-shallow-repository']),
-    fetchBranches: ({ branches, unshallow }) =>
-      run([
-        'fetch',
-        '--no-tags',
-        ...(unshallow ? ['--unshallow'] : []),
-        'origin',
-        ...branches.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`),
-      ]),
-    rebaseIn: ({ dir, onto }) => run(['-C', dir, ...NO_HOOKS, 'rebase', '--keep-empty', onto]),
-    abortRebaseIn: (dir) => run(['-C', dir, ...NO_HOOKS, 'rebase', '--abort']),
-    headIn: (dir) => run(['-C', dir, 'rev-parse', 'HEAD']),
-    conflictsIn: (dir) => run(['-C', dir, 'diff', '--name-only', '--diff-filter=U']),
-    mergeTree: ({ ours, theirs }) => run(['merge-tree', '--write-tree', '--name-only', '--no-messages', ours, theirs]),
-    commitTree: ({ tree, parents, messages }) =>
-      run(['commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), ...messages.flatMap((m) => ['-m', m])]),
-    pushBranch: (push) => {
-      const args = pushArgs(push)
-      if (dryRun) {
-        const print = dryRun
-        return Effect.sync(() => {
-          print(`[dry-run] git push ${args.join(' ')}`)
-          return { status: 0, stdout: '', stderr: '' }
-        })
-      }
-      return run([...NO_HOOKS, 'push', ...args])
-    },
-  }
-}
+export const GitLive = Layer.effect(Git)(
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    // Its stdout without the trailing newline, and its exit code.
+    const exec = (args: string[]) =>
+      runProcess('git', args).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.mapError((error) => new GitError({ args, output: error.message })),
+      )
+    const run = (...args: string[]) =>
+      Effect.flatMap(exec(args), ({ out, err, code }) =>
+        code === 0 ? Effect.succeed(out) : Effect.fail(new GitError({ args, output: err, code })),
+      )
+    // Its output, or null for any exit but 0: an answer of "none", not a failure.
+    const ask = (...args: string[]) => Effect.map(exec(args), ({ out, code }) => (code === 0 ? out : null))
+    return Git.of({
+      status: run('status', '--porcelain'),
+      branch: run('rev-parse', '--abbrev-ref', 'HEAD'),
+      current: run('branch', '--show-current'),
+      verify: (rev) => ask('rev-parse', '--verify', '--quiet', rev),
+      originHead: ask('symbolic-ref', '--short', 'refs/remotes/origin/HEAD'),
+      pointingAt: (rev, pattern) =>
+        Effect.map(run('for-each-ref', `--points-at=${rev}`, '--format=%(refname)', pattern), (out) =>
+          out.split('\n').filter(Boolean),
+        ),
+      originUrl: Effect.map(ask('remote', 'get-url', 'origin'), (url) => url ?? ''),
+      remotes: Effect.map(exec(['config', '--get-regexp', '^remote\\..*\\.(url|gh-resolved)$']), ({ out, code }) =>
+        code === 0 ? out : code === 1 ? '' : null,
+      ),
+      renameBranch: (name) => Effect.asVoid(run('branch', '-m', name)),
+      short: (rev) => run('rev-parse', '--short', rev),
+      subject: (rev) => run('log', '-1', '--format=%s', rev),
+      root: run('rev-parse', '--show-toplevel'),
+      gitDir: run('rev-parse', '--absolute-git-dir'),
+      commonDir: run('rev-parse', '--path-format=absolute', '--git-common-dir'),
+      mergeBase: (a, b) => run('merge-base', a, b),
+      // A commit git no longer knows (a rebase dropped it) is no ancestor either.
+      isAncestor: (a, b) => Effect.map(exec(['merge-base', '--is-ancestor', a, b]), ({ code }) => code === 0),
+      changed: (range, attrs) =>
+        Effect.map(run(...attrSource(attrs), 'diff', '--name-only', range, ...OWN), (out) =>
+          out.split('\n').filter(Boolean),
+        ),
+      diff: (range, attrs) => run(...attrSource(attrs), 'diff', range, ...OWN),
+      written: (range, attrs) =>
+        run(
+          ...attrSource(attrs),
+          '-c',
+          'core.quotePath=false',
+          'diff',
+          '-U0',
+          '--no-color',
+          '--no-ext-diff',
+          '--no-relative',
+          '--src-prefix=a/',
+          '--dst-prefix=b/',
+          range,
+          ...OWN,
+        ),
+      worktrees: (gitDir) => run('--git-dir', gitDir, 'worktree', 'list', '--porcelain'),
+      branchRefs: run('for-each-ref', '--format=%(refname)%09%(upstream:track)', 'refs/heads', 'refs/remotes'),
+      listFiles: (dir, options = {}) =>
+        Effect.map(
+          run(
+            '-C',
+            dir,
+            ...attrSource(options.attrs),
+            'ls-files',
+            '-z',
+            ...(options.others ? [] : ['--cached']),
+            '--others',
+            '--exclude-standard',
+            ...OWN_HERE,
+          ),
+          split,
+        ),
+      // With --attr-source, git 2.54 and 2.56.1 crash now and then (exit 133, 134, 139) comparing the
+      // working tree beside a large vendored folder, repos/effect every time, when they read the
+      // index with several threads; with one, never.
+      addedFrom: (dir, base, attrs = base) =>
+        run(
+          '-C',
+          dir,
+          ...attrSource(attrs),
+          '-c',
+          'core.quotePath=false',
+          '-c',
+          'core.preloadIndex=false',
+          'diff',
+          '-U0',
+          '--no-renames',
+          '--no-color',
+          '--no-ext-diff',
+          '--relative',
+          '--src-prefix=a/',
+          '--dst-prefix=b/',
+          base,
+          ...OWN_HERE,
+        ),
+      nameStatus: (dir, range, attrs) =>
+        ask(
+          '-C',
+          dir,
+          ...attrSource(attrs),
+          '-c',
+          'core.quotePath=false',
+          'diff',
+          '--name-status',
+          '-M',
+          '--no-color',
+          range,
+          ...OWN_HERE,
+        ),
+    })
+  }),
+)

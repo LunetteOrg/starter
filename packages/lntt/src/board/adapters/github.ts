@@ -1,12 +1,11 @@
 // BoardStoreGitHub: the board's port (../ports/board-store.ts) on a GitHub Project and its
 // organization's issue types, over GitHub's GraphQL API through the Gh service
-// (docs/adr/effect-in-lntt.md#services). It is the only place that knows the board is on GitHub:
+// (docs/adr/effect-in-lntt.md#services). It holds what knows the board is on GitHub:
 // the queries and the mutations, how GitHub's answers read as the board's state and the Ready
 // check's facts, GitHub's limits (one page of fields, types and views; a pause between writes).
 //
-// The candidate's merge (src/ci/candidate-steps.ts) runs the queries of one issue below over its
-// own two tokens: its area has not taken the shape of docs/adr/lntt-architecture.md yet, and #367
-// replaces these imports with the board's port.
+// The queries of one issue below are also ReadyBoardGitHub's (./ready-board-github.ts), the board of
+// the Ready check on a candidate's merge, which runs them over two tokens.
 
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'

@@ -8,6 +8,9 @@ import type * as Effect from 'effect/Effect'
 // A lock file that cannot be read or written, with the reason in one line.
 export class CiLockFilesFailed extends Data.TaggedError('CiLockFilesFailed')<{ message: string }> {}
 
+// The ci:local lock could not be taken, whichever file failed: one line, naming the lock and --no-lock.
+export class CiLockError extends Data.TaggedError('CiLockError')<{ message: string }> {}
+
 export class CiLockFiles extends Context.Service<
   CiLockFiles,
   {

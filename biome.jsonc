@@ -141,8 +141,8 @@
     {
       // app/: domain/, ports/, the shared src/ports/, Effect, and another area's domain/, ports/
       // and app/. review.ts gives config's validation the warnings of delivery.review until
-      // review takes the shape (#369); retro and worktree read the candidate's rules from ci/candidate.ts
-      // until they move to ci/domain/ (#367), and the candidates' names from base/ (#370).
+      // review takes the shape (#369); the candidates' names come from base/ (#370). A use case with
+      // many steps keeps them in a folder of its own (ci/app/steps/), one level further down.
       "includes": [
         "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/app/**",
         "!**/*.spec.ts"
@@ -165,7 +165,10 @@
                       "!../../*/app/**",
                       "!../../review.ts",
                       "!../../base/names.ts",
-                      "!../../ci/candidate.ts",
+                      "!../../domain/**",
+                      "!../../../*/domain/**",
+                      "!../../../*/ports/**",
+                      "!../../../base/names.ts",
                       "node:*",
                       "@effect/**"
                     ],

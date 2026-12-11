@@ -36,12 +36,11 @@ lntt ci local | candidate | proved
 
 - **One entry point, one module per command group.** The groups that have taken the shape of
   [lntt-architecture](./lntt-architecture.md) are one `effect/cli` command in `src/main.ts`, where
-  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`, `lntt ci
-  candidate` and `lntt ci proved`: `lntt --help` prints effect/cli's help on stdout and exits 0,
-  and `help` is no command. Those three, whose code has not yet taken that shape, are dispatched by
-  `bin/lntt.ts` to their own module: `src/review-cli.ts` and `src/ci/cli.ts`. Each parses its commands, a usage
-  error exiting 2 before Effect loads, and runs them on Effect from the group's folder
-  (`src/review/`, `src/ci/`). A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
+  `bin/lntt.ts` sends every command, `--help` and `-h` included, but `lntt review`: `lntt --help`
+  prints effect/cli's help on stdout and exits 0, and `help` is no command. `lntt review`, whose
+  code has not yet taken that shape, is dispatched by `bin/lntt.ts` to its own module,
+  `src/review-cli.ts`, which parses its commands, a usage error exiting 2 before Effect loads, and
+  runs them on Effect from `src/review/`. A group loads only when it runs. What a script needs as a library, `@lntt/lntt`
   exports too (`resolveRefs` and `mentions` for `lntt refs`).
 - **`lntt board sync` writes only what keeps an id.** It adds, sets colors and
   descriptions, renames by case, and creates and updates the declared views (name,
@@ -79,10 +78,13 @@ lntt ci local | candidate | proved
   a summary for an agent (`lntt review`: one line of outcome, one per thing to act on;
   `lntt review status`: each level folded, then the same; the whole result left to `--json`
   or `--query`),
-  or a report for a person (`lntt check` without `--json`); progress and child-process output go to stderr. Exit codes:
+  or a report for a person (`lntt check` without `--json`; the steps of `lntt ci candidate`, one
+  `candidate: …` line each, and the annotations GitHub Actions reads from stdout); progress and child-process output go to stderr. Exit codes:
   0 ok, 1 a configuration error, a red result or a check that cannot run (one line on
   stderr, followed only by what the person acts on: `lntt ci local` lists the uncommitted
-  files that keep it from running), 2 a usage error or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
+  files that keep it from running), 2 a usage error (for `lntt ci` also an argument
+  that its configuration or the event that started the run shows not to hold, said in one line on
+  stderr) or a failing jq expression, 3 a stop that a person decides on (`lntt review` past
   `delivery.review.maxRounds`) or nobody left to wait for (`lntt inbox --wait` and `--follow`
   with no child that reports to the role), 4 nothing to report on (`lntt review status` with no round
   on the current branch, also when a jq query fails while running on the missing state), an interrupted command 130 (SIGINT and SIGTERM alike,

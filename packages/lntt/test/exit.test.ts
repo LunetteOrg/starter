@@ -171,6 +171,7 @@ describe('a usage error passes the catch-all of its command', () => {
     ['ci', 'local', '--bogus'],
     ['ci'],
     ['ci', 'nothing'],
+    ['ci', 'proved'],
   ]) {
     test(args.join(' '), () => {
       const r = cli(p, args)
@@ -180,10 +181,7 @@ describe('a usage error passes the catch-all of its command', () => {
     })
   }
 
-  for (const args of [
-    ['ci', 'proved'],
-    ['review', 'allow', 'x'],
-  ]) {
+  for (const args of [['review', 'allow', 'x']]) {
     test(args.join(' '), () => {
       const r = cli(p, args)
       assert.equal(r.status, 2, r.stderr)

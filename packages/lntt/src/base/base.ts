@@ -108,7 +108,7 @@ export const resolveBase = Effect.fnUntraced(function* <E, R>(lookup: BaseLookup
 })
 
 // The open candidate's branch, asked to GitHub: what the candidate automation itself reads
-// (src/ci/candidate.ts). A merged candidate's branch stays on origin, so the refs cannot tell an
+// (src/ci/app/steps/open-candidate.ts). A merged candidate's branch stays on origin, so the refs cannot tell an
 // open one. The repository is GITHUB_REPOSITORY in Actions, else the one gh works on.
 export const githubCandidate = Effect.fnUntraced(function* (candidate: CandidateRules) {
   const gh = yield* Gh
