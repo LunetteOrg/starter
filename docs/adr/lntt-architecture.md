@@ -74,7 +74,8 @@ src/
     domain/               data, errors and rules: plain functions over values, nothing of the machine
     ports/                Context.Service interfaces, in the area's terms
     adapters/             one file per technology: github.ts, memory.ts
-    app/                  the use cases: Effect programs that ask only for ports
+    app/                  the use cases: Effect programs that ask only for ports; the steps of a long one
+                          in a folder of their own, one file each (ci/app/steps/)
     cli/                  the area's Command (effect/cli)
     live.ts               the area's live layers: its adapters, composed
   platform/               adapters shared across areas: process, git, gh, fs, stdin

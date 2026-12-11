@@ -261,8 +261,9 @@ resolves its own version beside `lntt`'s.
 actions, CircleCI's `when` and mapping, the report, the reading of `ci.local` and
 `delivery.candidate`: `ciConfigOf`, `candidateConfigOf`) and the run of a plan on `Promise`
 (`runJobs`, `stopRunning`, `machineLoad`). The candidate automation and the check of a tree already
-proved belong to their commands, `lntt ci candidate` and `lntt ci proved`, their only callers, and
-are not exported.
+proved belong to their commands, `lntt ci candidate` and `lntt ci proved`, and are not exported;
+of this repository, `scripts/upstream-issue.mts` imports from their source the choice of an issue's
+board and the write of its status.
 
 ## Consequences
 

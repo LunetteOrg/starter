@@ -148,10 +148,17 @@ export function isMutation(query: string): boolean {
   return /(?:^|;)[\s,]*mutation\b/.test(text)
 }
 
-// The GraphQL document a call of gh sends: its `query` field, or the one of the JSON on its stdin.
+// The GraphQL document a call of gh sends: its `query` field, or the one of the JSON on its stdin;
+// none when its stdin is no JSON, which gh refuses.
 function queryOf(args: readonly string[], input: string | undefined): string | undefined {
   if (args[0] !== 'api' || args[1] !== 'graphql') return undefined
-  if (input !== undefined) return (JSON.parse(input) as { query: string }).query
+  if (input !== undefined) {
+    try {
+      return (JSON.parse(input) as { query: string }).query
+    } catch {
+      return undefined
+    }
+  }
   return args.find((arg) => arg.startsWith('query='))?.slice('query='.length)
 }
 

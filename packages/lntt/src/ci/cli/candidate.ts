@@ -23,12 +23,11 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import type { ReadyBoard } from '../../board/ports/ready-board.ts'
 import type { ProjectConfig } from '../../config/ports/project-config.ts'
-import { CiUsage } from '../domain/usage.ts'
 import type { CandidateBoard } from '../ports/candidate-board.ts'
 import type { CandidateRepository } from '../ports/candidate-repository.ts'
 import type { History } from '../ports/history.ts'
 import type { Trigger } from '../ports/trigger.ts'
-import { CiRed, ciOutcome } from './outcome.ts'
+import { CiRed, ciOutcome, usageError } from './outcome.ts'
 
 export type CandidatePorts = CandidateRepository | CandidateBoard | ReadyBoard | History | Trigger | ProjectConfig
 
@@ -52,7 +51,7 @@ const text = (name: string, description: string) =>
 // The flags that --follow and --guard do not take, in the order they are looked for.
 const refused = (given: ReadonlyArray<readonly [string, boolean]>, mode: string, why: string) => {
   const flag = given.find(([, set]) => set)?.[0]
-  return flag === undefined ? Effect.void : ciOutcome(new CiUsage({ message: `--${mode} takes no --${flag}: ${why}` }))
+  return flag === undefined ? Effect.void : usageError(`--${mode} takes no --${flag}: ${why}`)
 }
 
 export const candidate = Command.make(

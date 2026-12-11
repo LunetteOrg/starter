@@ -139,6 +139,15 @@ describe('ReadyBoardGitHub', () => {
     }),
   )
 
+  it.effect("the repository's token refused: a refusal of the issue, a failure of who waits", () =>
+    Effect.gen(function* () {
+      const { layer } = over(new Error(REFUSED))
+      assert.strictEqual((yield* Effect.flip(issue()).pipe(Effect.provide(layer)))._tag, 'ReadyBoardRefused')
+      const who = yield* Effect.flip(waiting).pipe(Effect.provide(layer))
+      assert.deepStrictEqual([who._tag, who.message], ['ReadyBoardFailed', `gh api graphql failed: ${REFUSED}`])
+    }),
+  )
+
   it.effect('an answer of another shape, or any other error, is a failure naming the issue or the call', () =>
     Effect.gen(function* () {
       const who = yield* Effect.flip(waiting).pipe(Effect.provide(over('{"data":{}}').layer))

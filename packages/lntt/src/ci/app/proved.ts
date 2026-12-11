@@ -12,8 +12,8 @@ import {
   isSha,
   jobsProve,
   mergedPullRequests,
-  type Proved,
   type ProvedInput,
+  type ProvedVerdict,
   type ProvingRun,
 } from '../domain/proved.ts'
 import { CandidateRepository } from '../ports/candidate-repository.ts'
@@ -75,8 +75,8 @@ const prove = Effect.fnUntraced(function* (input: ProvedInput) {
 // Whether the tree is proved, with the reason; any failure, a read included, is not proved.
 export const provedTree = (input: ProvedInput) =>
   prove(input).pipe(
-    Effect.map((reason): Proved => ({ proved: true, reason })),
-    Effect.catch(({ message }) => Effect.succeed<Proved>({ proved: false, reason: message })),
+    Effect.map((reason): ProvedVerdict => ({ proved: true, reason })),
+    Effect.catch(({ message }) => Effect.succeed<ProvedVerdict>({ proved: false, reason: message })),
   )
 
 // What `lntt ci proved` was asked; what is left out is the run's own push.

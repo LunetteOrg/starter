@@ -17,7 +17,7 @@ export interface ProvedInput {
   step?: string | undefined
 }
 
-export interface Proved {
+export interface ProvedVerdict {
   proved: boolean
   reason: string
 }

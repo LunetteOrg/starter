@@ -13,7 +13,7 @@ export class HistoryFailed extends Data.TaggedError('HistoryFailed')<{ message: 
 type Run<A> = Effect.Effect<A, HistoryFailed>
 
 // What putting two lines of work together gives: the new head, or the files in conflict.
-export type Combined = { readonly head: string } | { readonly files: string[] }
+export type CombinedHistory = { readonly head: string } | { readonly files: string[] }
 
 export class History extends Context.Service<
   History,
@@ -26,9 +26,9 @@ export class History extends Context.Service<
     readonly published: (branch: string) => Run<string>
     readonly has: (commit: string) => Run<boolean>
     // The commits that lead to `head` and are not in `onto`, made again on top of it, one by one.
-    readonly replay: (work: { head: string; onto: string }) => Run<Combined>
+    readonly replay: (work: { head: string; onto: string }) => Run<CombinedHistory>
     // `head` and `other` joined in one commit that keeps both pasts; `message` is its paragraphs.
-    readonly join: (work: { head: string; other: string; message: string[] }) => Run<Combined>
+    readonly join: (work: { head: string; other: string; message: string[] }) => Run<CombinedHistory>
     // Publishes `head` as `branch`; with `replacing`, only while the branch is still there. Why it
     // was refused, in one line; null when it was published.
     readonly publish: (work: { head: string; branch: string; replacing?: string }) => Run<string | null>

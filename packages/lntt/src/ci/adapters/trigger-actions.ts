@@ -35,6 +35,17 @@ export function pullRequestOfEvent(pr: EventPullRequest): PullRequest {
   }
 }
 
+// The `pull_request` event with its action; it throws on one that lacks what the automation acts on.
+function pullRequestEventOf(event: Record<string, unknown>): TriggerEvent {
+  const { action } = event
+  if (typeof action !== 'string') throw new Error(`an action that is ${JSON.stringify(action)}`)
+  const pr = pullRequestOfEvent(event.pull_request as EventPullRequest)
+  if (typeof pr.number !== 'number') throw new Error(`a number that is ${JSON.stringify(pr.number)}`)
+  for (const ref of [pr.baseRef, pr.headRef])
+    if (typeof ref !== 'string') throw new Error(`a branch that is ${JSON.stringify(ref)}`)
+  return { kind: 'pull-request', action, pr }
+}
+
 // The run as Actions describes it, from GITHUB_EVENT_PATH, GITHUB_EVENT_NAME, GITHUB_SHA,
 // GITHUB_REF_NAME, GITHUB_WORKFLOW_REF and GITHUB_ACTIONS; none of them outside it.
 export interface ActionsRun {
@@ -69,20 +80,24 @@ export const TriggerActions = (run: ActionsRun) =>
               : Effect.fail(new TriggerUnread({ message: `${path} holds no event object` })),
           ),
         )
-      const eventOf = (event: Record<string, unknown>): TriggerEvent =>
-        event.pull_request
-          ? {
-              kind: 'pull-request',
-              action: event.action as string,
-              pr: pullRequestOfEvent(event.pull_request as EventPullRequest),
-            }
-          : {
-              kind: 'other',
-              ref: String(event.ref ?? ''),
-              name: String(event.ref || run.eventName || 'without a pull request'),
-            }
+      const eventOf =
+        (path: string) =>
+        (event: Record<string, unknown>): Effect.Effect<TriggerEvent, TriggerUnread> =>
+          event.pull_request
+            ? Effect.try({
+                try: () => pullRequestEventOf(event),
+                catch: (error) =>
+                  new TriggerUnread({
+                    message: `${path}: a pull request event of another shape (${(error as Error).message})`,
+                  }),
+              })
+            : Effect.succeed({
+                kind: 'other',
+                ref: String(event.ref ?? ''),
+                name: String(event.ref || run.eventName || 'without a pull request'),
+              })
       return Trigger.of({
-        event: run.eventPath ? Effect.map(read(run.eventPath), eventOf) : Effect.succeed(null),
+        event: run.eventPath ? Effect.flatMap(read(run.eventPath), eventOf(run.eventPath)) : Effect.succeed(null),
         // An unreadable event has no previous tip, and no previous tip is not proved.
         before: run.eventPath
           ? read(run.eventPath).pipe(

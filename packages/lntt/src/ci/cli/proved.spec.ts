@@ -93,6 +93,17 @@ describe('lntt ci proved', () => {
     }),
   )
 
+  it.effect('each option goes before what the run says, down to the run that proves', () =>
+    Effect.gen(function* () {
+      const options = ['--before', BEFORE, '--branch', 'main', '--workflow', 'ci.yml']
+      const other = { ...PUSH_RUN, before: 'e'.repeat(40), branch: 'next', workflow: 'other.yml' }
+      const { code, asked } = yield* lntt(['--job', 'ci', ...options], { trigger: other })
+      assert.strictEqual(code, 0)
+      assert.include(asked, `compare ${BEFORE}...${HEAD}`)
+      assert.include(asked, `runs of ci.yml on ${HEAD}`)
+    }),
+  )
+
   it.effect('every job named must be green, and the step in each', () =>
     Effect.gen(function* () {
       const two = yield* lntt(['--job', 'ci', '--job', 'e2e'], { trigger: PUSH_RUN })

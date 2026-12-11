@@ -110,4 +110,31 @@ describe('HistoryGit', () => {
       assert.strictEqual(h.ran().at(-1), 'worktree remove --force /tmp/follow')
     }).pipe(Effect.provide(h.layer))
   })
+
+  it.effect('a worktree, a merge or a commit git refuses is a failure naming the command', () =>
+    Effect.gen(function* () {
+      const refusing = (command: string) =>
+        history((line) => (line.includes(command) ? { err: `fatal: ${command} refused`, code: 128 } : { out: 'tree' }))
+          .layer
+      const replay = Effect.flatMap(History, (it) => it.replay({ head: 'old', onto: 'base' }))
+      const join = Effect.flatMap(History, (it) => it.join({ head: 'old', other: 'base', message: ['m'] }))
+      for (const [work, command, what] of [
+        [replay, 'worktree add', 'worktree add'],
+        [join, 'merge-tree', 'merge-tree'],
+        [join, 'commit-tree', 'commit-tree'],
+      ] as const) {
+        const error = yield* Effect.flip(work).pipe(Effect.provide(refusing(command)))
+        assert.strictEqual(error.message, `git ${what} failed: fatal: ${command} refused`)
+      }
+    }),
+  )
+
+  it.effect('files in conflict are answered once each, and a push refused with no word says so', () =>
+    Effect.gen(function* () {
+      const it = yield* History
+      const joined = yield* it.join({ head: 'old', other: 'base', message: ['m'] })
+      assert.deepStrictEqual(joined, { files: ['a.txt', 'b.txt'] })
+      assert.strictEqual(yield* it.publish({ head: 'new', branch: 'candidate/4' }), 'no message')
+    }).pipe(Effect.provide(history(() => ({ out: 'tree\na.txt\na.txt\nb.txt\n', code: 1 })).layer)),
+  )
 })

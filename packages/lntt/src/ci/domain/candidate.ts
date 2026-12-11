@@ -6,11 +6,11 @@
 // Adapted from DiscenTech/pelion `scripts/ci/release-candidate.mjs`; the branch
 // prefix, base and hotfix markers come from the configuration.
 
+import * as Data from 'effect/Data'
 import * as Result from 'effect/Result'
 import { candidateNumber as numberOf } from '../../base/names.ts'
 import { matchAutomated } from '../../sync/domain/automated.ts'
 import type { CandidateConfig } from './candidate-config.ts'
-import { CiUsage } from './usage.ts'
 
 // The pull request an event is about.
 export interface PullRequest {
@@ -60,11 +60,14 @@ export interface CandidateIssue {
   isPr: boolean
 }
 
+// A --pr that is no number of a pull request: a usage error.
+export class NotPullRequestNumber extends Data.TaggedError('NotPullRequestNumber')<{ message: string }> {}
+
 // `--pr`, as given: the number of a pull request.
-export const pullRequestNumber = (pr: string): Result.Result<number, CiUsage> =>
+export const pullRequestNumber = (pr: string): Result.Result<number, NotPullRequestNumber> =>
   /^[1-9]\d*$/.test(pr)
     ? Result.succeed(Number(pr))
-    : Result.fail(new CiUsage({ message: `--pr takes a number, not ${pr}` }))
+    : Result.fail(new NotPullRequestNumber({ message: `--pr takes a number, not ${pr}` }))
 
 // The candidate number of a branch name, or null.
 export function candidateNumber(config: CandidateConfig, name: string | undefined): number | null {

@@ -335,6 +335,20 @@ describe('gh with a token, in a dry run', () => {
 })
 
 describe('isMutation', () => {
+  it.effect('a graphql call whose stdin is no JSON is sent as it is, for gh to refuse', () => {
+    const sent: { input?: string; write?: boolean }[] = []
+    const gh = Gh.over((_, options = {}) =>
+      Effect.as(
+        Effect.sync(() => sent.push(options)),
+        '',
+      ),
+    )
+    return Effect.gen(function* () {
+      yield* Effect.flatMap(Gh, (g) => g.run(['api', 'graphql', '--input', '-'], { input: 'not json' }))
+      assert.deepStrictEqual(sent, [{ input: 'not json' }])
+    }).pipe(Effect.provide(gh))
+  })
+
   it('finds a mutation among the definitions of a GraphQL document', () => {
     for (const query of [
       'mutation { a }',

@@ -55,6 +55,8 @@ describe('TriggerActions', () => {
       assert.deepStrictEqual(push, { kind: 'other', ref: 'refs/heads/main', name: 'refs/heads/main' })
       const manual = yield* (yield* trigger('{}', { eventName: 'workflow_dispatch' })).event
       assert.deepStrictEqual(manual, { kind: 'other', ref: '', name: 'workflow_dispatch' })
+      const bare = yield* (yield* trigger('{}')).event
+      assert.deepStrictEqual(bare, { kind: 'other', ref: '', name: 'without a pull request' })
       assert.strictEqual(yield* (yield* trigger(null)).event, null)
     }),
   )
@@ -68,6 +70,24 @@ describe('TriggerActions', () => {
       assert.match((yield* Effect.flip((yield* trigger('{')).event)).message, /^\/events\/e\.json: /)
       const gone = yield* trigger(null, { eventPath: '/events/none.json' })
       assert.match((yield* Effect.flip(gone.event)).message, /none\.json/)
+    }),
+  )
+
+  it.effect('a pull request event of another shape, its action missing included, is a failure naming the file', () =>
+    Effect.gen(function* () {
+      const pull = { number: 7, title: 't', body: null, base: { ref: 'main' }, head: { ref: 'x' } }
+      for (const event of [
+        { action: 'opened', pull_request: 'x' },
+        { action: 'opened', pull_request: 7 },
+        { action: 'opened', pull_request: { number: 7, title: 't', head: { ref: 'x' } } },
+        { action: 'opened', pull_request: { ...pull, number: '7' } },
+        { action: 'opened', pull_request: { ...pull, head: {} } },
+        { pull_request: pull },
+      ]) {
+        const error = yield* Effect.flip((yield* trigger(JSON.stringify(event))).event)
+        assert.strictEqual(error._tag, 'TriggerUnread')
+        assert.match(error.message, /^\/events\/e\.json: a pull request event of another shape \(.+\)$/)
+      }
     }),
   )
 

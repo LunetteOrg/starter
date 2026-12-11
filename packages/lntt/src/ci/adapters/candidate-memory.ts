@@ -9,7 +9,7 @@ import type { OpenPullRequest, PullRequest } from '../domain/candidate.ts'
 import type { ProvingJob, ProvingPullRequest, ProvingRun } from '../domain/proved.ts'
 import { CandidateBoard, CandidateBoardFailed, CandidateBoardRefused } from '../ports/candidate-board.ts'
 import { CandidateFailed, CandidateRepository } from '../ports/candidate-repository.ts'
-import { type Combined, History, HistoryFailed } from '../ports/history.ts'
+import { type CombinedHistory, History, HistoryFailed } from '../ports/history.ts'
 import { NotProved, ProvedRuns } from '../ports/proved-runs.ts'
 import { Trigger, type TriggerEvent, TriggerUnread } from '../ports/trigger.ts'
 
@@ -49,14 +49,18 @@ export interface CandidateRepositoryStart {
   behind?: Record<string, number>
   // What is refused: the message of the failure of this call, named as `asked` records it.
   refuse?: (call: string) => string | undefined
+  // Whether the writes are only recorded, as in a dry run: a pull request created has the number 0.
+  dryRun?: boolean
 }
 
 // The repository o/r; a write is in `asked` as `<what> <number>`, and applied to the state.
+// `written` has the body of each comment, by the call that wrote it.
 export function CandidateRepositoryMemory(start: CandidateRepositoryStart = {}) {
   const pullRequests = (start.pullRequests ?? []).map(memoryPullRequest)
   const issues = (start.issues ?? []).map((issue) => ({ comments: [] as string[], ...issue }))
   const branches: Record<string, string> = { main: 'main-sha', ...start.branches }
   const asked: string[] = []
+  const written: Record<string, string> = {}
   const call = <A>(what: string, answer: () => A) =>
     Effect.suspend(() => {
       asked.push(what)
@@ -68,6 +72,13 @@ export function CandidateRepositoryMemory(start: CandidateRepositoryStart = {}) 
     found === undefined
       ? Effect.fail(new CandidateFailed({ message: `${what}: not found` }))
       : call(what, () => answer(found))
+  // A write about one thing there is; in a dry run, whatever it names, nothing changes.
+  const write = <T>(what: string, found: T | undefined, apply: (one: T) => void) =>
+    start.dryRun ? call(what, () => undefined) : about(what, found, apply)
+  const comment = (what: string, found: { comments: string[] } | undefined, body: string) => {
+    written[what] = body
+    return write(what, found, (one) => void one.comments.push(body))
+  }
   const open = () => pullRequests.filter((pr) => !pr.closed && !pr.merged)
   const prOf = (number: number | '<new>') => pullRequests.find((pr) => pr.number === number)
   const issueOf = (number: number) => issues.find((issue) => issue.number === number)
@@ -130,34 +141,33 @@ export function CandidateRepositoryMemory(start: CandidateRepositoryStart = {}) 
 
       createBranch: ({ name, from }) =>
         call(`create branch ${name}`, () => {
-          branches[name] = `empty commit on ${from.sha}`
+          if (!start.dryRun) branches[name] = `empty commit on ${from.sha}`
         }),
       createPullRequest: ({ base, head, title, body }) =>
         call(`create pull request from ${head}`, () => {
+          if (start.dryRun) return 0
           const number = Math.max(0, ...pullRequests.map((pr) => pr.number), ...issues.map((i) => i.number)) + 1
           pullRequests.push(memoryPullRequest({ number, title, body, baseRef: base, headRef: head }))
           return number
         }),
       retarget: ({ number, base }) =>
-        about(`retarget ${number}`, prOf(number), (pr) => {
+        write(`retarget ${number}`, prOf(number), (pr) => {
           pr.lastBaseChange = { from: pr.baseRef, to: base }
           pr.baseRef = base
         }),
       editBody: ({ number, body }) =>
-        about(`edit ${number}`, prOf(number), (pr) => {
+        write(`edit ${number}`, prOf(number), (pr) => {
           pr.body = body
         }),
-      commentPullRequest: ({ number, body }) =>
-        about(`comment on pull request ${number}`, prOf(number), (pr) => void pr.comments.push(body)),
-      commentIssue: ({ number, body }) =>
-        about(`comment on issue ${number}`, issueOf(number), (issue) => void issue.comments.push(body)),
+      commentPullRequest: ({ number, body }) => comment(`comment on pull request ${number}`, prOf(number), body),
+      commentIssue: ({ number, body }) => comment(`comment on issue ${number}`, issueOf(number), body),
       closeIssue: ({ number }) =>
-        about(`close issue ${number}`, issueOf(number), (issue) => {
+        write(`close issue ${number}`, issueOf(number), (issue) => {
           issue.closed = true
         }),
     }),
   )
-  return { pullRequests, issues, branches, asked, layer }
+  return { pullRequests, issues, branches, asked, written, layer }
 }
 
 // The boards of the issues, by number; `refuse` names the ones the token may not write, `fail` the
@@ -193,7 +203,7 @@ export interface HistoryStart {
   commits?: string[]
   published?: Record<string, string>
   // What replaying, or joining, gives: by default a new head named after what was asked.
-  combined?: Combined
+  combined?: CombinedHistory
   // Why a publication is refused.
   refused?: string
   // The failure of bringing the branches.

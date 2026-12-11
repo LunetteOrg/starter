@@ -67,6 +67,23 @@ describe('retarget', () => {
     }),
   )
 
+  it.effect('in a dry run the candidate it would create has no number yet: every line and comment says <new>', () =>
+    Effect.gen(function* () {
+      const a = yield* opened({ repository: { pullRequests: [PR], dryRun: true } })
+      assert.deepStrictEqual(a.writes(), [
+        'create branch candidate/1',
+        'create pull request from candidate/1',
+        'comment on pull request <new>',
+        'retarget 70',
+        'comment on pull request 70',
+      ])
+      assert.strictEqual(a.repository.written['comment on pull request <new>'], RETRO)
+      assert.match(a.repository.written['comment on pull request 70'] ?? '', /candidate\/1.*#<new>/)
+      assert.include(a.lines, 'candidate: open candidate candidate/1 (#<new>).')
+      assert.strictEqual(a.pullRequest(70).baseRef, 'main')
+    }),
+  )
+
   it.effect('a prefix of release/ names the candidate a release', () =>
     Effect.gen(function* () {
       const a = yield* opened({

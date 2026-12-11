@@ -8,7 +8,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { ChildProcessSpawner } from 'effect/process'
 import { run as runProcess } from '../../platform/process.ts'
-import { type Combined, History, HistoryFailed } from '../ports/history.ts'
+import { type CombinedHistory, History, HistoryFailed } from '../ports/history.ts'
 
 const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
 
@@ -101,7 +101,8 @@ export const HistoryGit = (options: { env?: Record<string, string>; dryRun?: (li
             Effect.gen(function* () {
               const dir = yield* temporaryWorktree(head)
               const rebase = yield* git('-C', dir, ...NO_HOOKS, 'rebase', '--keep-empty', onto)
-              if (rebase.code === 0) return { head: (yield* git('-C', dir, 'rev-parse', 'HEAD')).out } as Combined
+              if (rebase.code === 0)
+                return { head: (yield* git('-C', dir, 'rev-parse', 'HEAD')).out } as CombinedHistory
               const files = lines((yield* git('-C', dir, 'diff', '--name-only', '--diff-filter=U')).out)
               yield* git('-C', dir, ...NO_HOOKS, 'rebase', '--abort')
               return files.length === 0 ? yield* failed('rebase', rebase.err) : { files }
