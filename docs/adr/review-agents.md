@@ -316,6 +316,10 @@ same way every time; the `review` skill keeps the judgement.
   whoever reads the pull request body.
 - A failed round counts toward `maxRounds`: a reviewer that keeps failing can bring a
   branch to the limit with nothing found, and the person decides there.
+- The band knows a round only from its progress file. With one that cannot be written from the
+  start it draws nothing; with one that stops taking writes it says there is no news from
+  `lntt review` and, once the process ends, that the round stopped without finishing, when it
+  may have ended well. stderr and `lntt review status` say how it went.
 - The diff travels in the prompt: a very large change may not fit an agent's context.
 - The adapters follow `claude -p` and `opencode run`, whose flags change; the tests pin
   the calls, a trial round against the real tools confirms them.
