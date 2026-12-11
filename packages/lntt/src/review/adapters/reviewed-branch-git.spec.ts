@@ -1,4 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
+import * as ConfigProvider from 'effect/ConfigProvider'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
@@ -9,7 +10,8 @@ import { parseRefs, ReviewedBranchGit } from './reviewed-branch-git.ts'
 
 const CANDIDATE = { delivery: { candidate: { prefix: 'candidate/' } } }
 
-// A clone of feat/1/x where `commits` are the refs that name one; `git` answers the rest.
+// A clone of feat/1/x where `commits` are the refs that name one; `git` answers the rest. No variable
+// is set: in Actions GITHUB_REPOSITORY names the repository, and gh is not asked for it.
 const over = (
   commits: string[],
   {
@@ -36,6 +38,7 @@ const over = (
         ProjectConfigMemory({ data, invalid }).layer,
       ),
     ),
+    Layer.merge(ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))),
   )
 
 describe('the base of the branch under review', () => {
