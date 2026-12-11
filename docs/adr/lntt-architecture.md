@@ -202,18 +202,19 @@ that moves it.
   only a result; an area's expected failure, which its handler labels with the command
   (`lntt board sync: …`), exits 1 with that message alone; the rest are
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
-- **The library is in `lib/`:** its `Promise` functions (`commitlintConfig()`, `runJobs`, …) run a
+- **The library's place is `lib/`:** its `Promise` functions (`askAll`, `runRound`) run a
   use case with its live layers, and a function whose domain form gives a `Result` throws an `Error`
-  (`reviewConfig`). No file in an area imports `lib/`. Two of its
-  modules are outside that folder: `src/index.ts` and `src/ci/index.ts`.
+  (`reviewConfig`). No file in an area imports `lib/`. Three of its
+  modules are outside that folder: its two indexes, `src/index.ts` and `src/ci/index.ts` (which holds
+  `runJobs`), and `src/commitlint.ts` (`commitlintConfig()`).
 
 ### Names
 
 An exported name says what it is read alone, in an import or a search across the package:
 `ReviewVerdict`, `ReadyVerdict`, `LockVerdict`; `AgentsFile`, `AgentProcess`, the port `Agents`.
-A short name stays inside the `domain/` file that defines it. The library's public names are a
-contract with the scripts that import them: `src/index.ts` exports an area's name under the public one
-where the two differ (`AgentReply` as `Reply`).
+A short name stays inside the `domain/` file that defines it. The one exception is the library's
+public names, a contract with the scripts that import them: `src/index.ts` exports an area's name
+under the public one where the two differ (`AgentReply` as `Reply`).
 
 ### Tests
 

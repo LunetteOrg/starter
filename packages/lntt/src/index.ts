@@ -1,5 +1,5 @@
 // The library API of @lntt/lntt: plain functions, and Promise ones for what runs on Effect, so a
-// script that imports it needs no Effect (docs/adr/effect-in-lntt.md#the-edge-the-library-and-the-plain-logic).
+// script that imports it writes no Effect (docs/adr/effect-in-lntt.md#the-edge-the-library-and-the-plain-logic).
 
 import type { Refs, RefsRun } from './refs/domain/refs.ts'
 

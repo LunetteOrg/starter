@@ -427,6 +427,8 @@ describe('lntt review, a round', () => {
       assert.strictEqual(round.code, 1)
       assert.match(round.err, /^lntt review: error: agents\/review\/reply\.md cannot be read$/m)
       assert.deepStrictEqual(w.agent.calls, [])
+      assert.strictEqual(w.locked(), false)
+      assert.strictEqual(w.hasState(), false)
       w.project.texts = TEMPLATES
       yield* w.round()
       const calls = w.agent.calls.length

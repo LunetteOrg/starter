@@ -44,7 +44,8 @@ imports is on `Promise` (below).
   it imports.
 - **What every command loads, or what a caller needs without Effect, stays in a module
   that imports none** (`exit.ts`, `src/review/adapters/agent-env.ts`); a command on Effect loads
-  its Effect modules when it runs.
+  its Effect modules when it runs. The library's index is not such a module
+  ([what it loads](#the-edge-the-library-and-the-plain-logic)).
 - **Modules are imported by path** (`effect/Effect`, `effect/Layer`), never from the
   `effect` index. Measured on 2026-11-11 with `effect` 4.1.4, node 24.22.1, median of 21
   fresh processes: the eight modules a command uses load in 23 ms, the index in 84 ms.
