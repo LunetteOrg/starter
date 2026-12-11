@@ -7,13 +7,13 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import { FsLive } from '../platform/fs.ts'
 import { AgentsSpawn, type Spawn } from '../review/adapters/agents-spawn.ts'
+import { PromptTextsPackage } from '../review/adapters/prompt-texts-package.ts'
 import { askAll } from '../review/app/ask-agents.ts'
 import { runRound } from '../review/app/run-round.ts'
 import type { AgentAnswer, AgentProgress, AgentQuestion } from '../review/domain/agent.ts'
 import type { ReviewConfig } from '../review/domain/config.ts'
 import type { RoundResult } from '../review/domain/round.ts'
 import type { CheckedFinding } from '../review/domain/verdict.ts'
-import { PromptTextsLive } from '../review/live.ts'
 import { PromptTexts } from '../review/ports/prompt-texts.ts'
 import type { Ask, AskOptions, RoundInput } from './review.ts'
 
@@ -66,5 +66,5 @@ export function runRoundWith(
       open,
     )
   })
-  return Effect.runPromise(round.pipe(Effect.provide(Layer.merge(FsLive, PromptTextsLive))))
+  return Effect.runPromise(round.pipe(Effect.provide(PromptTextsPackage.pipe(Layer.provideMerge(FsLive)))))
 }

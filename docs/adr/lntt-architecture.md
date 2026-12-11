@@ -11,28 +11,22 @@ tags: [lntt, effect, architecture, hexagonal, ports, adapters, cli, tests]
 `@lntt/lntt` runs on Effect ([effect-in-lntt](./effect-in-lntt.md)), and its services already
 have live and in-memory layers. What the code does not have is one place for each concern:
 
-- **One command is spread across unrelated files.** A review is `review-cli.ts` (arguments),
-  `review-store.ts` (its state) and the modules of `review/`, some in the folders of the shape
-  below and some beside them.
+- **The parts of one command have no place of their own.** Its arguments, its state, its rules
+  and what it asks of the machine are told apart by reading the files, not by where they are.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
   with the operations of several commands and a generic `graphql(query, vars)`: a command that
   sends GraphQL strings through it has specs that answer GraphQL, and a board on GitLab would
   change the program. A use case that calls `Git`'s commands directly is git's by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends `lntt review` to a parser of its own,
-  with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review/command.ts`, `platform/gh.ts`).
+- **Files that hold several roles** (`platform/gh.ts`).
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
 another way of isolating work, the history kept elsewhere until it is published.
 
-The code takes this shape one area at a time. Until an area has moved, what
-[lntt-command](./lntt-command.md#decision) says of the entry point, the parsers and `--query`,
-what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`),
-the edge, the library and the test levels describe its code; each passage is rewritten in the
-change that moves the code it describes.
+Every command's area has this shape. `packages/lntt/src/base/` (the branch names and the base of a
+branch) and `packages/lntt/src/host.ts` do not.
 
 ## Decision
 
@@ -95,9 +89,7 @@ src/
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
-nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
-`live.ts`, the area's adapters already put together (`lntt review` the mailbox, the
-worktree's lock and the areas of `lntt check` its lenses are named after).
+nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
@@ -270,8 +262,7 @@ test and their harness.
   layer says nothing about which port a program reaches or which technology an adapter wraps.
 - **Ports shaped by the technology** (`Gh.graphql`, `Git` commands). They tie each use case to
   GitHub and git, which the goals of `lntt` allow to change.
-- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads (what
-  [lntt-command](./lntt-command.md#decision) describes today). It saves some tens of
+- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves some tens of
   milliseconds at start, and keeps a parser, help text and error handling per group to
   maintain by hand.
 - **`--json` and `--query` as global flags of `lntt`.** A flag of the root command is written

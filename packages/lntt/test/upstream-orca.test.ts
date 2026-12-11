@@ -7,7 +7,8 @@ import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SpawnerLive } from '../src/platform/process.ts'
-import { HostEnv, orcaSubagents, subagentEvent } from '../src/review/orca.ts'
+import { SubagentsOrca, subagentEvent } from '../src/review/adapters/subagents-orca.ts'
+import { Subagents } from '../src/review/ports/subagents.ts'
 import { startOrca } from '../src/worktree/adapters/host-steps.ts'
 import type { Start } from '../src/worktree/domain/start.ts'
 import {
@@ -220,8 +221,8 @@ describe('Orca headless', () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const subagents = yield* orcaSubagents(repo)
-          assert.ok(subagents, 'orcaSubagents finds the script and the variables')
+          const subagents = yield* (yield* Subagents).open(repo)
+          assert.ok(subagents, 'SubagentsOrca finds the script and the variables')
           subagents.start('upstream-1', 'upstream check')
           // Orca lists the subagent under the pane that sent it.
           const seen = yield* Effect.promise(() =>
@@ -237,7 +238,7 @@ describe('Orca headless', () => {
           )
           assert.equal(seen.agentType, 'upstream check')
         }),
-      ).pipe(Effect.provideService(HostEnv, env), Effect.provide(Layer.mergeAll(NodeFileSystem.layer, SpawnerLive))),
+      ).pipe(Effect.provide(SubagentsOrca(env).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, SpawnerLive))))),
     )
   })
 })
