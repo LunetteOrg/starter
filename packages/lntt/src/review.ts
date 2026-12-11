@@ -7,9 +7,13 @@
 import { matchesGlob } from './check/domain/glob.ts'
 import type { Phase } from './config/domain/project.ts'
 import type { HeadlessAgent as Agent, Answer, Question } from './headless.ts'
+import { isPreexisting } from './review/findings.ts'
+
+// When a round is clean, with the other rules of how a finding ends.
+export { roundClean } from './review/findings.ts'
 
 export type Severity = 'blocker' | 'warning' | 'note'
-const SEVERITIES: Severity[] = ['blocker', 'warning', 'note']
+export const SEVERITIES: Severity[] = ['blocker', 'warning', 'note']
 
 export interface Lens {
   with: Agent[]
@@ -31,7 +35,8 @@ export interface ReviewConfig {
   roundTimeoutMinutes: number
   // The rounds a branch may take before lntt review stops and the person decides.
   maxRounds: number
-  // The rounds in which a warning blocks; from the next one only a blocker does.
+  // The rounds in which a warning blocks: the author's word alone does not end it. From the next
+  // one only a blocker does.
   warningRounds: number
 }
 
@@ -265,6 +270,8 @@ export interface Found extends Finding {
   foundBy: FoundBy[]
   // What its line reads on the head, from lntt check cite; null for a file without a line.
   cited?: string | null
+  // The head of the round that found it; absent in a state written before it was kept.
+  head?: string
 }
 
 export interface Reviewed {
@@ -354,6 +361,9 @@ export interface ReviewState {
   result: RoundResult
   // Rounds a person allowed on this branch past delivery.review.maxRounds.
   allowed?: number
+  // The commit of the last fix the author declared (lntt review reply --fixed) that no round has
+  // read: while it is there the branch is not clean.
+  unread?: string
   // What each round of the branch cost, in order: one entry per round that read files.
   rounds?: RoundCost[]
 }
@@ -495,12 +505,13 @@ export function reviewedAfter(result: RoundResult, previous: string | null, head
   return result.failed.length > 0 || result.partial.length > 0 ? previous : head
 }
 
-// A finding the branch is done with, in the ledger lntt review keeps next to its state:
-// fixed (a finding carried from an earlier round that the verifiers refuted on a later
-// head), refuted (with the proof), accepted open (with the reason: a note, or a warning
-// past delivery.review.warningRounds), or pre-existing (on a line the change did not
-// touch: listed for the person). Every round's reviewers read it, its verifiers all but
-// the pre-existing entries.
+// A finding in the ledger lntt review keeps next to the branch's state, with how it ended: fixed
+// (a finding carried from an earlier round that the verifiers refuted on a later head, or one the
+// author declared fixed), refuted (with the proof; with the reason too when its reviewers withdrew
+// it), dropped (with the reason) or followed up by an issue. A pre-existing finding (on a line the
+// change did not touch) enters as the round finds it and stays open until one of those replaces its
+// entry. `accepted` is what an older lntt wrote for a note or a warning left open: still open. Every
+// round's reviewers read the ledger, its verifiers all but the pre-existing entries.
 export interface Closed {
   id: string
   round: number
@@ -510,11 +521,19 @@ export interface Closed {
   what: string
   // What its line read when it was closed: while it reads the same, the finding is closed.
   cited: string | null
-  outcome: 'fixed' | 'refuted' | 'accepted' | 'pre-existing'
-  // fixed: the head the verifiers read; refuted: the proof; accepted, pre-existing: the reason.
+  outcome: 'fixed' | 'refuted' | 'dropped' | 'followed-up' | 'pre-existing' | 'accepted'
+  // fixed: the commit that fixes it, or the head the verifiers read; refuted: the proof; dropped,
+  // pre-existing, accepted and withdrawn by its reviewers: the reason; followed up: the issue.
   commit?: string
   proof?: string
   reason?: string
+  issue?: number
+  // A person decided it, not the author alone.
+  decided?: true
+  // It was found pre-existing, however it ended.
+  preexisting?: true
+  // The head of the round that found it, on an entry still open.
+  head?: string
 }
 
 export interface Ledger {
@@ -538,6 +557,7 @@ export function closedEntry(
     cited: typeof f.cited === 'string' ? f.cited : null,
     outcome,
     ...why,
+    ...(outcome === 'pre-existing' && f.head !== undefined ? { head: f.head } : {}),
   }
 }
 
@@ -545,13 +565,11 @@ function proofText(f: Checked): string {
   return f.proofs.map((p) => `${p.by}: ${p.proof}`).join('; ')
 }
 
-// What a round closes, after the ledger it read: its refuted findings (fixed when carried
-// from an earlier round), its notes, and past delivery.review.warningRounds its confirmed
-// warnings, which go in the pull request as open items; an undecided or unverified one
-// stays carried, to be verified again. Its pre-existing findings are closed as they are
-// found. Withdrawn findings are closed by the reply. The caller closes only a round with
-// no failure: what a failed round found is read again.
-export function closeRound(ledger: Closed[], result: RoundResult, open: Checked[], warningRounds: number): Closed[] {
+// What a round adds to the ledger it read: its refuted findings (fixed when carried from an
+// earlier round), and its pre-existing ones, open until a reply ends them. Every other finding stays
+// open in the state, and ends by a later round or by a reply (src/review/findings.ts). The caller
+// closes only a round with no failure: what a failed round found is read again.
+export function closeRound(ledger: Closed[], result: RoundResult, open: Checked[]): Closed[] {
   const known = new Set(ledger.map((c) => c.id))
   const carried = new Set(open.map((f) => f.id))
   const closed: Closed[] = []
@@ -563,15 +581,6 @@ export function closeRound(ledger: Closed[], result: RoundResult, open: Checked[
         : closedEntry(f, result.round, 'refuted', { proof: proofText(f) }),
     )
   }
-  for (const f of result.findings) {
-    if (known.has(f.id) || f.verdict === 'withdrawn') continue
-    if (f.severity === 'note') {
-      closed.push(closedEntry(f, result.round, 'accepted', { reason: 'a note: reported once, it does not block' }))
-    } else if (f.severity === 'warning' && f.verdict === 'confirmed' && result.round > warningRounds) {
-      const reason = `a warning past round ${warningRounds}: an open item of the pull request`
-      closed.push(closedEntry(f, result.round, 'accepted', { reason }))
-    }
-  }
   for (const f of result.preexisting ?? []) {
     if (known.has(f.id)) continue
     closed.push(closedEntry(f, result.round, 'pre-existing', { reason: PREEXISTING }))
@@ -579,7 +588,7 @@ export function closeRound(ledger: Closed[], result: RoundResult, open: Checked[
   return [...ledger, ...closed]
 }
 
-const PREEXISTING = 'on a line the change did not touch: listed for the person'
+const PREEXISTING = 'on a line the change did not touch'
 
 // The closed finding a fresh one repeats: the same place, a line that reads as it did
 // when it was closed, a severity no higher. By place, not by wording: a reviewer words
@@ -592,7 +601,7 @@ export function repeats(f: Found, ledger: Closed[]): Closed | undefined {
   return ledger.find(
     (c) =>
       c.outcome !== 'fixed' &&
-      (c.outcome !== 'pre-existing' || f.preexisting === true) &&
+      (!isPreexisting(c) || f.preexisting === true) &&
       c.path === f.path &&
       c.line === f.line &&
       c.cited === f.cited &&
@@ -606,9 +615,13 @@ function closedLine(c: Closed): string {
       ? `fixed on ${c.commit}`
       : c.outcome === 'refuted'
         ? `refuted: ${c.proof}`
-        : c.outcome === 'pre-existing'
-          ? `pre-existing: ${c.reason}; reported again only if the change now contradicts it`
-          : `accepted open: ${c.reason}`
+        : c.outcome === 'dropped'
+          ? `dropped: ${c.reason}`
+          : c.outcome === 'followed-up'
+            ? `followed up by issue #${c.issue}`
+            : c.outcome === 'pre-existing'
+              ? `pre-existing: ${c.reason}; reported again only if the change now contradicts it`
+              : `known and open: ${c.reason}`
   return `- ${c.id} (${c.severity}) \`${anchorOf(c)}\` — ${c.what} — ${why}`
 }
 
@@ -631,7 +644,7 @@ function closedSection(ledger: Closed[] | undefined, files: string[]): string {
 // The verifier reads what was closed on the finding's file only, the pre-existing entries
 // left out: a finding they reach is one the reviewer says the change now contradicts.
 function closedForVerifier(found: Found, ledger: Closed[] | undefined): string {
-  const mine = (ledger ?? []).filter((c) => c.path !== null && c.path === found.path && c.outcome !== 'pre-existing')
+  const mine = (ledger ?? []).filter((c) => c.path !== null && c.path === found.path && !isPreexisting(c))
   if (mine.length === 0) return ''
   return [
     'Findings this branch already closed on that file. One that the finding repeats on code',
@@ -802,10 +815,9 @@ export interface RoundResult {
   // not by wording: the author reads each against `closedWhat`.
   closed: (Found & { closedBy: string; closedWhat: string })[]
   // Fresh findings marked pre-existing, on a line the branch did not write: never
-  // verified, never blocking, closed in the ledger as they are found and listed for the
-  // person, who decides at the squash whether each becomes an issue.
+  // verified, never blocking, in the ledger as they are found and open until a reply ends them.
   preexisting: Found[]
-  // The severities that keep the round from being clean: a warning blocks up to
+  // The severities the author's word alone does not end (src/review/findings.ts): a warning up to
   // delivery.review.warningRounds, a blocker always.
   blocking: Severity[]
   cost: number | null
@@ -815,17 +827,6 @@ export interface RoundResult {
   // answer reports neither.
   noTokens: string[]
   noUsd: string[]
-}
-
-// Notes are reported, never blocking: a round is clean when no finding at a blocking
-// severity is left open and no reviewer or verifier failed.
-export function roundClean(result: RoundResult): boolean {
-  const blocking = result.blocking ?? ['blocker', 'warning']
-  return (
-    result.findings.every((f) => !blocking.includes(f.severity) || f.verdict === 'withdrawn') &&
-    result.failed.length === 0 &&
-    result.partial.length === 0
-  )
 }
 
 export type Ask = (questions: Question[]) => Promise<Answer[]>

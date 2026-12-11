@@ -43,12 +43,10 @@ stops at the draft pull request.
    of the conversation that wrote the change, each lens on the agents and models of
    `delivery.review`; verifiers try to refute every blocker and warning; later rounds
    read only the new commits, with the findings the branch already closed. The branch
-   reaches GitHub when a round is clean: nothing left at a blocking severity, warnings
-   included only in the first `delivery.review.warningRounds` rounds, after which the
-   warnings left go in the pull request as open items. Every push is a full run. A
+   reaches GitHub when `lntt review status` is clean: every finding fixed, dropped with a
+   reason, or followed up by an issue the person confirmed. Every push is a full run. A
    branch takes at most `delivery.review.maxRounds` rounds; at the limit the person
-   decides on what is still open: the pull request as it is, more rounds for that
-   branch, or an issue
+   decides: more rounds for that branch, or how each open finding ends
    ([review agents](../adr/review-agents.md)). The tests run once per pull request, in
    `pnpm ci:local` (below) and in the CI, never in a round
    ([test checks](../adr/test-checks.md#decision)).
@@ -85,11 +83,10 @@ and is written in `delivery.pullRequest.language`:
 - **Why** and **What changes**: what a reviewer cannot see in the diff.
 - **Definition of done**: the issue's entries, each checked, or left open with the
   reason.
-- **Review**: the rounds of `lntt review`, what each found and how it ended, and the
-  findings left open.
-- **Pre-existing findings**: what `lntt review` lists as pre-existing, on lines the
-  change did not touch, each with its id, `path:line` and sentence. They do not block;
-  at the squash the person decides, one by one, whether each becomes an issue.
+- **Review**: the rounds of `lntt review`, and what each found.
+- **Findings**: the lines `lntt review status --body` prints, one per finding dropped,
+  withdrawn, followed up by an issue or pre-existing, each with how it ended. `lntt check
+  body` fails on one that does not say it, as on the `open` of a finding left open.
 - **Checks**: `pnpm ci:local` on the commit pushed, with its outcome.
 - **The retrospective block**: the labels of `delivery.pullRequest.retrospective`
   between `<!-- retro:start -->` and `<!-- retro:end -->`, each with a value or the
@@ -284,7 +281,7 @@ got no run of any workflow for forty minutes). A pull request whose `opened` and
   answer from a terminal.
 - **Required, where the plan has rulesets.** `main`'s ruleset (*main: rebase merge
   only*) requires both `candidate guard` and `ci`, each from GitHub Actions
-  (integration id 15368), so a red CI does not merge either:
+  (integration id 15368, the `id` of `gh api apps/github-actions` on 2026-12-10), so a red CI does not merge either:
 
   ```json
   {

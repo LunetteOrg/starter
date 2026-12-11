@@ -13,6 +13,7 @@ import {
   type Severity,
 } from '../review.ts'
 import { TEMPLATES } from '../testing/templates.ts'
+import { endings, openFindings } from './findings.ts'
 import { type Ask, runRound } from './round.ts'
 
 // The round on Effect: its asks, its brief and its cited lines are Effects, as the command
@@ -450,7 +451,7 @@ describe('what the first real round taught', () => {
     }),
   )
 
-  it.effect('notes do not block a clean round; blockers and warnings do', () =>
+  it.effect('a finding of any severity keeps the round from being clean', () =>
     Effect.gen(function* () {
       const notes = yield* runRound(
         one,
@@ -458,7 +459,7 @@ describe('what the first real round taught', () => {
         ask(() => '- [note] a.ts:1 — wording — reword'),
       )
       assert.strictEqual(notes.findings.length, 1)
-      assert.strictEqual(roundClean(notes), true)
+      assert.strictEqual(roundClean(notes), false)
       const warning = yield* runRound(
         one,
         input,
@@ -508,7 +509,7 @@ describe('what the first real round taught', () => {
     }),
   )
 
-  it.effect('notes are not carried to the next round; the others are, until withdrawn', () =>
+  it.effect('every open finding is carried to the next round until withdrawn, a note with no verifier', () =>
     Effect.gen(function* () {
       const carried = (id: string, severity: Severity, verdict: Checked['verdict']): Checked => ({
         id,
@@ -535,6 +536,7 @@ describe('what the first real round taught', () => {
       assert.deepStrictEqual(
         result.findings.map((f) => [f.id, f.verdict]),
         [
+          ['f1', 'unverified'],
           ['f3', 'confirmed'],
           ['f4', 'unverified'],
         ],
@@ -786,7 +788,7 @@ describe('what the branch already closed, and the rounds where a warning blocks'
       const lines = { 3: 'const x = a ?? b' }
       const one = asker('- [warning] a.ts:3 — x may be null — guard it', () => 'refuted\na.ts:2 sets a')
       const first = yield* runRound(config, input(1, lines), one.ask)
-      const ledger = closeRound([], first, [], config.warningRounds)
+      const ledger = closeRound([], first, [])
       assert.deepStrictEqual(
         ledger.map((c) => [c.id, c.outcome, c.cited, c.proof]),
         [['f1', 'refuted', 'const x = a ?? b', 'claude sonnet: a.ts:2 sets a']],
@@ -892,16 +894,14 @@ describe('what the branch already closed, and the rounds where a warning blocks'
   it.effect('a repeat at a higher severity than the closed finding is a new finding', () =>
     Effect.gen(function* () {
       const lines = { 3: 'same' }
-      const ledger = closeRound(
-        [],
-        yield* runRound(config, input(1, lines), asker('- [note] a.ts:3 — n — a', () => '').ask),
-        [],
-        2,
-      )
-      assert.deepStrictEqual(
-        ledger.map((c) => [c.outcome, c.reason]),
-        [['accepted', 'a note: reported once, it does not block']],
-      )
+      const first = yield* runRound(config, input(1, lines), asker('- [note] a.ts:3 — n — a', () => '').ask)
+      const [note] = openFindings(first, [])
+      assert.ok(note)
+      const ledger = endings([], note, 1, { outcome: 'dropped', reason: 'it is the point' })
+      const same = asker('- [note] a.ts:3 — n — a', () => '')
+      const repeated = yield* runRound(config, { ...input(2, lines), closed: ledger }, same.ask, first.findings)
+      assert.deepStrictEqual([repeated.findings, repeated.closed.map((f) => f.closedBy)], [[], ['f1']])
+      assert.match(same.prompts[0] as string, /- f1 \(note\) `a\.ts:3` — n — dropped: it is the point/)
       const again = yield* runRound(
         config,
         { ...input(2, lines), closed: ledger },
@@ -963,13 +963,53 @@ describe('what the branch already closed, and the rounds where a warning blocks'
         first.findings,
       )
       assert.deepStrictEqual(
-        closeRound([], second, first.findings, 2).map((c) => [c.id, c.outcome, c.commit]),
+        closeRound([], second, first.findings).map((c) => [c.id, c.outcome, c.commit]),
         [['f1', 'fixed', 'h2']],
       )
     }),
   )
 
-  it.effect('past warningRounds only a blocker blocks; the warning is accepted open and not carried', () =>
+  it.effect('a note stays open from round to round, and no verifier is asked of it', () =>
+    Effect.gen(function* () {
+      const lines = { 3: 'x', 5: 'y' }
+      const first = yield* runRound(config, input(1, lines), asker('- [note] a.ts:3 — n — a', () => '').ask)
+      assert.deepStrictEqual(closeRound([], first, []), [], 'the ledger ends no finding left open')
+      const { ask, prompts } = asker('- [note] a.ts:5 — m — a', () => 'refuted\nno')
+      const second = yield* runRound(config, input(2, lines), ask, first.findings)
+      assert.strictEqual(prompts.length, 1)
+      assert.deepStrictEqual(
+        second.findings.map((f) => [f.id, f.severity, f.verdict, f.head]),
+        [
+          ['f1', 'note', 'unverified', 'h1'],
+          ['f2', 'note', 'unverified', 'h2'],
+        ],
+      )
+    }),
+  )
+
+  it.effect('a worse finding at the place of an open note raises it, and goes to the verifiers', () =>
+    Effect.gen(function* () {
+      const lines = { 3: 'x' }
+      const first = yield* runRound(config, input(1, lines), asker('- [note] a.ts:3 — n — a', () => '').ask)
+      const { ask, prompts } = asker('- [blocker] a.ts:3 — it drops data — keep it', () => 'confirmed\ny')
+      const second = yield* runRound(config, input(2, lines), ask, first.findings)
+      assert.deepStrictEqual(
+        second.findings.map((f) => [f.id, f.severity, f.what, f.action, f.verdict]),
+        [['f1', 'blocker', 'it drops data', 'keep it', 'confirmed']],
+      )
+      assert.match(prompts[1] as string, /it drops data/)
+
+      const lesser = asker('- [note] a.ts:3 — n — a', () => 'confirmed\ny')
+      const third = yield* runRound(config, input(3, lines), lesser.ask, second.findings)
+      assert.deepStrictEqual(
+        third.findings.map((f) => [f.id, f.severity, f.what]),
+        [['f1', 'blocker', 'it drops data']],
+        'a lesser one changes nothing',
+      )
+    }),
+  )
+
+  it.effect('past warningRounds only a blocker blocks; the warning stays open and is verified again', () =>
     Effect.gen(function* () {
       const lines = { 3: 'w', 4: 'b' }
       const third = yield* runRound(
@@ -978,27 +1018,14 @@ describe('what the branch already closed, and the rounds where a warning blocks'
         asker('- [warning] a.ts:3 — w — a', () => 'confirmed\ny').ask,
       )
       assert.deepStrictEqual(third.blocking, ['blocker'])
-      assert.strictEqual(roundClean(third), true, 'a confirmed warning past round 2')
-      const ledger = closeRound([], third, [], 2)
-      assert.deepStrictEqual(
-        ledger.map((c) => [c.id, c.outcome, c.reason]),
-        [['f1', 'accepted', 'a warning past round 2: an open item of the pull request']],
-      )
+      assert.strictEqual(roundClean(third), false, 'a confirmed warning past round 2 is open')
+      assert.deepStrictEqual(closeRound([], third, []), [])
       const { ask, prompts } = asker('no findings', () => 'confirmed\ny')
-      const fourth = yield* runRound(config, { ...input(4, lines), closed: ledger }, ask, third.findings)
-      assert.strictEqual(prompts.length, 1, 'the accepted warning goes to no verifier')
-      assert.deepStrictEqual(fourth.findings, [])
-
-      const undecided = yield* runRound(
-        config,
-        input(3, lines),
-        asker('- [warning] a.ts:3 — w — a', () => 'undecided\n?').ask,
-      )
-      assert.strictEqual(roundClean(undecided), true)
+      const fourth = yield* runRound(config, input(4, lines), ask, third.findings)
+      assert.strictEqual(prompts.length, 2, 'the reviewer, then the verifier of the warning')
       assert.deepStrictEqual(
-        closeRound([], undecided, [], 2),
-        [],
-        'an undecided warning stays carried, to be verified again',
+        fourth.findings.map((f) => [f.id, f.verdict]),
+        [['f1', 'confirmed']],
       )
 
       const empty = yield* runRound(config, { ...input(3, lines), files: [] }, asker('', () => '').ask, [])
@@ -1017,7 +1044,7 @@ describe('what the branch already closed, and the rounds where a warning blocks'
       )
       assert.deepStrictEqual(second.blocking, ['blocker', 'warning'])
       assert.strictEqual(roundClean(second), false)
-      assert.deepStrictEqual(closeRound([], second, [], 2), [], 'a warning up to round 2 stays open')
+      assert.deepStrictEqual(closeRound([], second, []), [], 'a warning up to round 2 stays open')
     }),
   )
 
@@ -1129,7 +1156,7 @@ describe('a pre-existing finding', () => {
     return { ask, prompts }
   }
 
-  it.effect('on an untouched line it goes to no verifier, never blocks, and the round is clean', () =>
+  it.effect('on an untouched line it goes to no verifier, and is open', () =>
     Effect.gen(function* () {
       const { ask, prompts } = asker('- [blocker] [pre-existing] a.ts:9 — old — a')
       const result = yield* runRound(config, input(1, { 9: 'old line' }, [1]), ask)
@@ -1139,7 +1166,7 @@ describe('a pre-existing finding', () => {
         result.preexisting.map((f) => [f.id, f.severity, f.path, f.line, f.cited]),
         [['f1', 'blocker', 'a.ts', 9, 'old line']],
       )
-      assert.strictEqual(roundClean(result), true)
+      assert.strictEqual(roundClean(result), false)
       assert.match(prompts[0] as string, /\[pre-existing\]/, 'the reviewers are told how to mark one')
     }),
   )
@@ -1210,12 +1237,12 @@ describe('a pre-existing finding', () => {
         input(1, lines, [1]),
         asker('- [warning] [pre-existing] a.ts:9 — old — a').ask,
       )
-      const ledger = closeRound([], first, [], config.warningRounds)
+      const ledger = closeRound([], first, [])
       assert.deepStrictEqual(
         ledger.map((c) => [c.id, c.outcome, c.cited, c.reason]),
-        [['f1', 'pre-existing', 'old line', 'on a line the change did not touch: listed for the person']],
+        [['f1', 'pre-existing', 'old line', 'on a line the change did not touch']],
       )
-      assert.deepStrictEqual(closeRound(ledger, first, [], 2), ledger, 'closed once')
+      assert.deepStrictEqual(closeRound(ledger, first, []), ledger, 'closed once')
 
       const again = asker('- [warning] [pre-existing] a.ts:9 — stale — a')
       const second = yield* runRound(config, { ...input(2, lines, [1]), closed: ledger }, again.ask, first.findings)
@@ -1226,8 +1253,8 @@ describe('a pre-existing finding', () => {
         second.closed.map((f) => [f.id, f.closedBy]),
         [['f2', 'f1']],
       )
-      assert.deepStrictEqual(closeRound(ledger, second, [], 2), ledger)
-      assert.strictEqual(roundClean(second), true)
+      assert.deepStrictEqual(closeRound(ledger, second, []), ledger)
+      assert.strictEqual(roundClean(second, ledger), false, 'open until a reply ends it')
 
       const contradicted = asker('- [warning] a.ts:9 — now contradicted — fix')
       const third = yield* runRound(config, { ...input(2, lines, [1]), closed: ledger }, contradicted.ask)

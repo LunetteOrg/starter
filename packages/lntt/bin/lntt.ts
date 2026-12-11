@@ -57,7 +57,8 @@
 //     tests rules             the patterns tests.rules forbids in tests
 //     body [--pr <n> | -]     the retrospective block of a pull request body (default: the
 //                             current branch's, with gh; -: stdin): FAIL for a missing block, a
-//                             missing, repeated or empty label; alone, lntt check does not run it
+//                             missing, repeated or empty label, and for a review finding
+//                             listed with no end (fixed, dropped: <reason>, followed up: #<n>); alone, lntt check does not run it
 //     body template           the pull request template holds the block lntt pr block prints
 //   lntt check cite <path:line>...
 //                             what is on those lines; FAIL for a line or file that does not exist
@@ -85,18 +86,25 @@
 //                             one review round on the current branch: the lenses and agents of
 //                             delivery.review, headless and read-only, then verifiers that try to
 //                             refute each blocker and warning; a summary on stdout, exit 1 with
-//                             findings, exit 3 past delivery.review.maxRounds (the round does not
+//                             a finding open at any severity, exit 3 past delivery.review.maxRounds (the round does not
 //                             start)
 //   lntt review reply <finding> <answer>
-//                             the author's answer, to the sessions of the reviewers who found it
+//                             on a blocking finding, the author's answer to the sessions of the
+//                             reviewers who found it; on any other, the reason it is dropped
+//   lntt review reply <finding> --fixed | --issue <n> | --decided <reason>
+//                             --fixed: ends a finding that does not block, at the current head,
+//                             which a round must read; --issue: followed up by that issue;
+//                             --decided: dropped by a person's decision. On a blocking finding
+//                             --issue and --decided are the person's to say
 //   lntt review allow <rounds>
 //                             more rounds for the current branch, past delivery.review.maxRounds
-//   lntt review status [--json] [--query <jq>] [--clear]
+//   lntt review status [--json] [--query <jq>] [--body | --clear]
 //                             the worktree's review state: each level folded and a summary, the
 //                             whole with --json, a part with a jq expression on that document;
 //                             exit 0 clean, 1 to act on, 3 at the limit, 4 no round on this branch,
 //                             2 a jq failure.
-//                             --clear removes another or a merged branch's state, ledger, progress
+//                             --body prints the findings the pull request body lists, each with
+//                             how it ended; --clear removes another or a merged branch's state, ledger, progress
 //   lntt review cost [--json] [--query <jq>]
 //                             what the current branch's rounds cost, from its review state: the
 //                             line of the pull request's Review cost, or each round and the total

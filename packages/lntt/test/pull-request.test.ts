@@ -65,17 +65,26 @@ describe('lntt check body', () => {
       '<!-- retro:start -->\n- **Friction:** none\n- **Review cost:** 1 round, 0.4M tokens, $0.52\n<!-- retro:end -->'
     const pass = lntt(['check', 'body', '-', '--json'], filled)
     assert.equal(pass.status, 0, pass.stderr)
-    assert.deepEqual(JSON.parse(pass.stdout), {
-      area: 'body',
-      check: 'retrospective',
-      status: 'PASS',
-      path: null,
-      line: null,
-      message: 'stdin: every retrospective label is filled',
-    })
+    const passed = { area: 'body', status: 'PASS', path: null, line: null }
+    assert.deepEqual(
+      pass.stdout
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l)),
+      [
+        { ...passed, check: 'retrospective', message: 'stdin: every retrospective label is filled' },
+        { ...passed, check: 'findings', message: 'stdin: no review finding is listed open' },
+      ],
+    )
     const r = lntt(['check', 'body', '-', '--json'], '<!-- retro:start -->\n- **Friction:** none\n<!-- retro:end -->')
     assert.equal(r.status, 1)
-    assert.equal(JSON.parse(r.stdout).message, 'stdin: retrospective: no "Review cost" line in the block')
+    assert.equal(
+      JSON.parse(r.stdout.split('\n')[0] as string).message,
+      'stdin: retrospective: no "Review cost" line in the block',
+    )
+    const open = lntt(['check', 'body', '-'], `- f2 [note] \`a.ts:1\` — w — open\n\n${filled}`)
+    assert.equal(open.status, 1)
+    assert.match(open.stdout, /FAIL +body\/findings — stdin: f2 is listed with no end: /)
   })
 
   test("--pr reads that pull request with gh; with neither, the current branch's", () => {

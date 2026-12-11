@@ -1,7 +1,8 @@
 # Architecture Decision Records — the Lunette starter
 
 Decisions about the **templates system** — `@lntt/create` and how templates are
-defined, organized, and scaffolded. A single template's *own* application
+defined, organized, and scaffolded — and about **`@lntt/lntt`**, the command and the
+agent layer every project gets. A single template's *own* application
 architecture is recorded inside that template (e.g.
 `packages/create/templates/react-router/docs/adr/`), not here. The rules for
 writing a record are the `decisions` skill's; what is particular to this repo is in

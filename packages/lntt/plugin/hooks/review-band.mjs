@@ -124,7 +124,7 @@ export function bandLines(view, now, alive) {
   if (view.done) {
     const d = view.done
     if (now - d.t > LINGER_MS) return null
-    const what = d.clean ? 'clean' : `${d.findings ?? 0} findings, ${d.failed ?? 0} failed`
+    const what = d.clean ? 'clean' : `${d.open ?? d.findings ?? 0} findings, ${d.failed ?? 0} failed`
     const tone = d.clean ? 'ok' : d.failed ? 'error' : 'strong'
     return [{ text: `lntt review · round ${d.round} done · ${what} · ${d.refuted ?? 0} refuted · ${tokens(d.tokens ?? 0)}`, tone }]
   }

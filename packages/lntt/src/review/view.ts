@@ -3,15 +3,8 @@
 // allow) share it.
 
 import { type HeadlessAgent as Agent, providerOf } from '../headless.ts'
-import {
-  type Checked,
-  type Closed,
-  formatTokens,
-  type Ledger,
-  type ReviewState,
-  roundClean,
-  touchedLines,
-} from '../review.ts'
+import { type Closed, formatTokens, type Ledger, type ReviewState, roundClean, touchedLines } from '../review.ts'
+import { isBlocking, isEnded, isPreexisting, type Open, openFindings } from './findings.ts'
 
 // The closed findings of a ledger as it was read: none when it names another branch or is not one.
 export function closedIn(ledger: Partial<Ledger> | null, branch: string): Closed[] {
@@ -92,19 +85,21 @@ export function stateView(state: ReviewState, maxRounds: number, closed: Closed[
   const { result } = state
   const allowed = state.allowed ?? 0
   const limit = maxRounds + allowed
-  const clean = roundClean(result)
+  // A fix the author declared counts once a round has read its commit.
+  const clean = roundClean(result, closed) && state.unread === undefined
   return {
     allowed,
     limit,
     clean,
     atLimit: state.round >= limit && !clean,
-    open: result.findings.filter((f) => f.verdict !== 'withdrawn'),
+    // Every finding still open, the pre-existing ones included; the ledger's entries that ended one.
+    open: openFindings(result, closed),
     replied: result.findings.filter((f) => f.reply !== undefined || f.verdict === 'withdrawn'),
-    closed,
-    // The branch's pre-existing findings, every round's, and the last round's that a failure
-    // kept out of the ledger: listed apart, for the person.
+    closed: closed.filter(isEnded),
+    // The branch's pre-existing findings, every round's, each with how it ended, and the last
+    // round's that a failure kept out of the ledger.
     preexisting: [
-      ...closed.filter((c) => c.outcome === 'pre-existing'),
+      ...closed.filter(isPreexisting),
       ...(result.preexisting ?? []).filter((f) => !closed.some((c) => c.id === f.id)),
     ],
     // The last round's own tokens and USD; the branch's total is lntt review cost.
@@ -113,40 +108,46 @@ export function stateView(state: ReviewState, maxRounds: number, closed: Closed[
   }
 }
 
+// The verdict of a finding of the last round, as its line shows it; an entry of the ledger has none.
+const verdictOf = (f: Open): string => (!f.preexisting && 'verdict' in f ? ` ${f.verdict}` : '')
+
 // One line of outcome and one per thing to act on: what a round, the limit and status print.
 // `also` is one more clause of the outcome: a round running, a round refused.
 export function summary(state: ReviewState, view: ReturnType<typeof stateView>, also: string): string[] {
   const { result } = state
-  const { open, replied, closed, preexisting, tokens, cost } = view
+  const { open, replied, closed, tokens, cost } = view
   const outcome = [
     `round ${state.round} of ${view.limit}`,
     `reviewed ${state.reviewed ?? 'nothing'}`,
     view.clean ? 'clean' : 'not clean',
+    ...(state.unread === undefined ? [] : [`no round has read the fix in ${state.unread}`]),
     ...(view.atLimit ? ['at the limit'] : []),
     ...(also ? [also] : []),
   ]
-  const blocked = open.filter((f) => result.blocking.includes(f.severity)).length
+  const blocked = open.filter((f) => isBlocking(f, result.blocking)).length
+  const preexisting = open.filter((f) => f.preexisting).length
+  const kinds = [`${blocked} blocking`, ...(preexisting > 0 ? [`${preexisting} pre-existing`] : [])].join(', ')
   const counts = [
-    `${open.length} open${open.length > 0 ? ` (${blocked} blocking)` : ''}`,
+    `${open.length} open${open.length > 0 ? ` (${kinds})` : ''}`,
     `${replied.length} replied`,
     `${closed.length} closed`,
-    ...(preexisting.length > 0 ? [`${preexisting.length} pre-existing`] : []),
     ...(result.failed.length > 0 ? [`${result.failed.length} failed`] : []),
     ...(result.partial.length > 0 ? [`${result.partial.length} partial`] : []),
     ...(result.skipped.length > 0 ? [`${result.skipped.length} skipped`] : []),
     ...(tokens === null ? [] : [formatTokens(tokens)]),
     ...(cost === null ? [] : [`$${cost.toFixed(2)}`]),
   ]
-  // Blocking severities first: what keeps the round from being clean.
-  const rank = (f: Checked) => (result.blocking.includes(f.severity) ? 0 : 1)
+  // First what the author's word alone does not end, last the pre-existing ones.
+  const rank = (f: Open) => (f.preexisting ? 2 : isBlocking(f, result.blocking) ? 0 : 1)
   return [
     `lntt review: ${state.branch}: ${outcome.join(', ')}; ${counts.join(', ')}`,
     ...[...open]
       .sort((a, b) => rank(a) - rank(b))
-      .map((f) => `  ${f.id} ${f.severity} ${f.verdict} ${anchor(f)} — ${f.what}`),
+      .map(
+        (f) => `  ${f.preexisting ? 'pre-existing ' : ''}${f.id} ${f.severity}${verdictOf(f)} ${anchor(f)} — ${f.what}`,
+      ),
     ...result.failed.map((f) => `  ${f.lens} · ${f.agent} failed: ${oneLine(f.error)}`),
     ...result.partial.map((p) => `  ${p.lens} · ${p.agent}: ${p.lines.length} lines not read`),
     ...result.closed.map((f) => `  ${f.id} ${f.severity} repeats ${f.closedBy} ${anchor(f)} — ${f.what}`),
-    ...preexisting.map((c) => `  pre-existing ${c.id} ${c.severity} ${anchor(c)} — ${c.what}`),
   ]
 }
