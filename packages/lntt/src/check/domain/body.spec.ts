@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import { retrospectiveBlock, retrospectiveRules } from '../../pull-request/domain/retrospective.ts'
-import { bodyLines } from '../../review/findings.ts'
+import { bodyLines } from '../../review/domain/endings.ts'
 import { findingResults, openFindingsListed, retrospectiveResults, templatePath, templateResult } from './body.ts'
 
 describe('the body of a pull request', () => {

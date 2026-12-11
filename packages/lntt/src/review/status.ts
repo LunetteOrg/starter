@@ -15,6 +15,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
+import * as Result from 'effect/Result'
 import { projectBase } from '../base/base.ts'
 import { candidateRules } from '../base/names.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
@@ -23,15 +24,18 @@ import { GhLive } from '../platform/gh.ts'
 import { Git } from '../platform/git.ts'
 import { SpawnerLive } from '../platform/process.ts'
 import { type Query, runQuery } from '../query.ts'
-import { type Ledger, type ReviewState, reviewConfig, reviewCost } from '../review.ts'
 import { branchesIn, ledgerPathIn, parseRefs, pruneReason, statePathIn } from '../review-store.ts'
 import { runCommand } from '../run-command.ts'
 import { heldBy } from '../worktree/app/lock.ts'
 import type { Holder } from '../worktree/domain/holder.ts'
 import { LockLive } from '../worktree/live.ts'
-import { bodyLines } from './findings.ts'
+import { reviewConfig } from './domain/config.ts'
+import { reviewCost } from './domain/cost.ts'
+import { bodyLines } from './domain/endings.ts'
+import type { ClosedLedger } from './domain/ledger.ts'
+import type { ReviewState } from './domain/state.ts'
+import { closedIn, legacyRounds, noRoundLine, stateView, summary, withDefaults } from './domain/view.ts'
 import { placeLive, placeOf } from './place.ts'
-import { closedIn, legacyRounds, noRoundLine, stateView, summary, withDefaults } from './view.ts'
 
 // A command as src/review-cli.ts parsed it.
 export type StatusCommand =
@@ -116,9 +120,9 @@ const ledgerFile = Effect.fnUntraced(function* (dir: string, branch: string) {
   const path = ledgerPathIn(dir, branch)
   if (!(yield* fs.exists(path))) return null
   try {
-    return JSON.parse(yield* fs.readFileString(path)) as Partial<Ledger>
+    return JSON.parse(yield* fs.readFileString(path)) as Partial<ClosedLedger>
   } catch {
-    return {} as Partial<Ledger>
+    return {} as Partial<ClosedLedger>
   }
 })
 
@@ -306,7 +310,10 @@ const status = Effect.fnUntraced(function* (parsed: Extract<StatusCommand, { kin
   }
   const { state, updated } = own
   const result = state.result
-  const { maxRounds } = reviewConfig(yield* (yield* ProjectConfig).data)
+  const { maxRounds } = Result.getOrThrowWith(
+    reviewConfig(yield* (yield* ProjectConfig).data),
+    ({ message }) => new Error(message),
+  )
   const ledger = closedIn(yield* ledgerFile(dir, state.branch), state.branch)
   const view = stateView(state, maxRounds, ledger)
   const code = view.clean ? 0 : view.atLimit ? 3 : 1

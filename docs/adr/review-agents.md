@@ -287,9 +287,9 @@ same way every time; the `review` skill keeps the judgement.
   finding (kept or withdrawn, and carried with it while it stays open); it closes when
   they all withdraw it. A disagreement that remains goes to the person. Only a blocking
   finding is discussed: for any other the answer is the reason it is dropped, and no agent runs.
-- **The runner is its own module** (`src/headless.ts`): several agents and providers
-  asked the same question at once, headless and read-only, for any practice that needs
-  it; the review is its first user.
+- **The runner is a use case of its own** (`askAll` in `src/review/app/ask-agents.ts`, over the port
+  `Agents`): several agents and providers asked at once, headless and read-only, for any practice that
+  needs it. The library exports it as a `Promise` over the caller's own `Spawn` (`src/lib/review.ts`).
 
 ## Consequences
 

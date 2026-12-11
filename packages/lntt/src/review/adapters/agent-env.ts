@@ -1,5 +1,5 @@
-// The environment of a review's agent (src/review/agents.ts). Apart from agents.ts, so that a
-// caller that only builds an environment does not load Effect.
+// The environment of a review's agent (./agents-processes.ts). Apart from it, so that a caller that
+// only builds an environment does not load Effect.
 
 // The host's hook variables stay with the session that owns them: an agent of the round
 // would otherwise report to Orca (or Herdr) as that session.

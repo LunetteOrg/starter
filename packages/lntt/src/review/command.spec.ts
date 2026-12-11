@@ -19,23 +19,23 @@ import { CheckedOutMemory } from '../messages/adapters/memory.ts'
 import { MailboxFailed } from '../messages/ports/mailbox.ts'
 import { Gh, GhError } from '../platform/gh.ts'
 import { Git, GitError } from '../platform/git.ts'
-import { PackageDir } from '../ports/package-dir.ts'
-import type { Closed, ReviewState } from '../review.ts'
 import { branchKey } from '../review-store.ts'
 import { memoryFileSystem } from '../testing/file-system.ts'
-import { templateFiles } from '../testing/templates.ts'
+import { TEMPLATES } from '../testing/templates.ts'
 import { LockFilesFs } from '../worktree/adapters/lock-files.ts'
 import { lockPath } from '../worktree/domain/holder.ts'
 import { Pids } from '../worktree/ports/lock-files.ts'
-import { AgentsProcesses } from './agents.ts'
+import { AgentsProcesses } from './adapters/agents-processes.ts'
+import { PromptTextsMemory } from './adapters/prompt-texts-memory.ts'
 import { command, type ReviewCommand } from './command.ts'
-import type { Reply } from './findings.ts'
+import type { AuthorReply } from './domain/endings.ts'
+import type { ClosedFinding } from './domain/ledger.ts'
+import type { ReviewState } from './domain/state.ts'
 import { PlaceInvalid } from './place.ts'
 import { makeStore, ReviewStore } from './store.ts'
 
 const ROOT = '/repo'
 const GIT_DIR = '/repo/.git'
-const PACKAGE = '/lntt'
 const STORE = '/repo/.git/lntt-review'
 const BOX = '/repo/.git/lntt-messages'
 const PROGRESS = `${GIT_DIR}/lntt-review.progress`
@@ -248,9 +248,7 @@ function agents() {
 // A worktree with a branch feat/1/x one commit past main, the project's configuration, and the
 // state store under its git directory: each run of `lntt` is a fresh process on the same files.
 function world() {
-  const fs = memoryFileSystem({ dirs: [GIT_DIR, `${PACKAGE}/agents/review`] })
-  // lntt's own prompt texts, which a round and a reply read.
-  for (const [path, text] of Object.entries(templateFiles(PACKAGE))) fs.files.set(path, { text, mtime: 0 })
+  const fs = memoryFileSystem({ dirs: [GIT_DIR] })
   // The working tree is the tree HEAD names: what a reviewer reads, and a finding cites.
   const repo = repository((tree) => {
     for (const path of [...fs.files.keys()])
@@ -267,6 +265,8 @@ function world() {
     invalid: null as string | null,
     // The place of the state store that cannot be resolved, as resolvePlace refuses it.
     placeInvalid: null as string | null,
+    // lntt's own prompt texts, or why they cannot be read.
+    texts: TEMPLATES as typeof TEMPLATES | Error,
     // A bug of lntt, where lntt check's areas are reached last before the agents.
     defect: false,
     // lntt check's results for the lenses named after its areas, and the times it ran.
@@ -309,7 +309,6 @@ function world() {
       const err = (yield* TestConsole.errorLines).join('\n')
       return { code, out, err }
     }).pipe(
-      Effect.provideService(PackageDir, PACKAGE),
       Effect.provide(
         Layer.mergeAll(
           (project.placeInvalid === null
@@ -340,7 +339,8 @@ function world() {
           config,
           pids,
           LockFilesFs.pipe(Layer.provide(fs.layer)),
-          AgentsProcesses.pipe(Layer.provideMerge(agent.layer)),
+          AgentsProcesses(project.env).pipe(Layer.provideMerge(agent.layer)),
+          PromptTextsMemory(project.texts),
           Path.layer,
           // Fresh: each run is a process with its own terminal.
           Layer.fresh(TestConsole.layer),
@@ -357,13 +357,13 @@ function world() {
     lntt,
     round: (options: { base?: string; plan?: boolean } = {}) =>
       lntt({ kind: 'round', base: options.base ?? 'main', plan: options.plan ?? false }),
-    reply: (id: string, reply: string | Reply) =>
+    reply: (id: string, reply: string | AuthorReply) =>
       lntt({ kind: 'reply', id, reply: typeof reply === 'string' ? { kind: 'answer', text: reply } : reply }),
     allow: (rounds: number) => lntt({ kind: 'allow', rounds }),
     state: (branch = 'feat/1/x') => read<ReviewState>(`${STORE}/state/${branchKey(branch)}.json`),
     hasState: (branch = 'feat/1/x') => fs.files.has(`${STORE}/state/${branchKey(branch)}.json`),
     ledger: (branch = 'feat/1/x') =>
-      read<{ branch: string; closed: Closed[] }>(`${STORE}/ledger/${branchKey(branch)}.json`),
+      read<{ branch: string; closed: ClosedFinding[] }>(`${STORE}/ledger/${branchKey(branch)}.json`),
     ledgerText: (branch = 'feat/1/x') => fs.text(`${STORE}/ledger/${branchKey(branch)}.json`),
     putLedger: (text: string, branch = 'feat/1/x') => fs.put(`${STORE}/ledger/${branchKey(branch)}.json`, text),
     putState: (state: unknown, branch = 'feat/1/x') =>
@@ -417,6 +417,29 @@ describe('lntt review, a round', () => {
       })
     },
   )
+
+  it.effect("a round and a reply that cannot read lntt's prompt texts fail with that line, exit 1", () => {
+    const w = world()
+    Object.assign(w.agent.answers, BLOCKER)
+    return Effect.gen(function* () {
+      w.project.texts = new Error('agents/review/reply.md cannot be read')
+      const round = yield* w.round()
+      assert.strictEqual(round.code, 1)
+      assert.match(round.err, /^lntt review: error: agents\/review\/reply\.md cannot be read$/m)
+      assert.deepStrictEqual(w.agent.calls, [])
+      assert.strictEqual(w.locked(), false)
+      assert.strictEqual(w.hasState(), false)
+      w.project.texts = TEMPLATES
+      yield* w.round()
+      const calls = w.agent.calls.length
+      w.project.texts = new Error('agents/review/reply.md cannot be read')
+      const reply = yield* w.reply('f1', 'wrong')
+      assert.strictEqual(reply.code, 1)
+      assert.match(reply.err, /^lntt review: error: agents\/review\/reply\.md cannot be read$/m)
+      assert.strictEqual(w.agent.calls.length, calls, 'no agent is asked')
+      assert.strictEqual(w.locked(), false)
+    })
+  })
 
   it.effect(
     'refused: a configuration that does not validate, a dirty tree, a detached HEAD; each an error line and event',

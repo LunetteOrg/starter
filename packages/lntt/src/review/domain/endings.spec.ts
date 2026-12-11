@@ -1,8 +1,11 @@
 import { assert, describe, it } from '@effect/vitest'
-import type { Checked, Closed, Found, RoundResult } from '../review.ts'
-import { bodyLines, endings, isBlocking, openFindings, replyTo, roundClean } from './findings.ts'
+import { bodyLines, endings, isBlocking, openFindings, replyTo, roundClean } from './endings.ts'
+import type { FoundFinding } from './finding.ts'
+import type { ClosedFinding } from './ledger.ts'
+import type { RoundResult } from './round.ts'
+import type { CheckedFinding } from './verdict.ts'
 
-const found = (id: string, over: Partial<Checked> = {}): Checked => ({
+const found = (id: string, over: Partial<CheckedFinding> = {}): CheckedFinding => ({
   id,
   severity: 'note',
   path: 'a.ts',
@@ -15,7 +18,7 @@ const found = (id: string, over: Partial<Checked> = {}): Checked => ({
   head: 'h1',
   ...over,
 })
-const entry = (id: string, outcome: Closed['outcome'], over: Partial<Closed> = {}): Closed => ({
+const entry = (id: string, outcome: ClosedFinding['outcome'], over: Partial<ClosedFinding> = {}): ClosedFinding => ({
   id,
   round: 1,
   severity: 'warning',
@@ -65,7 +68,7 @@ describe('what is open', () => {
   })
 
   it('holds the pre-existing findings of a round that failed, which the ledger does not have yet', () => {
-    const f9 = { ...found('f9'), preexisting: true } as Found
+    const f9 = { ...found('f9'), preexisting: true } as FoundFinding
     assert.deepStrictEqual(
       openFindings(result({ preexisting: [f9] }), []).map((f) => [f.id, f.preexisting]),
       [['f9', true]],
@@ -89,7 +92,7 @@ describe('who can end a finding', () => {
   const blocking = ['blocker', 'warning'] as const
   const warning = found('f1', { severity: 'warning', verdict: 'confirmed' })
   const note = found('f2')
-  const open = (f: Checked, closed: Closed[] = []) => {
+  const open = (f: CheckedFinding, closed: ClosedFinding[] = []) => {
     const [first] = openFindings(result({ findings: [f] }), closed)
     assert.ok(first)
     return first

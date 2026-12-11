@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { headlessInvocation, parseReply } from '../src/headless.ts'
-import { agentEnv } from '../src/review/agent-env.ts'
+import { headlessInvocation, parseReply } from '../src/lib/review.ts'
+import { agentEnv } from '../src/review/adapters/agent-env.ts'
 import { agentArgs } from '../src/worktree/domain/agent.ts'
 import {
   collect,
