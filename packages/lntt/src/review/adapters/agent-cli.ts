@@ -1,9 +1,10 @@
-// Agents run headless, in parallel, each with no context but its prompt and no tool
-// that writes: the reviewers and verifiers of `lntt review`, and whatever else asks
-// several agents and providers the same question. One process per question; a
-// conversation goes on by resuming its session, which the agent keeps on disk.
+// The command lines of the agents, headless and read-only, and what each prints: claude and
+// opencode. What an agent cannot be asked, and an output that is no answer, is an AgentFailed.
 
-import type { Agent } from './worktree/domain/agent.ts'
+import * as Result from 'effect/Result'
+import type { Agent } from '../../worktree/domain/agent.ts'
+import { type AgentReply, agentLabel } from '../domain/agent.ts'
+import { AgentFailed } from '../ports/agents.ts'
 
 export interface Invocation {
   command: string
@@ -12,42 +13,6 @@ export interface Invocation {
   // The prompt, written to stdin.
   stdin: string
 }
-
-export interface Reply {
-  text: string
-  session: string | null
-  // In USD, when the agent reports it (claude does, opencode does not).
-  cost: number | null
-  // Every token the answer took: input, cache written and read, output, reasoning.
-  tokens: number | null
-}
-
-// An agent as lntt review lists it: optional when its failure (a free model that times
-// out) is reported without failing the round.
-export interface HeadlessAgent extends Agent {
-  optional?: boolean
-}
-
-// Where the prompt goes: claude's provider, or the provider part of an opencode model.
-export function providerOf(agent: Agent): string {
-  if (agent.kind === 'claude') return 'anthropic'
-  return agent.model?.split('/')[0] ?? agent.kind
-}
-
-export interface Question {
-  agent: HeadlessAgent
-  prompt: string
-  // A session to resume: the same reviewer, answering the author.
-  session?: string
-  // How progress names it: `code · claude sonnet`.
-  label?: string
-}
-
-export type Answer = { ok: true; reply: Reply } | { ok: false; error: string }
-
-// Starts one invocation in the working directory and resolves with its stdout; rejects
-// when the process fails, outlives the timeout, or the signal stops it.
-export type Spawn = (invocation: Invocation, signal?: AbortSignal) => Promise<string>
 
 // claude: only the read tools, and no MCP server (the machine's servers can send mail
 // or write to other services). opencode: an inline agent, read by a standalone server
@@ -58,7 +23,7 @@ const CLAUDE_READ_ONLY = ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '-
 const OPENCODE_AGENT = 'lntt-readonly'
 const OPENCODE_PERMISSION = { '*': 'deny', read: 'allow', grep: 'allow', glob: 'allow', list: 'allow' }
 
-export function headlessInvocation(agent: Agent, prompt: string, session?: string): Invocation {
+function invocationOf(agent: Agent, prompt: string, session?: string): Invocation {
   if (agent.kind === 'claude') {
     const args = ['-p', '--output-format', 'json', ...CLAUDE_READ_ONLY]
     if (agent.model) args.push('--model', agent.model)
@@ -88,7 +53,7 @@ function json<T>(kind: string, text: string, what: string): T {
   }
 }
 
-export function parseReply(kind: string, stdout: string): Reply {
+function replyOf(kind: string, stdout: string): AgentReply {
   if (kind === 'claude') {
     const out = json<{
       result?: string
@@ -147,36 +112,20 @@ export function parseReply(kind: string, stdout: string): Reply {
   return { text, session: events.find((e) => e.sessionID)?.sessionID ?? null, cost: null, tokens }
 }
 
-// setTimeout holds at most 2^31-1 ms (about 24.8 days); a longer delay fires at once.
-export function timerMs(ms: number): number {
-  return Math.min(Math.max(0, ms), 2 ** 31 - 1)
-}
+const failed = (cause: unknown) => new AgentFailed({ message: cause instanceof Error ? cause.message : String(cause) })
 
-export type Progress =
-  | { type: 'start'; index: number; label: string; optional: boolean }
-  | { type: 'end'; index: number; label: string; optional: boolean; answer: Answer; ms: number }
+export const headlessInvocation = (
+  agent: Agent,
+  prompt: string,
+  session?: string,
+): Result.Result<Invocation, AgentFailed> =>
+  Result.try({ try: () => invocationOf(agent, prompt, session), catch: failed })
 
-export interface AskOptions {
-  // How many agents of one provider run at once; the rest wait their turn. A provider
-  // given dozens of sessions at once queues or limits them until they time out.
-  perProvider?: number
-  // How long optional agents may go on once every other agent has answered; then they
-  // are stopped, and those still waiting never start. Without it, they are awaited.
-  optionalGraceMs?: number
-  // Stops every agent, required ones too, and keeps the waiting ones from starting: the
-  // round's own deadline.
-  signal?: AbortSignal
-}
+export const parseReply = (kind: string, stdout: string): Result.Result<AgentReply, AgentFailed> =>
+  Result.try({ try: () => replyOf(kind, stdout), catch: failed })
 
-// Every question runs as soon as its provider has a free slot; each answer stays in its
-// question's place. Progress hears each start when the agent starts, and each end. The Effect
-// form (src/review/asking.ts), loaded only when agents are asked: this module loads no Effect.
-export async function askAll(
-  questions: Question[],
-  spawn: Spawn,
-  progress: (event: Progress) => void = () => {},
-  options: AskOptions = {},
-): Promise<Answer[]> {
-  const { askWithSpawn } = await import('./review/asking.ts')
-  return askWithSpawn(questions, spawn, progress, options)
+// Why an agent cannot be asked read-only: none, or its line.
+export function unmakeable(agent: Agent): string[] {
+  const invocation = headlessInvocation(agent, '')
+  return Result.isFailure(invocation) ? [`${agentLabel(agent)}: ${invocation.failure.message}`] : []
 }

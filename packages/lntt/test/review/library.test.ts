@@ -1,147 +1,34 @@
+// The library's review (src/lib/review.ts) as a script uses it: agents asked over its own Spawn, a
+// round over its own asks, and what it throws.
+
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { askAll, headlessInvocation, parseReply, providerOf, type Spawn, timerMs } from '../src/index.ts'
+import {
+  type Ask,
+  askAll,
+  headlessInvocation,
+  parseFindings,
+  parseReply,
+  reviewConfig,
+  roundRange,
+  runRound,
+  type Spawn,
+  unreadableFindings,
+} from '../../src/index.ts'
 
-describe('a headless agent, read-only', () => {
-  test('claude: print mode, JSON, only the read tools and no MCP server, the prompt on stdin', () => {
-    const inv = headlessInvocation({ kind: 'claude', model: 'sonnet', effort: 'medium' }, 'PROMPT')
-    assert.equal(inv.command, 'claude')
-    assert.deepEqual(inv.args, [
-      '-p',
-      '--output-format',
-      'json',
-      '--tools',
-      'Read,Grep,Glob',
-      '--strict-mcp-config',
-      '--mcp-config',
-      '{"mcpServers":{}}',
-      '--model',
-      'sonnet',
-      '--effort',
-      'medium',
-    ])
-    assert.equal(inv.stdin, 'PROMPT')
-    assert.deepEqual(inv.env, {})
-  })
-
-  test('claude: a session to resume', () => {
-    const inv = headlessInvocation({ kind: 'claude' }, 'P', 'abc')
-    assert.deepEqual(inv.args.slice(-2), ['--resume', 'abc'])
-  })
-
-  test('opencode: run on a standalone server, an inline agent allowed only to read, the prompt on stdin', () => {
-    const inv = headlessInvocation({ kind: 'opencode', model: 'opencode/deepseek-v4.1-flash-free' }, 'PROMPT', 'ses_1')
-    assert.equal(inv.command, 'opencode')
-    assert.deepEqual(inv.args, [
-      'run',
-      '--standalone',
-      '--agent',
-      'lntt-readonly',
-      '--format',
-      'json',
-      '-m',
-      'opencode/deepseek-v4.1-flash-free',
-      '-s',
-      'ses_1',
-    ])
-    assert.equal(inv.stdin, 'PROMPT')
-    const config = JSON.parse(inv.env.OPENCODE_CONFIG_CONTENT as string)
-    // Everything denied, then the read tools allowed: a tool opencode adds is denied too.
-    assert.deepEqual(config.agent['lntt-readonly'].permission, {
-      '*': 'deny',
-      read: 'allow',
-      grep: 'allow',
-      glob: 'allow',
-      list: 'allow',
-    })
-  })
-
-  test('refused: an agent it has no read-only mode for, an effort opencode cannot take', () => {
-    assert.throws(() => headlessInvocation({ kind: 'codex' }, 'P'), /claude, opencode/)
-    assert.throws(() => headlessInvocation({ kind: 'opencode', effort: 'high' }, 'P'), /effort/)
-    assert.throws(() => headlessInvocation({ kind: 'opencode', model: 'deepseek' }, 'P'), /provider\/model/)
-  })
-})
-
-describe('the reply', () => {
-  test('claude: the result, the session and the cost', () => {
-    const out = JSON.stringify({
-      type: 'result',
-      is_error: false,
-      result: 'TEXT',
-      session_id: 's1',
-      total_cost_usd: 0.02,
-    })
-    assert.deepEqual(parseReply('claude', out), { text: 'TEXT', session: 's1', cost: 0.02, tokens: null })
-  })
-
-  test('the tokens an agent used: input, cache written and read, output, reasoning', () => {
-    const claude = JSON.stringify({
-      result: 'r',
-      session_id: 's',
-      is_error: false,
-      usage: {
-        input_tokens: 4,
-        cache_creation_input_tokens: 80374,
-        cache_read_input_tokens: 79820,
-        output_tokens: 1021,
-      },
-    })
-    assert.equal(parseReply('claude', claude).tokens, 161219)
-    const line = (o: object) => JSON.stringify(o)
-    const opencode = [
-      line({
-        type: 'step_finish',
-        sessionID: 'ses_1',
-        part: { tokens: { input: 1423, output: 166, reasoning: 101, cache: { read: 10, write: 0 } } },
-      }),
-      line({ type: 'text', sessionID: 'ses_1', part: { messageID: 'm', type: 'text', text: 'r' } }),
-      line({
-        type: 'step_finish',
-        sessionID: 'ses_1',
-        part: { tokens: { input: 200, output: 20, reasoning: 0, cache: { read: 0, write: 0 } } },
-      }),
-    ].join('\n')
-    assert.equal(parseReply('opencode', opencode).tokens, 1920)
-  })
-
-  test('claude: an error is an error', () => {
-    const out = JSON.stringify({ type: 'result', is_error: true, result: 'Credit balance too low', session_id: 's1' })
-    assert.throws(() => parseReply('claude', out), /Credit balance too low/)
-  })
-
-  test('opencode: the text of the last message, its session, no cost', () => {
-    const line = (o: object) => JSON.stringify(o)
-    const out = [
-      line({ type: 'step_start', sessionID: 'ses_1', part: { messageID: 'm1' } }),
-      line({ type: 'text', sessionID: 'ses_1', part: { messageID: 'm1', type: 'text', text: 'thinking aloud' } }),
-      line({ type: 'text', sessionID: 'ses_1', part: { messageID: 'm2', type: 'text', text: 'first' } }),
-      line({ type: 'text', sessionID: 'ses_1', part: { messageID: 'm2', type: 'text', text: 'second' } }),
-    ].join('\n')
-    assert.deepEqual(parseReply('opencode', out), { text: 'first\nsecond', session: 'ses_1', cost: null, tokens: null })
-  })
-
-  test('opencode: an error event, or no text at all, is an error', () => {
-    const error = JSON.stringify({
-      type: 'error',
-      sessionID: '',
-      error: { message: 'Expected a string starting with "ses"' },
-    })
-    assert.throws(() => parseReply('opencode', error), /starting with "ses"/)
-    assert.throws(() => parseReply('opencode', ''), /no reply/)
-  })
-
-  test('output that is not what the agent prints says which agent and what it printed', () => {
-    assert.throws(() => parseReply('claude', 'Error: not logged in'), /claude printed no JSON: Error: not logged in/)
-    assert.throws(() => parseReply('claude', ''), /claude printed no JSON/)
+describe('what the library refuses', () => {
+  test('a lens with no brief, an agent with no read-only mode and an output that is no answer throw an Error', () => {
+    const lens = { delivery: { review: { reviewers: { story: { with: [{ kind: 'claude' }] } } } } }
     assert.throws(
-      () => parseReply('opencode', '{"type":"text"}\nboom'),
-      /opencode printed a line that is not JSON: boom/,
+      () => reviewConfig(lens),
+      new Error('delivery.review.reviewers.story needs a brief: no lens story ships'),
     )
-  })
-
-  test('claude: a reply with no result is an error, not an empty review', () => {
-    assert.throws(() => parseReply('claude', JSON.stringify({ is_error: false, session_id: 's' })), /no result/)
+    assert.throws(
+      () => headlessInvocation({ kind: 'codex' }, 'P'),
+      new Error('codex has no read-only headless mode here; the agents are claude, opencode'),
+    )
+    assert.throws(() => parseReply('claude', 'boom'), new Error('claude printed no JSON: boom'))
   })
 })
 
@@ -246,13 +133,6 @@ describe('several agents at once', () => {
     assert.deepEqual(peak, { claude: 2, opencode: 2 })
   })
 
-  test('the provider is the part of the model before the slash; claude is one provider', () => {
-    assert.equal(providerOf({ kind: 'claude', model: 'sonnet' }), 'anthropic')
-    assert.equal(providerOf({ kind: 'opencode', model: 'opencode/glm-5.3-flash-free' }), 'opencode')
-    assert.equal(providerOf({ kind: 'opencode', model: 'mistral/devstral' }), 'mistral')
-    assert.equal(providerOf({ kind: 'opencode' }), 'opencode')
-  })
-
   test('a start is reported when the agent starts, not while it waits for its turn', async () => {
     const events: string[] = []
     const spawn: Spawn = async () => {
@@ -353,6 +233,8 @@ describe('several agents at once', () => {
     let started = 0
     const spawn: Spawn = (_inv, signal) => {
       started++
+      // Once an agent runs, however long Effect took to load.
+      setTimeout(() => round.abort('the round took longer than 60 minutes'), 10)
       return new Promise((_, reject) =>
         signal?.addEventListener('abort', () => reject(new Error(String(signal.reason)))),
       )
@@ -366,7 +248,6 @@ describe('several agents at once', () => {
       () => {},
       { perProvider: 1, signal: round.signal },
     )
-    setTimeout(() => round.abort('the round took longer than 60 minutes'), 10)
     const results = await pending
     assert.deepEqual(
       results.map((a) => (a.ok ? 'ok' : a.error)),
@@ -390,11 +271,6 @@ describe('several agents at once', () => {
       { optionalGraceMs: 5 },
     )
     assert.match(results[1]?.ok ? '' : (results[1]?.error ?? ''), /stopped/)
-  })
-
-  test('a delay past what a timer can hold is held at the maximum, not fired at once', () => {
-    assert.equal(timerMs(60 * 60_000), 3_600_000)
-    assert.equal(timerMs(1e12), 2 ** 31 - 1)
   })
 })
 
@@ -467,5 +343,132 @@ describe('the grace of the optional agents starts after the last required answer
       results.map((a) => a.ok),
       [true, true, false],
     )
+  })
+})
+
+describe('a round', () => {
+  const one = reviewConfig({
+    delivery: {
+      review: {
+        reviewers: {
+          decisions: { with: [] },
+          tests: { with: [] },
+          code: { with: [{ kind: 'claude', model: 'sonnet' }] },
+        },
+        verify: { with: [{ kind: 'claude', model: 'opus' }] },
+      },
+    },
+  })
+  const input = {
+    base: 'mb',
+    head: 'h2',
+    files: ['a.ts'],
+    diff: 'D',
+    records: '',
+    range: roundRange(null, 'b', 'h2', 'mb', () => true),
+  }
+  const reviewerFirst = (prompt: string) => (prompt.split('\n')[0] as string).includes('Lens:')
+  function ask(answer: (prompt: string) => string | Error): Ask {
+    return async (questions) =>
+      questions.map((q) => {
+        const a = answer(q.prompt)
+        return a instanceof Error
+          ? { ok: false as const, error: a.message }
+          : { ok: true as const, reply: { text: a, session: 's', cost: null, tokens: null } }
+      })
+  }
+
+  test('the reply that showed the problem in #170: all thirteen lines read, none dropped', async () => {
+    const reply = readFileSync(new URL('../fixtures/review-reply-decisions-170.txt', import.meta.url), 'utf8')
+    assert.equal(unreadableFindings(reply), 0)
+    const found = parseFindings(reply)
+    assert.equal(found.length, 13)
+    assert.deepEqual(
+      found.slice(1, 2).map((f) => [f.path, f.line, f.what.endsWith('(also :34-37)')]),
+      [['docs/adr/lntt-command.md', 24, true]],
+    )
+    assert.deepEqual(
+      found.slice(-1).map((f) => [f.severity, f.path]),
+      [['note', null]],
+    )
+    const result = await runRound(
+      one,
+      input,
+      ask((p) => (reviewerFirst(p) ? reply : 'confirmed\nx')),
+    )
+    assert.deepEqual(result.failed, [])
+    assert.deepEqual(result.partial, [])
+    assert.equal(result.findings.length, 13)
+  })
+
+  test('runs the round on its Promise asks, its brief and its cited lines, and rejects with what any of them threw', async () => {
+    const config = reviewConfig({
+      delivery: {
+        review: {
+          reviewers: {
+            decisions: { with: [] },
+            tests: { with: [] },
+            code: { with: [] },
+            story: { brief: 'b.md', with: [{ kind: 'claude', model: 'haiku' }] },
+          },
+          verify: false,
+        },
+      },
+    })
+    const briefs: string[] = []
+    const input = {
+      base: 'mb',
+      head: 'h',
+      files: ['a.ts'],
+      diff: 'D',
+      records: '',
+      range: roundRange(null, 'b', 'h', 'mb', () => true),
+      readBrief: (path: string) => {
+        briefs.push(path)
+        return 'Tell the story of the change.'
+      },
+      cite: (path: string, line: number | null) => ({ text: `${path}:${line} reads x` }),
+    }
+    const ask: Ask = async (qs) => {
+      await Promise.resolve()
+      return qs.map((q) => ({
+        ok: true as const,
+        reply: {
+          text: q.prompt.includes('Tell the story of the change.') ? '- [warning] a.ts:3 — w — a' : 'no findings',
+          session: 's',
+          cost: null,
+          tokens: null,
+        },
+      }))
+    }
+    const result = await runRound(config, input, ask)
+    assert.deepEqual(briefs, ['b.md'], 'the brief of the project lens is read through readBrief')
+    assert.deepEqual(
+      result.findings.map((f) => [f.id, f.foundBy[0]?.lens, f.path, f.line, f.cited]),
+      [['f1', 'story', 'a.ts', 3, 'a.ts:3 reads x']],
+    )
+    const down = new Error('the agent is down')
+    await assert.rejects(
+      runRound(config, input, async () => {
+        throw down
+      }),
+      (error) => error === down,
+    )
+    const unreadable = new Error('EACCES: b.md')
+    const blocked = {
+      ...input,
+      readBrief: () => {
+        throw unreadable
+      },
+    }
+    await assert.rejects(runRound(config, blocked, ask), (error) => error === unreadable)
+    const gone = new Error('EIO: a.ts')
+    const uncited = {
+      ...input,
+      cite: () => {
+        throw gone
+      },
+    }
+    await assert.rejects(runRound(config, uncited, ask), (error) => error === gone)
   })
 })

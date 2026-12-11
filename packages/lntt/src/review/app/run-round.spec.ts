@@ -1,20 +1,15 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import {
-  agentLabel,
-  type Checked,
-  type Closed,
-  closeRound,
-  type ReviewState,
-  reviewConfig,
-  reviewedAfter,
-  roundClean,
-  roundRange,
-  type Severity,
-} from '../review.ts'
-import { TEMPLATES } from '../testing/templates.ts'
-import { endings, openFindings } from './findings.ts'
-import { type Ask, runRound } from './round.ts'
+import { reviewConfig } from '../../testing/review.ts'
+import { TEMPLATES } from '../../testing/templates.ts'
+import { agentLabel } from '../domain/agent.ts'
+import { endings, openFindings, roundClean } from '../domain/endings.ts'
+import type { Severity } from '../domain/finding.ts'
+import { type ClosedFinding, closeRound } from '../domain/ledger.ts'
+import { reviewedAfter } from '../domain/round.ts'
+import { type ReviewState, roundRange } from '../domain/state.ts'
+import type { CheckedFinding } from '../domain/verdict.ts'
+import { type Ask, runRound } from './run-round.ts'
 
 // The round on Effect: its asks, its brief and its cited lines are Effects, as the command
 // gives them over the Agents service and the file system.
@@ -175,7 +170,7 @@ describe('a round', () => {
     'a finding carried from the last round whose line is gone is refuted by cite; the next carried one stays carried',
     () =>
       Effect.gen(function* () {
-        const carried = (id: string, line: number, severity: 'warning' | 'note' = 'warning'): Checked => ({
+        const carried = (id: string, line: number, severity: 'warning' | 'note' = 'warning'): CheckedFinding => ({
           id,
           severity,
           path: 'a.ts',
@@ -285,7 +280,7 @@ describe('a round', () => {
 
   it.effect('a finding still open goes back to the verifiers on the new head; new ones are numbered after it', () =>
     Effect.gen(function* () {
-      const open: Checked[] = [
+      const open: CheckedFinding[] = [
         {
           id: 'f3',
           severity: 'warning',
@@ -483,7 +478,7 @@ describe('what the first real round taught', () => {
 
   it.effect('a fresh finding at the anchor of one still open joins it instead of opening a second', () =>
     Effect.gen(function* () {
-      const open: Checked[] = [
+      const open: CheckedFinding[] = [
         {
           id: 'f2',
           severity: 'warning',
@@ -511,7 +506,7 @@ describe('what the first real round taught', () => {
 
   it.effect('every open finding is carried to the next round until withdrawn, a note with no verifier', () =>
     Effect.gen(function* () {
-      const carried = (id: string, severity: Severity, verdict: Checked['verdict']): Checked => ({
+      const carried = (id: string, severity: Severity, verdict: CheckedFinding['verdict']): CheckedFinding => ({
         id,
         severity,
         path: `${id}.ts`,
@@ -656,7 +651,7 @@ describe('what the first real round taught', () => {
 
     it.effect('a fresh finding at another line of the same file is not joined to an open one', () =>
       Effect.gen(function* () {
-        const open: Checked[] = [
+        const open: CheckedFinding[] = [
           {
             id: 'f1',
             severity: 'warning',
@@ -701,7 +696,7 @@ describe('what the fourth real round taught', () => {
           },
         },
       })
-      const open: Checked[] = [
+      const open: CheckedFinding[] = [
         {
           id: 'f1',
           severity: 'warning',
@@ -834,7 +829,7 @@ describe('what the branch already closed, and the rounds where a warning blocks'
           outcome: 'fixed',
           commit: 'h1',
         },
-      ] as Closed[]
+      ] as ClosedFinding[]
       const { ask, prompts } = asker('- [warning] a.ts:3 — w — a', () => 'confirmed\ny')
       const result = yield* runRound(config, { ...input(2, { 3: 'same' }), closed: ledger }, ask)
       assert.deepStrictEqual(result.closed, [])
@@ -882,7 +877,7 @@ describe('what the branch already closed, and the rounds where a warning blocks'
           outcome: 'accepted',
           reason: 'r',
         },
-      ] as Closed[]
+      ] as ClosedFinding[]
       const { ask, prompts } = asker('no findings', () => '')
       yield* runRound(config, { ...input(2, {}), closed: ledger }, ask)
       assert.match(prompts[0] as string, /here/)
@@ -939,7 +934,7 @@ describe('what the branch already closed, and the rounds where a warning blocks'
           outcome: 'refuted',
           proof: 'q',
         },
-      ] as Closed[]
+      ] as ClosedFinding[]
       const { ask, prompts } = asker('- [warning] a.ts:3 — w — a', () => 'confirmed\ny')
       yield* runRound(config, { ...input(2, { 3: 'z' }), closed: ledger }, ask)
       const verify = prompts.find((p) => p.startsWith('You are checking')) as string

@@ -47,7 +47,8 @@
     // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
     // shared src/ports/: no import cycle, and each folder imports only what the record's table
     // allows. Between areas, a file imports another area's domain/, ports/ and app/. A spec
-    // imports what it tests and its harness, so the folder rules leave the specs out.
+    // imports what it tests and its harness, so the folder rules leave the specs out. review/ is
+    // half way: the files still beside its folders, and src/review-*.ts, take their place in #369.
     {
       "includes": [
         "packages/lntt/src/board/**",
@@ -59,8 +60,10 @@
         "packages/lntt/src/pull-request/**",
         "packages/lntt/src/refs/**",
         "packages/lntt/src/retro/**",
+        "packages/lntt/src/review/**",
         "packages/lntt/src/sync/**",
         "packages/lntt/src/worktree/**",
+        "packages/lntt/src/lib/**",
         "packages/lntt/src/platform/**",
         "packages/lntt/src/ports/**",
         "packages/lntt/src/main.ts"
@@ -72,8 +75,10 @@
       // configuration's rules read, and the modules of Effect that work on values, one by one
       // (docs/adr/lntt-architecture.md#the-domain-data-errors-and-rules). base/names.ts, the plain
       // rules of the candidates' names, is shared across areas and not yet moved (#370).
+      // review/prompts/, the texts its agents are asked with, is domain/ in a folder of its own.
       "includes": [
-        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/domain/**",
+        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/domain/**",
+        "packages/lntt/src/review/prompts/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -86,6 +91,7 @@
                   {
                     "group": [
                       "../**",
+                      "!../domain/**",
                       "!../../*/domain/**",
                       "!../../base/names.ts",
                       "!../../../schema/*.json",
@@ -110,7 +116,7 @@
     {
       // ports/: domain/, the shared src/ports/, Effect.
       "includes": [
-        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/ports/**",
+        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/ports/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -140,11 +146,11 @@
     },
     {
       // app/: domain/, ports/, the shared src/ports/, Effect, and another area's domain/, ports/
-      // and app/. review.ts gives config's validation the warnings of delivery.review until
-      // review takes the shape (#369); the candidates' names come from base/ (#370). A use case with
+      // and app/, and the prompts review/app/ asks its agents (review/prompts/). The candidates'
+      // names come from base/ (#370). A use case with
       // many steps keeps them in a folder of its own (ci/app/steps/), one level further down.
       "includes": [
-        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/app/**",
+        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/app/**",
         "!**/*.spec.ts"
       ],
       "linter": {
@@ -163,7 +169,7 @@
                       "!../../*/domain/**",
                       "!../../*/ports/**",
                       "!../../*/app/**",
-                      "!../../review.ts",
+                      "!../prompts/**",
                       "!../../base/names.ts",
                       "!../../domain/**",
                       "!../../../*/domain/**",
@@ -185,7 +191,7 @@
       // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. base/ (the base and
       // the candidates read from git's refs) is shared across areas and not yet moved (#370).
       "includes": [
-        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,sync,worktree}/adapters/**",
+        "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/adapters/**",
         "!**/*.spec.ts",
         "!**/*.test.ts",
         "!**/*.sandbox.ts"

@@ -3,7 +3,7 @@
 // module only for them, so `lntt review status` and `cost` do not load Effect.
 //
 // A command runs in one scope, the command's: the worktree's lock is a resource of that scope,
-// and the agents are fibers of askAll inside it (src/review/asking.ts). However the command ends
+// and the agents are fibers of askAll inside it (./app/ask-agents.ts). However the command ends
 // (an answer, a failure, an interrupt), the agents are released first, then the lock.
 //
 // The logic reaches the machine only through services: git (Git), GitHub (Gh), the agents (Agents), the state
@@ -34,46 +34,35 @@ import { citeTarget, citeText } from '../check/domain/cite.ts'
 import { ChecksLive } from '../check/live.ts'
 import { Checks } from '../check/ports/checks.ts'
 import { projectPhase } from '../config/domain/project.ts'
+import { reviewWarnings } from '../config/domain/review-rounds.ts'
 import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { ProjectConfig } from '../config/ports/project-config.ts'
 import { exit, Exit as LnttExit } from '../exit.ts'
-import { type HeadlessAgent as Agent, type Progress, type Question, timerMs } from '../headless.ts'
 import { askAtLimit, reportsTo } from '../messages/app/started.ts'
 import { messagesLive } from '../messages/live.ts'
 import { Gh, GhLive } from '../platform/gh.ts'
 import { Git, type GitError, GitLive } from '../platform/git.ts'
 import { start } from '../platform/process.ts'
-import {
-  agentLabel,
-  type Checked,
-  closedEntry,
-  closeRound,
-  formatTokens,
-  lensApplies,
-  parseWithdrawal,
-  type ReviewConfig,
-  type ReviewState,
-  renderReplyPrompt,
-  reviewConfig,
-  reviewCost,
-  reviewedAfter,
-  reviewWarnings,
-  roundCosts,
-  roundLimit,
-  roundRange,
-} from '../review.ts'
 import { runCommand } from '../run-command.ts'
 import { lockWorktree } from '../worktree/app/lock.ts'
 import { LockLive } from '../worktree/live.ts'
 import { type LockedError, type LockFailed, type LockFiles, Pids } from '../worktree/ports/lock-files.ts'
-import { AgentsLive } from './agents.ts'
-import { Agents, askAll } from './asking.ts'
-import { type Ending, endings, openFindings, type Reply, replyTo } from './findings.ts'
-import { HostEnv, orcaSubagents } from './orca.ts'
-import { reporting } from './reporter.ts'
-import { runRound } from './round.ts'
-import { ReviewFailed, ReviewStore, ReviewStoreLive } from './store.ts'
-import { readTemplates } from './templates.ts'
+import { askAll } from './app/ask-agents.ts'
+import { runRound } from './app/run-round.ts'
+import {
+  type HeadlessAgent as Agent,
+  type AgentProgress,
+  type AgentQuestion,
+  agentLabel,
+  timerMs,
+} from './domain/agent.ts'
+import { lensApplies, type ReviewConfig, reviewConfig } from './domain/config.ts'
+import { formatTokens, reviewCost } from './domain/cost.ts'
+import { type AuthorReply, endings, type FindingEnding, openFindings, replyTo } from './domain/endings.ts'
+import { closedEntry, closeRound } from './domain/ledger.ts'
+import { reviewedAfter } from './domain/round.ts'
+import { type ReviewState, roundCosts, roundLimit, roundRange } from './domain/state.ts'
+import { type CheckedFinding, parseWithdrawal } from './domain/verdict.ts'
 import {
   destinations,
   duration,
@@ -84,7 +73,14 @@ import {
   summary,
   untouchedIn,
   withDefaults,
-} from './view.ts'
+} from './domain/view.ts'
+import { agentsLive, PromptTextsLive } from './live.ts'
+import { HostEnv, orcaSubagents } from './orca.ts'
+import { Agents } from './ports/agents.ts'
+import { PromptTexts } from './ports/prompt-texts.ts'
+import { renderReplyPrompt } from './prompts/reply.ts'
+import { reporting } from './reporter.ts'
+import { ReviewFailed, ReviewStore, ReviewStoreLive } from './store.ts'
 
 export { ReviewFailed }
 
@@ -108,7 +104,7 @@ const comparedWith = Effect.fnUntraced(function* (given: string | undefined, can
 // A command as review-cli.ts parsed it.
 export type ReviewCommand =
   | { kind: 'round'; base: string | undefined; plan: boolean }
-  | { kind: 'reply'; id: string; reply: Reply }
+  | { kind: 'reply'; id: string; reply: AuthorReply }
   | { kind: 'allow'; rounds: number }
 
 // A command refused by one of its own checks: a dirty tree, a detached HEAD, a configuration that
@@ -124,10 +120,7 @@ export type Tools = {
 const say = (line: string) => Console.error(`lntt review: ${line}`)
 
 const validConfig = (data: Record<string, unknown>) =>
-  Effect.try({
-    try: () => reviewConfig(data),
-    catch: (error) => new ReviewRefused({ message: String((error as Error).message ?? error) }),
-  })
+  Effect.fromResult(reviewConfig(data)).pipe(Effect.mapError(({ message }) => new ReviewRefused({ message })))
 
 // The branch HEAD names; the review keeps its rounds per branch.
 const headBranch = Effect.gen(function* () {
@@ -155,12 +148,12 @@ const deadline = Effect.fnUntraced(function* (minutes: number) {
 
 // How a round or a reply asks its agents: the project's slots, grace and timeouts, the
 // deadline, and what the reporter writes as each agent starts and ends.
-const asking = (config: ReviewConfig, stop: Deferred.Deferred<string>, progress: (event: Progress) => void) => ({
+const asking = (config: ReviewConfig, stop: Deferred.Deferred<string>, progress: (event: AgentProgress) => void) => ({
   perProvider: config.perProvider,
   optionalGraceMs: config.optionalGraceMinutes * 60_000,
   timeoutMinutes: config.timeoutMinutes,
   stop,
-  progress: (event: Progress) => Effect.sync(() => progress(event)),
+  progress: (event: AgentProgress) => Effect.sync(() => progress(event)),
 })
 
 // macOS sleeps on its own schedule, and a sleeping machine stops the round's agents: caffeinate
@@ -357,7 +350,7 @@ export const round = Effect.fnUntraced(function* (
       return citeText(at === null ? '' : yield* fs.readFileString(file), at)
     })
   const stop = yield* deadline(config.roundTimeoutMinutes)
-  const ask = (questions: Question[]) =>
+  const ask = (questions: AgentQuestion[]) =>
     Effect.gen(function* () {
       report.phase(questions.map((q) => q.label ?? ''))
       return yield* askAll(questions, asking(config, stop, report.progress)).pipe(Effect.provideService(Agents, agents))
@@ -365,7 +358,7 @@ export const round = Effect.fnUntraced(function* (
   const result = yield* runRound<PlatformError>(
     config,
     {
-      templates: yield* readTemplates,
+      templates: yield* (yield* PromptTexts).templates,
       base: range.from,
       head,
       files,
@@ -455,8 +448,11 @@ const issueThere = Effect.fnUntraced(function* (issue: number) {
 })
 
 // The author's reply to an open finding, of the last round or of the ledger. It ends the finding, or
-// goes to the reviewers who found it (src/review/findings.ts says which).
-export const reply = Effect.fnUntraced(function* ({ id, reply: given }: { id: string; reply: Reply }, { lock }: Tools) {
+// goes to the reviewers who found it (./domain/endings.ts says which).
+export const reply = Effect.fnUntraced(function* (
+  { id, reply: given }: { id: string; reply: AuthorReply },
+  { lock }: Tools,
+) {
   const store = yield* ReviewStore
   const git = yield* Git
   const branch = yield* headBranch
@@ -477,7 +473,7 @@ export const reply = Effect.fnUntraced(function* ({ id, reply: given }: { id: st
   const next = replyTo(open, given, state.result.blocking, head)
   if ('refused' in next) return yield* new ReviewRefused({ message: next.refused })
   if ('end' in next) {
-    const end: Ending = next.end
+    const end: FindingEnding = next.end
     if (end.issue !== undefined) yield* issueThere(end.issue)
     // A fix in a commit no round has read keeps the branch from being clean until one does: said
     // before the finding ends, so a write cut short never leaves the branch clean.
@@ -487,7 +483,7 @@ export const reply = Effect.fnUntraced(function* ({ id, reply: given }: { id: st
     return 0
   }
   const answer = next.ask
-  const finding = state.result.findings.find((f) => f.id === id) as Checked
+  const finding = state.result.findings.find((f) => f.id === id) as CheckedFinding
   const config = yield* validConfig(yield* (yield* ProjectConfig).data)
   const known = new Map<string, Agent>()
   for (const lens of Object.values(config.reviewers)) for (const a of lens.with) known.set(agentLabel(a), a)
@@ -502,11 +498,11 @@ export const reply = Effect.fnUntraced(function* ({ id, reply: given }: { id: st
   const finders = finding.foundBy
   if (finders.length === 0) return yield* new ReviewRefused({ message: `${id}: no reviewer to answer` })
   const report = yield* reporting()
-  const templates = yield* readTemplates
+  const texts = yield* (yield* PromptTexts).templates
   const answers = yield* askAll(
     finders.map((b) => ({
       agent: known.get(b.agent) as Agent,
-      prompt: renderReplyPrompt(finding, answer, templates),
+      prompt: renderReplyPrompt(finding, answer, texts),
       session: b.session as string,
       label: `reply ${id} · ${b.agent}`,
     })),
@@ -601,6 +597,7 @@ export const command = (parsed: ReviewCommand) =>
         ConfigInvalid: failure,
         PlaceInvalid: failure,
         BaseError: failure,
+        PromptTextsUnread: failure,
       }),
     )
   }).pipe(Effect.scoped)
@@ -614,7 +611,16 @@ const live = (home: string, env: Record<string, string | undefined>) =>
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(GitLive, GhLive)),
     Layer.provideMerge(ProjectConfigLive),
-    Layer.provideMerge(Layer.mergeAll(AgentsLive, LockLive, NodeFileSystem.layer, Path.layer, Digest.layerWebCrypto)),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        agentsLive(env),
+        PromptTextsLive,
+        LockLive,
+        NodeFileSystem.layer,
+        Path.layer,
+        Digest.layerWebCrypto,
+      ),
+    ),
   )
 
 // Runs a round, a reply or `allow` as the process's main program (src/run-command.ts): its exit

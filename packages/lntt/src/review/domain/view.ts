@@ -1,13 +1,14 @@
-// What lntt review prints and shows of a branch's rounds, from values alone: no I/O and no
-// Effect, so src/review-cli.ts (status, cost) and src/review/command.ts (a round, a reply,
-// allow) share it.
+// What lntt review prints and shows of a branch's rounds, from values alone.
 
-import { type HeadlessAgent as Agent, providerOf } from '../headless.ts'
-import { type Closed, formatTokens, type Ledger, type ReviewState, roundClean, touchedLines } from '../review.ts'
-import { isBlocking, isEnded, isPreexisting, type Open, openFindings } from './findings.ts'
+import { type HeadlessAgent as Agent, providerOf } from './agent.ts'
+import { formatTokens } from './cost.ts'
+import { isBlocking, type OpenFinding, openFindings, roundClean } from './endings.ts'
+import { type ClosedFinding, type ClosedLedger, isEnded, isPreexisting } from './ledger.ts'
+import type { ReviewState } from './state.ts'
+import { touchedLines } from './touched-lines.ts'
 
 // The closed findings of a ledger as it was read: none when it names another branch or is not one.
-export function closedIn(ledger: Partial<Ledger> | null, branch: string): Closed[] {
+export function closedIn(ledger: Partial<ClosedLedger> | null, branch: string): ClosedFinding[] {
   return ledger?.branch === branch && Array.isArray(ledger.closed) ? ledger.closed : []
 }
 
@@ -81,7 +82,7 @@ export function noRoundLine(here: string, running: string): string {
 
 // What the views of a state share: its limit, and what is left of its last round. `closed` is
 // its branch's ledger (closedIn).
-export function stateView(state: ReviewState, maxRounds: number, closed: Closed[]) {
+export function stateView(state: ReviewState, maxRounds: number, closed: ClosedFinding[]) {
   const { result } = state
   const allowed = state.allowed ?? 0
   const limit = maxRounds + allowed
@@ -109,7 +110,7 @@ export function stateView(state: ReviewState, maxRounds: number, closed: Closed[
 }
 
 // The verdict of a finding of the last round, as its line shows it; an entry of the ledger has none.
-const verdictOf = (f: Open): string => (!f.preexisting && 'verdict' in f ? ` ${f.verdict}` : '')
+const verdictOf = (f: OpenFinding): string => (!f.preexisting && 'verdict' in f ? ` ${f.verdict}` : '')
 
 // One line of outcome and one per thing to act on: what a round, the limit and status print.
 // `also` is one more clause of the outcome: a round running, a round refused.
@@ -138,7 +139,7 @@ export function summary(state: ReviewState, view: ReturnType<typeof stateView>, 
     ...(cost === null ? [] : [`$${cost.toFixed(2)}`]),
   ]
   // First what the author's word alone does not end, last the pre-existing ones.
-  const rank = (f: Open) => (f.preexisting ? 2 : isBlocking(f, result.blocking) ? 0 : 1)
+  const rank = (f: OpenFinding) => (f.preexisting ? 2 : isBlocking(f, result.blocking) ? 0 : 1)
   return [
     `lntt review: ${state.branch}: ${outcome.join(', ')}; ${counts.join(', ')}`,
     ...[...open]

@@ -11,7 +11,8 @@
 // Plain logic: the store reads and writes the files on Effect (src/review/store.ts, and
 // src/review/status.ts for lntt review status, cost, --clear and --prune).
 
-import type { Closed, Ledger, ReviewState } from './review.ts'
+import type { ClosedFinding, ClosedLedger } from './review/domain/ledger.ts'
+import type { ReviewState } from './review/domain/state.ts'
 
 // A branch name as a file name: percent-encoded, capitals too, so `feat/1/x` is `feat%2F1%2Fx`
 // and `Fix/A` is `%46ix%2F%41`. No two branches share a file, not even on a case-insensitive
@@ -42,9 +43,9 @@ export function parseState(text: string, path: string, branch: string): ReviewSt
 
 // A branch's ledger file: its closed findings, [] when it names another branch, null when it
 // cannot be read (a write cut short), which the reader says.
-export function parseLedger(text: string, branch: string): Closed[] | null {
+export function parseLedger(text: string, branch: string): ClosedFinding[] | null {
   try {
-    const ledger = JSON.parse(text) as Partial<Ledger>
+    const ledger = JSON.parse(text) as Partial<ClosedLedger>
     if (ledger.branch !== branch) return []
     if (Array.isArray(ledger.closed)) return ledger.closed
   } catch {}

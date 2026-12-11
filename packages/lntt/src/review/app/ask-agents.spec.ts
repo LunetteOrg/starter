@@ -3,39 +3,22 @@ import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as Layer from 'effect/Layer'
 import * as TestClock from 'effect/testing/TestClock'
-import type { HeadlessAgent, Progress, Question } from '../headless.ts'
-import { Agents, askAll } from './asking.ts'
+import { AgentsMemory } from '../adapters/agents-memory.ts'
+import type { AgentProgress, AgentQuestion, HeadlessAgent } from '../domain/agent.ts'
+import { askAll } from './ask-agents.ts'
 
-// Agents in memory: each answers its prompt after the minutes `after` gives it on the Clock,
-// with `reply` as its stdout. `ran` names the prompts whose agent ran, `released` those
-// released before they answered.
-function memoryAgents(after: Record<string, number> = {}, reply = (prompt: string) => ok(prompt)) {
-  const ran: string[] = []
-  const released: string[] = []
-  const layer = Layer.succeed(Agents)(
-    Agents.of({
-      run: (invocation) =>
-        Effect.gen(function* () {
-          ran.push(invocation.stdin)
-          yield* Effect.sleep(Duration.minutes(after[invocation.stdin] ?? 0))
-          return reply(invocation.stdin)
-        }).pipe(Effect.onInterrupt(() => Effect.sync(() => released.push(invocation.stdin)))),
-      problems: () => Effect.succeed([]),
-    }),
-  )
-  return { ran, released, layer }
-}
+// Agents that answer `re <prompt>` after the minutes `after` gives each prompt.
+const memoryAgents = (after: Record<string, number> = {}) =>
+  AgentsMemory({ answer: (q) => `re ${q.prompt}`, after: (q) => after[q.prompt] ?? 0 })
 
-const ok = (text: string) => JSON.stringify({ result: `re ${text}`, session_id: 's', is_error: false })
 const claude: HeadlessAgent = { kind: 'claude' }
 const optional: HeadlessAgent = { kind: 'claude', optional: true }
-const q = (prompt: string, agent = claude): Question => ({ agent, prompt, label: prompt })
+const q = (prompt: string, agent = claude): AgentQuestion => ({ agent, prompt, label: prompt })
 
 const recorded = () => {
   const events: string[] = []
-  const progress = (event: Progress) =>
+  const progress = (event: AgentProgress) =>
     Effect.sync(() => {
       events.push(`${event.type} ${event.label}${event.type === 'end' ? ` ${event.ms}` : ''}`)
     })
@@ -54,7 +37,10 @@ describe('askAll', () => {
         { ok: false, error: 'the round took longer than 60 minutes' },
         { ok: false, error: 'the round took longer than 60 minutes' },
       ])
-      assert.deepStrictEqual(agents.ran, [])
+      assert.deepStrictEqual(
+        agents.asked.map((q) => q.prompt),
+        [],
+      )
       assert.deepStrictEqual(events, ['end A 0', 'end B 0'])
     }).pipe(Effect.provide(agents.layer))
   })
@@ -72,7 +58,10 @@ describe('askAll', () => {
         { ok: false, error: 'stopped' },
         { ok: false, error: 'stopped' },
       ])
-      assert.deepStrictEqual(agents.ran, ['A'])
+      assert.deepStrictEqual(
+        agents.asked.map((q) => q.prompt),
+        ['A'],
+      )
       assert.deepStrictEqual(agents.released, ['A'])
       assert.deepStrictEqual(events, ['start A', `end A ${10 * 60_000}`, 'end B 0'])
     }).pipe(Effect.provide(agents.layer))
@@ -100,19 +89,14 @@ describe('askAll', () => {
     }).pipe(Effect.provide(agents.layer))
   })
 
-  it.effect('a reply that cannot be read, or an agent that cannot be made read-only, is a failure in its place', () => {
-    const agents = memoryAgents({}, (prompt) => (prompt === 'A' ? 'not json' : ok(prompt)))
+  it.effect('an agent that gives no answer is a failure in its place', () => {
+    const agents = AgentsMemory({ answer: (q) => (q.prompt === 'B' ? new Error('exited 1') : `re ${q.prompt}`) })
     return Effect.gen(function* () {
-      const answers = yield* askAll([q('A'), q('B', { kind: 'codex' }), q('C')])
+      const answers = yield* askAll([q('A'), q('B'), q('C')])
       assert.deepStrictEqual(
         answers.map((a) => (a.ok ? a.reply.text : a.error)),
-        [
-          'claude printed no JSON: not json',
-          'codex has no read-only headless mode here; the agents are claude, opencode',
-          're C',
-        ],
+        ['re A', 'exited 1', 're C'],
       )
-      assert.deepStrictEqual(agents.ran, ['A', 'C'], 'the codex agent never runs')
     }).pipe(Effect.provide(agents.layer))
   })
 })

@@ -39,7 +39,7 @@ export function retrospectiveResults(options: { body?: RetroText; data: Record<s
 // A list item that starts with the id of a review finding, bold, code or a checkbox around it.
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/
 const FINDING = /^(?:\[[ xX]\]\s+)?[*_`]*(f\d+)(?![\w-])/
-// How it ended, after a dash, as `lntt review status --body` prints it (src/review/findings.ts): the
+// How it ended, after a dash, as `lntt review status --body` prints it (src/review/domain/endings.ts): the
 // issue by its number, with or without its repository, or by its address.
 const ENDED =
   /\s(?:—|–|-)\s+(?:fixed(?=[\s:.,;)]|$)|dropped:\s*\S|followed up:\s*(?:(?:[\w.-]+\/[\w.-]+)?#[1-9]\d*|https?:\/\/\S+\/issues\/[1-9]\d*))/

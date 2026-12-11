@@ -15,8 +15,9 @@ import type * as PlatformError from 'effect/PlatformError'
 import * as Ref from 'effect/Ref'
 import type { ConfigInvalid } from '../config/ports/project-config.ts'
 import { Git, type GitError } from '../platform/git.ts'
-import type { Closed, Ledger, ReviewState } from '../review.ts'
 import { ledgerPathIn, parseLedger, parseState, statePathIn } from '../review-store.ts'
+import type { ClosedFinding, ClosedLedger } from './domain/ledger.ts'
+import type { ReviewState } from './domain/state.ts'
 import { type PlaceInvalid, placeOf } from './place.ts'
 
 // What reading or writing the store can end with: the place not found or not valid, a file the
@@ -35,10 +36,10 @@ export interface Store {
   readonly readState: (branch: string) => Effect.Effect<ReviewState | null, StoreError>
   readonly writeState: (state: ReviewState) => Effect.Effect<void, StoreError>
   // The branch's closed findings; a ledger that cannot be read is said, and is none.
-  readonly readLedger: (branch: string) => Effect.Effect<Closed[], StoreError>
+  readonly readLedger: (branch: string) => Effect.Effect<ClosedFinding[], StoreError>
   // The same, unsaid: what a summary shows.
-  readonly closed: (branch: string) => Effect.Effect<Closed[], StoreError>
-  readonly writeLedger: (branch: string, closed: Closed[]) => Effect.Effect<void, StoreError>
+  readonly closed: (branch: string) => Effect.Effect<ClosedFinding[], StoreError>
+  readonly writeLedger: (branch: string, closed: ClosedFinding[]) => Effect.Effect<void, StoreError>
   // The command starts its own progress file, before anything that can stop it, so an error is
   // never read as the end of the round before. Once started, emit appends one JSON event per
   // line, with its time; neither ever fails, and emit writes nothing before a start.
@@ -99,7 +100,7 @@ export const makeStore = Effect.fnUntraced(function* <E extends StoreError>(wher
     }),
     closed: (branch) => Effect.map(ledger(branch), ({ closed }) => closed ?? []),
     writeLedger: (branch, closed) =>
-      Effect.flatMap(dir, (at) => write(ledgerPathIn(at, branch), { branch, closed } satisfies Ledger)),
+      Effect.flatMap(dir, (at) => write(ledgerPathIn(at, branch), { branch, closed } satisfies ClosedLedger)),
     startProgress: Effect.gen(function* () {
       const path = `${yield* gitDir}/lntt-review.progress`
       yield* fs.writeFileString(path, '')

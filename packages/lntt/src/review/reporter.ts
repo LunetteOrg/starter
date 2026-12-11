@@ -16,12 +16,12 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Queue from 'effect/Queue'
-import type { Progress } from '../headless.ts'
-import { formatTokens } from '../review.ts'
 import { Pids } from '../worktree/ports/lock-files.ts'
+import type { AgentProgress } from './domain/agent.ts'
+import { formatTokens } from './domain/cost.ts'
+import { duration } from './domain/view.ts'
 import type { Subagents } from './orca.ts'
 import { ReviewStore } from './store.ts'
-import { duration } from './view.ts'
 
 // A beat every 15 seconds says lntt review is alive; stderr hears every second one.
 export const BEAT = Duration.seconds(15)
@@ -70,7 +70,7 @@ export const reporting = Effect.fnUntraced(function* (orca: Subagents | null = n
       if (labels.length > 0)
         later(store.emit({ type: 'phase', phase: phaseOf(labels[0] as string), total: labels.length }))
     },
-    progress(event: Progress) {
+    progress(event: AgentProgress) {
       const phase = phaseOf(event.label)
       if (event.type === 'start') {
         running.set(event.index, event.label)

@@ -1,48 +1,32 @@
-// One round of lntt review on Effect: the lenses the diff touches, each on its agents, then the
-// findings to their verifiers (docs/adr/review-agents.md). The round asks through `ask`, which the
-// command builds over the Agents service and its reporter; a brief and a finding's line are
-// read through `readBrief` and `cite`, which the command gives over the file system. The
-// library's runRound (src/review.ts) runs it with its callbacks on Promises.
+// One round of lntt review: the lenses the diff touches, each on its agents, then the findings to
+// their verifiers (docs/adr/review-agents.md). The round asks through `ask`, which its caller builds
+// over askAll; a brief and a finding's line are read through `readBrief` and `cite`.
 
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import type { Cited } from '../check/domain/cite.ts'
-import type { HeadlessAgent as Agent, Answer, Question } from '../headless.ts'
-import { FsLive } from '../platform/fs.ts'
+import type { Cited } from '../../check/domain/cite.ts'
+import { type HeadlessAgent as Agent, type AgentAnswer, type AgentQuestion, agentLabel } from '../domain/agent.ts'
+import { lensApplies, type ReviewConfig } from '../domain/config.ts'
 import {
-  agentLabel,
   anchorOf,
-  type Checked,
   type Finding,
-  type Found,
-  isNoFindings,
-  lensApplies,
+  type FoundFinding,
   mergeFindings,
-  type Ask as PromiseAsk,
-  type RoundInput as PromiseInput,
-  type PromptValues,
-  type Proof,
-  parseFindings,
-  parseOutcome,
-  type Range,
-  type ReviewConfig,
-  type Reviewed,
-  type RoundResult,
-  renderReviewPrompt,
-  renderVerifyPrompt,
-  repeats,
+  type ReviewedLens,
   SEVERITIES,
-  unreadableLines,
-  verdict,
-  verifiersFor,
-} from '../review.ts'
-import { readTemplates } from './templates.ts'
+} from '../domain/finding.ts'
+import { repeats } from '../domain/ledger.ts'
+import { isNoFindings, parseFindings, unreadableLines } from '../domain/reviewer-reply.ts'
+import type { RoundRange, RoundResult } from '../domain/round.ts'
+import { type CheckedFinding, parseOutcome, type VerifierProof, verdict, verifiersFor } from '../domain/verdict.ts'
+import type { PromptValues } from '../prompts/fill.ts'
+import { renderReviewPrompt } from '../prompts/review.ts'
+import { renderVerifyPrompt } from '../prompts/verify.ts'
 
 // The agents a round asks, each answer in its question's place.
-export type Ask<E = never> = (questions: Question[]) => Effect.Effect<Answer[], E>
+export type Ask<E = never> = (questions: AgentQuestion[]) => Effect.Effect<AgentAnswer[], E>
 
 export interface RoundInput<E = never> extends PromptValues {
-  range: Range
+  range: RoundRange
   // The text of a project lens's brief, by its path in the repository.
   readBrief?: (path: string) => Effect.Effect<string, E>
   // Whether the branch left a line as the base had it (touchedLines on the diff from the
@@ -57,16 +41,16 @@ function unmarked<F extends Finding>(f: F): F {
   return plain as F
 }
 
-function addTokens(total: number | null, answer: Answer): number | null {
+function addTokens(total: number | null, answer: AgentAnswer): number | null {
   return answer.ok && answer.reply.tokens !== null ? (total ?? 0) + answer.reply.tokens : total
 }
 
-function addCost(total: number | null, answer: Answer): number | null {
+function addCost(total: number | null, answer: AgentAnswer): number | null {
   return answer.ok && answer.reply.cost !== null ? Math.round(((total ?? 0) + answer.reply.cost) * 1e6) / 1e6 : total
 }
 
 // An answer's tokens and cost in the round's sums, and its agent named where it reported none.
-function account(result: RoundResult, answer: Answer, agent: Agent): void {
+function account(result: RoundResult, answer: AgentAnswer, agent: Agent): void {
   result.cost = addCost(result.cost, answer)
   result.tokens = addTokens(result.tokens, answer)
   const label = agentLabel(agent)
@@ -81,7 +65,7 @@ export const runRound = <E>(
   config: ReviewConfig,
   input: RoundInput<E>,
   ask: Ask<E>,
-  open: Checked[] = [],
+  open: CheckedFinding[] = [],
 ): Effect.Effect<RoundResult, E> =>
   Effect.gen(function* () {
     const round = input.files.length === 0 ? Math.max(1, input.range.round - 1) : input.range.round
@@ -123,7 +107,7 @@ export const runRound = <E>(
     const answers = yield* ask(
       jobs.map(({ lens, agent, prompt }) => ({ agent, prompt, label: `${lens} · ${agentLabel(agent)}` })),
     )
-    const reviewed: Reviewed[] = []
+    const reviewed: ReviewedLens[] = []
     for (const [i, answer] of answers.entries()) {
       const job = jobs[i] as (typeof jobs)[number]
       account(result, answer, job.agent)
@@ -190,7 +174,7 @@ export const runRound = <E>(
     // A finding on a line past the end of its file is refuted before any verifier is
     // asked; the others carry the line's text to them. A file that is not there may be one
     // the change deletes: its verifiers decide.
-    const found: Found[] = []
+    const found: FoundFinding[] = []
     for (const f of [...carried, ...fresh]) {
       const cited = f.path === null || !input.cite ? null : yield* input.cite(f.path, f.line)
       if (cited && 'missing' in cited && cited.what === 'file') found.push(unmarked(f))
@@ -212,7 +196,7 @@ export const runRound = <E>(
     }
     const kept = found.filter((f) => carried.some((c) => c.id === f.id)).length
     const verified = (i: number): boolean => {
-      const { severity } = found[i] as Found
+      const { severity } = found[i] as FoundFinding
       return (
         config.verify !== null && ((i < kept && severity !== 'note') || config.verify.severities.includes(severity))
       )
@@ -230,17 +214,17 @@ export const runRound = <E>(
         : yield* ask(
             checks.map((c) => ({
               agent: c.agent,
-              prompt: renderVerifyPrompt(found[c.finding] as Found, values),
-              label: `verify ${(found[c.finding] as Found).id} · ${agentLabel(c.agent)}`,
+              prompt: renderVerifyPrompt(found[c.finding] as FoundFinding, values),
+              label: `verify ${(found[c.finding] as FoundFinding).id} · ${agentLabel(c.agent)}`,
             })),
           )
-    const proofs: Proof[][] = found.map(() => [])
+    const proofs: VerifierProof[][] = found.map(() => [])
     verdicts.forEach((answer, i) => {
       const check = checks[i] as (typeof checks)[number]
       account(result, answer, check.agent)
       const by = agentLabel(check.agent)
       if (!answer.ok) {
-        const failure = { lens: `verify ${(found[check.finding] as Found).id}`, agent: by, error: answer.error }
+        const failure = { lens: `verify ${(found[check.finding] as FoundFinding).id}`, agent: by, error: answer.error }
         ;(check.agent.optional ? result.skipped : result.failed).push(failure)
       }
       proofs[check.finding]?.push(
@@ -250,9 +234,9 @@ export const runRound = <E>(
       )
     })
     found.forEach((f, i) => {
-      const mine = proofs[i] as Proof[]
-      const before = i < kept ? (f as Checked) : null
-      const checked: Checked = {
+      const mine = proofs[i] as VerifierProof[]
+      const before = i < kept ? (f as CheckedFinding) : null
+      const checked: CheckedFinding = {
         ...f,
         // Only the verifiers that answered decide; none answering leaves it undecided.
         verdict: verified(i)
@@ -265,33 +249,3 @@ export const runRound = <E>(
     })
     return result
   })
-
-// The library's runRound: its asks, its brief and its cited lines on Promises, each rejection
-// the round's. With no readBrief a brief is read from the working directory, and with no templates
-// lntt's own are read, both through the FileSystem on Node.
-export function runRoundWith(
-  config: ReviewConfig,
-  input: PromiseInput,
-  ask: PromiseAsk,
-  open: Checked[],
-): Promise<RoundResult> {
-  const { readBrief, cite, templates, ...values } = input
-  const sync = <A>(run: () => A) => Effect.try({ try: run, catch: (error) => error })
-  const round = Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    return yield* runRound<unknown>(
-      config,
-      {
-        ...values,
-        templates: templates ?? (yield* readTemplates),
-        readBrief: readBrief
-          ? (path: string) => sync(() => readBrief(path))
-          : (path: string) => fs.readFileString(path),
-        ...(cite ? { cite: (path: string, line: number | null) => sync(() => cite(path, line)) } : {}),
-      },
-      (questions) => Effect.tryPromise({ try: () => ask(questions), catch: (error) => error }),
-      open,
-    )
-  })
-  return Effect.runPromise(round.pipe(Effect.provide(FsLive)))
-}

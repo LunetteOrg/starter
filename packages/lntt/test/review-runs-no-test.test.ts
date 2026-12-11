@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { Checked } from '../src/index.ts'
-import { type PromptValues, renderReviewPrompt as renderReview } from '../src/review.ts'
+import type { PromptValues } from '../src/review/prompts/fill.ts'
+import { renderReviewPrompt as renderReview } from '../src/review/prompts/review.ts'
 import { TEMPLATES } from '../src/testing/templates.ts'
 
 // The prompts filled from lntt's own texts (agents/).

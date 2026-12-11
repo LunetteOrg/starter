@@ -43,8 +43,9 @@ imports is on `Promise` (below).
   brings `ws` and `@types/ws`. Disk is what they cost: a command loads only the modules
   it imports.
 - **What every command loads, or what a caller needs without Effect, stays in a module
-  that imports none** (`exit.ts`, `src/review/agent-env.ts`); a command on Effect loads
-  its Effect modules when it runs.
+  that imports none** (`exit.ts`, `src/review/adapters/agent-env.ts`); a command on Effect loads
+  its Effect modules when it runs. The library's index is not such a module
+  ([what it loads](#the-edge-the-library-and-the-plain-logic)).
 - **Modules are imported by path** (`effect/Effect`, `effect/Layer`), never from the
   `effect` index. Measured on 2026-11-11 with `effect` 4.1.4, node 24.22.1, median of 21
   fresh processes: the eight modules a command uses load in 23 ms, the index in 84 ms.
@@ -62,7 +63,7 @@ What reaches outside the process is a service, and reached only through it: proc
 (Effect's `ChildProcessSpawner`: a command in a process group of its own, stopped with a
 signal to the group and a forced kill after a delay), the file system (Effect's
 `FileSystem`), the clock (Effect's `Clock`, so a test moves time with `TestClock`), git,
-GitHub's CLI, and the agents built on processes. A process is started only through
+GitHub's CLI, and the agents (the review area's port `Agents`). A process is started only through
 `packages/lntt/src/platform/process.ts` (`start`, `run`, `which`), in the `WorkingDir` of
 `packages/lntt/src/ports/working-dir.ts` unless its options name another directory. A service of
 `lntt`'s own is declared with `Context.Service`, its live layer in its module: git is `Git` in
@@ -74,10 +75,7 @@ is a second layer of `Gh`, which `packages/lntt/src/ci/live.ts` gives the candid
 boards) and a dry run, which prints the command of a write, a GraphQL mutation included, instead
 of running it; `HistoryGit` (`packages/lntt/src/ci/adapters/history-git.ts`) the environment git
 starts with and a dry run of its push. `Gh.over` runs the same operations over any runner of gh's
-arguments, for a spec. The agents
-are `Agents` in `packages/lntt/src/review/asking.ts` (one agent run, and what keeps an agent
-from starting), its live layer in `packages/lntt/src/review/agents.ts` over the spawner, and
-`askAll` the logic over it (a slot per provider, the optional agents' grace, a stop); the areas of
+arguments, for a spec. The areas of
 `lntt check` that `lntt review` reads are the check area's port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
 layers. A command that does not load Effect's `Config` for anything else reads the environment
@@ -171,19 +169,22 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 This section describes the areas whose code has not yet taken the shape of
 [lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
 `effect/cli` command, and the library's `Promise` functions run its use cases over its live
-layers (`packages/lntt/src/ci/index.ts` for `ci`).
+layers (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.ts` for `review`).
 
 - **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`): it reads the arguments, a
   usage error exiting 2 before Effect loads, and what the command takes from the session (the directory, the operator's home, the variables, the platform).
 - **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
-  needs no Effect, and they export what a script outside `lntt` uses: there is no synchronous
+  writes no Effect. Importing `@lntt/lntt` loads of Effect what the plain functions and their errors
+  are made of (`effect/Glob`, `effect/Data`, `effect/Result`, the `Context` of a
+  port's file, and what these import), and no use case, live
+  layer or Node service. They export what a script outside `lntt` uses: there is no synchronous
   form of what `lntt` reads on Effect (the configuration, the ci:local lock, the worktree
   adapters, the CI's loaders). A library function whose logic is on Effect (`askAll`,
   `runRound`, `runJobs`, `commitlintConfig`) imports its Effect form with `await import(...)`
   when it is called and runs it with `Effect.runPromise` on Node's layers, its callbacks under
-  `Effect.sync`, `Effect.try` and `Effect.tryPromise` (a `Spawn` is the `Agents` layer
-  `Agents.fromSpawn`, an `AbortSignal` the stop). A `Spawn` that rejects is that agent's failed
+  `Effect.sync`, `Effect.try` and `Effect.tryPromise` (a `Spawn` is the adapter
+  `AgentsSpawn` of the port `Agents`, an `AbortSignal` the stop). A `Spawn` that rejects is that agent's failed
   answer in `askAll`; an ask, a brief or a cited line that throws rejects `runRound` with what it
   threw. A command that does not call it loads no Effect for it.
 - **What reaches nothing is plain functions**, with plain specs, in modules that import from Effect
@@ -207,8 +208,9 @@ layers (`packages/lntt/src/ci/index.ts` for `ci`).
 An area whose code has taken the shape of [lntt-architecture](./lntt-architecture.md) follows
 that record's kinds and levels of tests.
 
-- **A module's unit test sits beside it, named `*.spec.ts`** (`src/review/agents.ts`,
-  `src/review/agents.spec.ts`, which provides an in-memory `ChildProcessSpawner`), as in
+- **A module's unit test sits beside it, named `*.spec.ts`**
+  (`src/review/adapters/agents-processes.ts`, `src/review/adapters/agents-processes.spec.ts`, which
+  provides an in-memory `ChildProcessSpawner`), as in
   `@lntt/test-utils`, where `*.spec.ts` is a unit test and `*.test.ts` an integration
   test. It runs on vitest with `@effect/vitest`
   (`it.effect`, `it.layer`), with the in-memory layers of the services it uses. The specs

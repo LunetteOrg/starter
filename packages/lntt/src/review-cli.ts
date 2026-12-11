@@ -8,7 +8,7 @@ import { env, stderr } from 'node:process'
 import { parseArgs } from 'node:util'
 import { exit } from './exit.ts'
 import type { ReviewCommand } from './review/command.ts'
-import type { Reply } from './review/findings.ts'
+import type { AuthorReply } from './review/domain/endings.ts'
 import type { StatusCommand } from './review/status.ts'
 
 const USAGE = `usage: lntt review [--base <branch>] [--plan]
@@ -86,7 +86,7 @@ function costCommand(args: string[]): StatusCommand {
 
 // What a reply says of its finding: a flag right after it, or the words of the answer, which may hold
 // dashes of their own.
-function parseReply([first, ...rest]: string[]): Reply {
+function parseReply([first, ...rest]: string[]): AuthorReply {
   if (first === '--fixed') {
     if (rest.length > 0) usage('--fixed takes nothing')
     return { kind: 'fixed' }

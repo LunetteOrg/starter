@@ -6,3 +6,8 @@ export const DEFAULT_READY = 'Ready'
 
 // delivery.candidate.status: the board statuses a candidate sets when the file leaves them out.
 export const CANDIDATE_STATUS = Object.freeze({ inRelease: 'In release', done: 'Done' })
+
+// delivery.review.maxRounds and warningRounds: the rounds a branch may take, and those in which a
+// warning blocks.
+export const MAX_ROUNDS = 4
+export const WARNING_ROUNDS = 2
