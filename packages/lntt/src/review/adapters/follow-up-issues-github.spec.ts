@@ -37,6 +37,7 @@ describe('the issue a number names on GitHub', () => {
       assert.strictEqual((yield* find({ error: 'gh: Not Found (HTTP 404)' })).said, 'nothing')
       const { said } = yield* find({ error: 'error connecting to api.github.com\ncheck your connection\n' })
       assert.deepInclude(said, { _tag: 'IssueUnread', said: 'error connecting to api.github.com' })
+      assert.deepInclude((yield* find({ error: '' })).said, { _tag: 'IssueUnread', said: '' }, 'gh printed nothing')
     }),
   )
 })

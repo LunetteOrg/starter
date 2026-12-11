@@ -12,7 +12,11 @@ const CANDIDATE = { delivery: { candidate: { prefix: 'candidate/' } } }
 // A clone of feat/1/x where `commits` are the refs that name one; `git` answers the rest.
 const over = (
   commits: string[],
-  { git = {}, data = {} }: { git?: Parameters<typeof Git.memory>[0]; data?: Record<string, unknown> } = {},
+  {
+    git = {},
+    data = {},
+    invalid = null,
+  }: { git?: Parameters<typeof Git.memory>[0]; data?: Record<string, unknown>; invalid?: string | null } = {},
 ) =>
   ReviewedBranchGit.pipe(
     Layer.provide(
@@ -29,7 +33,7 @@ const over = (
         }),
         // It cannot name the open candidate.
         Gh.memory({}),
-        ProjectConfigMemory({ data }).layer,
+        ProjectConfigMemory({ data, invalid }).layer,
       ),
     ),
   )
@@ -108,9 +112,30 @@ describe('whether the branch under review is merged', () => {
       })
     }),
   )
+
+  it.effect('a configuration that cannot be read is a failure, not a base that is missing', () =>
+    Effect.gen(function* () {
+      const failed = yield* Effect.flip(merged()).pipe(Effect.provide(over(HERE, { invalid: 'board: unknown key' })))
+      assert.match(failed.message, /board: unknown key/)
+    }),
+  )
 })
 
 describe('the branch under review in git', () => {
+  it.effect('a commit is held by what descends from it, not by what it descends from', () => {
+    const history = ['c1', 'c2', 'c3']
+    const git = {
+      isAncestor: (commit: string, of: string) =>
+        Effect.succeed(history.includes(commit) && history.indexOf(commit) <= history.indexOf(of)),
+    }
+    return Effect.gen(function* () {
+      const branch = yield* ReviewedBranch
+      assert.strictEqual(yield* branch.holds('c1', 'c3'), true)
+      assert.strictEqual(yield* branch.holds('c3', 'c1'), false)
+      assert.strictEqual(yield* branch.holds('c99', 'c3'), false, 'rewritten by a rebase')
+    }).pipe(Effect.provide(over([], { git })))
+  })
+
   it.effect('HEAD detached has no name; a branch with no commit has one only as checked out', () =>
     Effect.gen(function* () {
       const detached = { git: { branch: Effect.succeed('HEAD'), current: Effect.succeed('') } }

@@ -25,11 +25,8 @@ The goals of `lntt` are a board, a version control and a way of isolating work t
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
 another way of isolating work, the history kept elsewhere until it is published.
 
-The code takes this shape one area at a time. Until an area has moved, what
-[lntt-command](./lntt-command.md#decision) says of the entry point, the parsers and `--query`,
-what [effect-in-lntt](./effect-in-lntt.md) says of the services (`Git`, `Gh`),
-the edge, the library and the test levels describe its code; each passage is rewritten in the
-change that moves the code it describes.
+Every command's area has this shape. `packages/lntt/src/base/` (the branch names and the base of a
+branch) and `packages/lntt/src/host.ts` do not.
 
 ## Decision
 
@@ -92,9 +89,7 @@ src/
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
-nothing of `ci`. Code of a group that has not yet taken this shape composes an area through its
-`live.ts`, the area's adapters already put together (`lntt review` the mailbox, the
-worktree's lock and the areas of `lntt check` its lenses are named after).
+nothing of `ci`.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
 enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table

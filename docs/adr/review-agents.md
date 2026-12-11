@@ -170,6 +170,9 @@ same way every time; the `review` skill keeps the judgement.
     a blocking finding, are the person's: lntt cannot tell who typed them, as with
     `lntt review allow`, so the pull request body shows each with its severity and
     `decided by a person`.
+  - **`lntt review reply` stops when in doubt.** A flag takes no words beside it: with both, the
+    command exits 2 and closes nothing, so no finding ends in a way other than the one written.
+    An answer that holds a flag is quoted, one that starts with a dash follows `--`.
   - `lntt review status --body` prints the findings the pull request body lists: the
     dropped, the ones their reviewers withdrew, the followed up and the pre-existing, each
     with its end, and any finding still open, as `open`. `lntt check body`

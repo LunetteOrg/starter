@@ -1,8 +1,11 @@
 import { assert, describe, it } from '@effect/vitest'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
 import * as PlatformError from 'effect/PlatformError'
+import * as TestClock from 'effect/testing/TestClock'
 import { memoryFileSystem } from '../../testing/file-system.ts'
 import type { ClosedFinding } from '../domain/ledger.ts'
 import type { ReviewState } from '../domain/state.ts'
@@ -37,13 +40,14 @@ describe('the ledger as files', () => {
       const ledger = yield* Ledger
       assert.strictEqual(yield* ledger.state(BRANCH), null, 'no state yet')
       assert.strictEqual(yield* ledger.closed(BRANCH), null, 'nothing closed yet')
+      yield* TestClock.adjust(Duration.minutes(90))
       yield* ledger.saveState(STATE_OF)
       yield* ledger.saveClosed(BRANCH, [{ id: 'f1' } as ClosedFinding])
       assert.strictEqual(fs.text(STATE), `${JSON.stringify(STATE_OF, null, 2)}\n`)
       assert.strictEqual(fs.text(CLOSED), `${JSON.stringify({ branch: BRANCH, closed: [{ id: 'f1' }] }, null, 2)}\n`)
       const saved = yield* ledger.state(BRANCH)
       assert.deepStrictEqual([saved?.where, saved?.text], [STATE, fs.text(STATE)])
-      assert.ok(saved?.updated instanceof Date)
+      assert.strictEqual(saved?.updated.toISOString(), '1970-01-01T01:30:00.000Z')
       assert.strictEqual((yield* ledger.closed(BRANCH))?.where, CLOSED)
     }).pipe(Effect.provide(layer))
   })
@@ -61,6 +65,22 @@ describe('the ledger as files', () => {
       assert.strictEqual(yield* ledger.removeClosed('feat/2/y'), true)
       assert.isString(fs.text(`${DIR}/state/Fix%2FA.json`))
     }).pipe(Effect.provide(layer))
+  })
+
+  it.effect('a file system that keeps no time gives the epoch', () => {
+    const { fs } = setup()
+    const timeless = Layer.effect(FileSystem.FileSystem)(
+      Effect.map(FileSystem.FileSystem, (inner) => ({
+        ...inner,
+        stat: (path: string) => Effect.map(inner.stat(path), (info) => ({ ...info, mtime: Option.none<Date>() })),
+      })),
+    ).pipe(Layer.provide(fs.layer))
+    return Effect.gen(function* () {
+      yield* TestClock.adjust(Duration.minutes(90))
+      const ledger = yield* ledgerIn(Effect.succeed(DIR))
+      yield* ledger.saveState(STATE_OF)
+      assert.strictEqual((yield* ledger.state(BRANCH))?.updated.getTime(), 0)
+    }).pipe(Effect.provide(timeless))
   })
 
   it.effect('a folder it may not list is a failure, never no branch', () => {

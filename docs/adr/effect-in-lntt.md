@@ -114,16 +114,13 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   alone exits at once on any code but 0, and a pipe on macOS takes writes
   asynchronously, so a document written before an exit 3 or 4 would arrive cut.
   `runMain`'s own error reporting is off: its log format is not `lntt`'s.
-- **`exit.ts` imports no Effect,** because every command loads it while it reads its
-  arguments, before Effect: in an area that has not taken the shape of
-  [lntt-architecture](./lntt-architecture.md), a usage error exits 2 having loaded none (on
-  `effect/cli`, `src/main.ts` loads Effect to parse). `effect/Runtime` and
+- **`exit.ts` imports no Effect:** `bin/lntt.ts` loads it before `src/main.ts`, which loads
+  Effect to parse the arguments. `effect/Runtime` and
   `NodeRuntime` take about 24 ms each to load (measured on 2026-11-11, `effect` 4.1.4,
   node 24.22.1, median of 11 fresh processes). Running on `runCommand` is what a command
   pays for one way to run: `lntt guide`, which prints a file, took 120 ms before it ran on
   Effect (commit 8b077ee) and 156 ms after (09be0a7), measured on 2026-11-20, `effect` 4.1.4,
-  node 24.22.1, median of 21 fresh processes. A command of an area not yet moved loads `run-command.ts` once its arguments are read;
-  `src/main.ts` loads it to parse them.
+  node 24.22.1, median of 21 fresh processes.
 - **A resource is acquired with its release** (`Effect.acquireRelease`), in the scope of
   the command or of the step that uses it. Nothing on Effect is released from
   `process.on('exit')` or from a signal handler.
@@ -163,14 +160,12 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
 
 ### The edge, the library and the plain logic
 
-This section describes the areas whose code has not yet taken the shape of
-[lntt-architecture](./lntt-architecture.md); in an area that has, the edge is the area's
-`effect/cli` command, and the library's `Promise` functions run its use cases over its live
-layers (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.ts` for `review`).
-
-- **The edge of a command is its parser** (`packages/lntt/src/*-cli.ts`): it reads the arguments, a
-  usage error exiting 2 before Effect loads, and what the command takes from the session (the directory, the operator's home, the variables, the platform).
-- **The library is on `Promise`.** `@lntt/lntt` (`packages/lntt/src/index.ts`) and
+- **The edge of a command is its area's `effect/cli` command** (`cli/` in
+  [lntt-architecture](./lntt-architecture.md)): it reads the arguments, a usage error exiting 2.
+  What the command takes from the session (the directory, the operator's home, the variables, the
+  platform) is read in the area's `live.ts`.
+- **The library is on `Promise`,** its functions running an area's use cases over its live layers
+  (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.ts` for `review`). `@lntt/lntt` (`packages/lntt/src/index.ts`) and
   `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
   writes no Effect. Importing `@lntt/lntt` loads of Effect what the plain functions and their errors
   are made of (`effect/Glob`, `effect/Data`, `effect/Result`, the `Context` of a
@@ -202,8 +197,7 @@ layers (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.
 
 ### Tests beside each module
 
-An area whose code has taken the shape of [lntt-architecture](./lntt-architecture.md) follows
-that record's kinds and levels of tests.
+The kinds and levels of an area's tests are in [lntt-architecture](./lntt-architecture.md).
 
 - **A module's unit test sits beside it, named `*.spec.ts`**
   (`src/review/adapters/agents-processes.ts`, `src/review/adapters/agents-processes.spec.ts`, which

@@ -1,7 +1,9 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as PlatformError from 'effect/PlatformError'
 import * as TestClock from 'effect/testing/TestClock'
 import { Git } from '../../platform/git.ts'
 import { memoryFileSystem } from '../../testing/file-system.ts'
@@ -45,6 +47,34 @@ describe('the progress file', () => {
       assert.strictEqual(yield* progress.started, false)
       assert.strictEqual(fs.text(PROGRESS), undefined)
     }).pipe(Effect.provide(layer))
+  })
+
+  it.effect('an event that cannot be written once started is no failure', () => {
+    const { fs } = setup()
+    const full = Layer.effect(FileSystem.FileSystem)(
+      Effect.map(FileSystem.FileSystem, (inner) => ({
+        ...inner,
+        writeFileString: (path: string, text: string, options?: Parameters<typeof inner.writeFileString>[2]) =>
+          options?.flag === 'a'
+            ? Effect.fail(
+                PlatformError.systemError({
+                  _tag: 'WriteZero',
+                  module: 'FileSystem',
+                  method: 'writeFileString',
+                  pathOrDescriptor: path,
+                }),
+              )
+            : inner.writeFileString(path, text, options),
+      })),
+    ).pipe(Layer.provide(fs.layer))
+    const git = Git.memory({ gitDir: Effect.succeed(GIT_DIR) })
+    return Effect.gen(function* () {
+      const progress = yield* RoundProgress
+      yield* progress.start
+      yield* progress.emit({ type: 'round' })
+      assert.strictEqual(fs.text(PROGRESS), '')
+      assert.strictEqual(yield* progress.started, true)
+    }).pipe(Effect.provide(RoundProgressFile.pipe(Layer.provide(Layer.merge(full, git)))))
   })
 
   it.effect('a removal says whether there was one', () => {
