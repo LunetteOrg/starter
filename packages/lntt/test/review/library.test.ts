@@ -233,6 +233,8 @@ describe('several agents at once', () => {
     let started = 0
     const spawn: Spawn = (_inv, signal) => {
       started++
+      // Once an agent runs, however long Effect took to load.
+      setTimeout(() => round.abort('the round took longer than 60 minutes'), 10)
       return new Promise((_, reject) =>
         signal?.addEventListener('abort', () => reject(new Error(String(signal.reason)))),
       )
@@ -246,7 +248,6 @@ describe('several agents at once', () => {
       () => {},
       { perProvider: 1, signal: round.signal },
     )
-    setTimeout(() => round.abort('the round took longer than 60 minutes'), 10)
     const results = await pending
     assert.deepEqual(
       results.map((a) => (a.ok ? 'ok' : a.error)),
