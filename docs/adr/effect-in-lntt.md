@@ -12,8 +12,7 @@ tags: [lntt, effect, errors, processes, signals, tests]
 worktree's lock, the agents of a review round and their process groups, a scratch
 worktree, the bytes still in a pipe to stdout. Each command releases them by hand, with
 `process.on('exit')`, signal handlers, module-level sets of pids and an
-`AbortController` shared across the module (`packages/lntt/src/review-cli.ts`, the
-spawner and `stopAgentsOnInterrupt`), and every new command repeats the pattern and its
+`AbortController` shared across the module, and every new command repeats the pattern and its
 mistakes. The errors a command can end with are not in any signature: a caller learns
 them by reading the code. The logic reaches the machine (git, the file system, child
 processes, the clock) directly, so it is tested only through the CLI as a process,
@@ -55,9 +54,8 @@ imports is on `Promise` (below).
 
 ### Services
 
-This section describes the areas whose code has not yet taken the shape of
-[lntt-architecture](./lntt-architecture.md); an area that has takes its ports from that record,
-written in the area's terms.
+The ports of an area, written in its terms, are in [lntt-architecture](./lntt-architecture.md);
+this section is what their adapters stand on.
 
 What reaches outside the process is a service, and reached only through it: processes
 (Effect's `ChildProcessSpawner`: a command in a process group of its own, stopped with a
@@ -79,9 +77,8 @@ arguments, for a spec. The areas of
 `lntt check` that `lntt review` reads are the check area's port `Checks` (`packages/lntt/src/check/ports/checks.ts`). A
 module's logic depends on services, never on `node:` modules, and its test provides in-memory
 layers. A command that does not load Effect's `Config` for anything else reads the environment
-at the edge (its parser, or its area's `live.ts` in an area that has the shape of
-[lntt-architecture](./lntt-architecture.md)), and passes it in as an input (the operator's home, `LNTT_MESSAGES_DIR`,
-the session's variables as `HostEnv` in `packages/lntt/src/review/orca.ts`): `Config` alone took
+at the edge, its area's `live.ts`, and passes it to the adapters as an input (the operator's home, `LNTT_MESSAGES_DIR`,
+the session's variables in `packages/lntt/src/review/live.ts`): `Config` alone took
 some 70 ms to load in #335's measure (`effect` 4.1.4). Code that a command reaches with `Config`
 already loaded reads it there (`GITHUB_REPOSITORY` in the base, `CLAUDE_CODE_SESSION_ID` in a
 round). The files `lntt` ships beside its code (`agents/`, `skills/`) are read

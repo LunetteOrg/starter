@@ -133,6 +133,9 @@ pnpm exec lntt review reply <id> "<the reason>"   # dropped: one line, which the
 pnpm exec lntt review reply <id> --issue <n>      # followed up by an issue the person confirmed
 ```
 
+The flag takes no words beside it. Quote the answer and the reason; an answer that starts with a
+dash goes after `--`: `pnpm exec lntt review reply <id> -- "- <the answer>"`.
+
 - Fix it when it is cheap and the effect it names is real. After `--fixed` the branch is
   clean only once a round has read that commit, so fix together what you mean to fix.
 - Drop it when its effect is not real or not worth the change, and say why.

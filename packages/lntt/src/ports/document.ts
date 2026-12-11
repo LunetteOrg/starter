@@ -26,6 +26,9 @@ export interface DocumentQuery {
   readonly command: string
   // The command's exit code, kept when the query succeeds: 0 when absent.
   readonly code?: number
+  // A failure of jq while running, given its exit code: an exit code of the command's own and the line
+  // before jq's message, null for jq's failure as it is (`lntt review status` with no round to read).
+  readonly onFailure?: (exitCode: number) => { code: number; line: string } | null
 }
 
 // Where a command leaves its query: src/main.ts gives each run a box of its own.

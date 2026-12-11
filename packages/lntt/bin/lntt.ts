@@ -203,11 +203,7 @@ import { finish } from '../src/exit.ts'
 
 // Every command ends through finish: stdout and stderr drain before the process exits, so a
 // long document through a pipe arrives whole (src/exit.ts).
-// `lntt review` still dispatches from here to its own parser; every other command, `--help` and
-// `-h` included, runs on effect/cli from src/main.ts, the entry point of the areas that have taken
-// the shape of docs/adr/lntt-architecture.md.
-const args = argv.slice(2)
+// Every command runs on effect/cli, from src/main.ts.
 await finish(async () => {
-  if (args[0] === 'review') await (await import('../src/review-cli.ts')).main(args.slice(1))
-  else await (await import('../src/main.ts')).main(args)
+  await (await import('../src/main.ts')).main(argv.slice(2))
 })

@@ -11,18 +11,15 @@ tags: [lntt, effect, architecture, hexagonal, ports, adapters, cli, tests]
 `@lntt/lntt` runs on Effect ([effect-in-lntt](./effect-in-lntt.md)), and its services already
 have live and in-memory layers. What the code does not have is one place for each concern:
 
-- **One command is spread across unrelated files.** A review is `review-cli.ts` (arguments),
-  `review-store.ts` (its state) and the modules of `review/`, some in the folders of the shape
-  below and some beside them.
+- **The parts of one command have no place of their own.** Its arguments, its state, its rules
+  and what it asks of the machine are told apart by reading the files, not by where they are.
 - **The services are shaped by the technology, not by what `lntt` needs.** `Gh` is one service
   with the operations of several commands and a generic `graphql(query, vars)`: a command that
   sends GraphQL strings through it has specs that answer GraphQL, and a board on GitLab would
   change the program. A use case that calls `Git`'s commands directly is git's by construction.
-- **A dispatcher beside the CLI** (`bin/lntt.ts`) that sends `lntt review` to a parser of its own,
-  with its own copy of the handling of a usage error.
 - **The same task done several ways:** test layers named `memory`, `at`, `none`,
   `over`, or missing.
-- **Files that hold several roles** (`review/command.ts`, `platform/gh.ts`).
+- **Files that hold several roles** (`platform/gh.ts`).
 
 The goals of `lntt` are a board, a version control and a way of isolating work that can each be
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
