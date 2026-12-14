@@ -92,7 +92,8 @@ src/
 | `platform/` | `platform/`, the shared `src/ports/`, Effect: no area |
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
-`adapters/` or `cli/`, and the areas form no cycle. A piece several areas need lives in the
+`adapters/` or `cli/`; only the composing files (`live.ts`, `main.ts`, `lib/`) take another
+area's adapters or live layers, as the table says. The areas form no cycle. A piece several areas need lives in the
 area whose terms it is in, and the others reach it through that area's `domain/` and `ports/`:
 the base of a branch and the candidates' names are `branch`'s (`branch/domain/base.ts`, the port
 `BranchBase`), which the adapters of `ci`, `review` and `worktree` take, and `branch` imports
