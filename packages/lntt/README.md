@@ -253,7 +253,7 @@ label, on the open candidate unless `--pr <n>` names another pull request: the l
 the configured one equal to it ignoring case, or the only one it starts (`--label to`
 is `To automate (hook/skill/agent)`); an empty label or `none` takes the item on its
 line, a label with a value gets sub-bullets; the markers and the other labels stay.
-With no comment holding the block, it writes one. On a candidate, `lntt check body`
+With no comment holding the block, it writes one; with no open candidate and no `--pr`, it exits 1. On a candidate, `lntt check body`
 reads that comment instead of the body: the first comment holding the start marker on a
 line of its own.
 
@@ -297,7 +297,7 @@ The worktree starts from the base (`--base` names another one), on every host:
 ### The base of a branch
 
 `lntt worktree start`, `lntt review` and `lntt ci local` find a branch's base one way
-(`packages/lntt/src/base/base.ts`, decided in the project's worktree tooling record):
+(`packages/lntt/src/branch/adapters/branch-base-git.ts`, decided in the project's worktree tooling record):
 
 - **The open candidate**, asked to GitHub with `gh pr list` when `delivery.candidate` is
   set: a new worktree starts from `origin/<candidate>`; a branch that descends from it

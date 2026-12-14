@@ -12,6 +12,7 @@ import { availableParallelism, homedir, hostname, loadavg } from 'node:os'
 import { env, stdout, version } from 'node:process'
 import * as Layer from 'effect/Layer'
 import { ReadyBoardGitHub } from '../board/adapters/ready-board-github.ts'
+import { BranchBaseGit } from '../branch/adapters/branch-base-git.ts'
 import { ProjectConfigLive } from '../config/live.ts'
 import { FsLive } from '../platform/fs.ts'
 import { GhLive, ghWith } from '../platform/gh.ts'
@@ -47,7 +48,7 @@ export const LocalLive = Layer.mergeAll(
   ProjectConfigLive,
   SignalsNode,
   Layer.mergeAll(
-    LocalCommitGit.pipe(Layer.provide(Layer.mergeAll(GitLive, GhLive))),
+    LocalCommitGit.pipe(Layer.provide(BranchBaseGit), Layer.provide(Layer.mergeAll(GitLive, GhLive))),
     CiFilesDisk,
     CircleCiCli,
     LockLive,

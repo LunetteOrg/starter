@@ -1,22 +1,22 @@
-// `lntt ci`: the CI of a Lunette project, run on the local machine from the
+// `@lntt/lntt/ci`, the library of `lntt ci`: the CI of a Lunette project, run on the local machine from the
 // provider's own configuration (`lntt ci local`, `pnpm ci:local`). The command runs on Effect
 // (src/ci/app/local.ts); what the library exports here is its plain logic, and the run of a plan on
 // Promise (`runJobs`, `stopRunning`, `machineLoad`), which loads the Effect form when it is called.
 
-import type { Job } from './domain/plan.ts'
-import { type JobResult, KILL_AFTER_MS } from './domain/run.ts'
+import type { Job } from '../ci/domain/plan.ts'
+import { type JobResult, KILL_AFTER_MS } from '../ci/domain/run.ts'
 
-export { actionName, versionMatches } from './domain/actions.ts'
-export { candidateConfigOf } from './domain/candidate-config.ts'
-export { CircleciLoginRejected, mappingParameters, type Processor } from './domain/circleci.ts'
-export { evaluateWhen } from './domain/circleci-when.ts'
-export { type CiConfig, ciConfigOf, emptyConfig } from './domain/config.ts'
-export type { Event, EventName, EventOptions } from './domain/event.ts'
-export { evaluate, interpolate } from './domain/expressions.ts'
-export { holdDeadline, type LockScope, MAX_HOLD_MINUTES } from './domain/lock.ts'
-export type { Job, JobState, Local, Step } from './domain/plan.ts'
-export { formatList, formatReport } from './domain/report.ts'
-export { exitCode, type JobResult, timeoutText } from './domain/run.ts'
+export { actionName, versionMatches } from '../ci/domain/actions.ts'
+export { candidateConfigOf } from '../ci/domain/candidate-config.ts'
+export { CircleciLoginRejected, mappingParameters, type Processor } from '../ci/domain/circleci.ts'
+export { evaluateWhen } from '../ci/domain/circleci-when.ts'
+export { type CiConfig, ciConfigOf, emptyConfig } from '../ci/domain/config.ts'
+export type { Event, EventName, EventOptions } from '../ci/domain/event.ts'
+export { evaluate, interpolate } from '../ci/domain/expressions.ts'
+export { holdDeadline, type LockScope, MAX_HOLD_MINUTES } from '../ci/domain/lock.ts'
+export type { Job, JobState, Local, Step } from '../ci/domain/plan.ts'
+export { formatList, formatReport } from '../ci/domain/report.ts'
+export { exitCode, type JobResult, timeoutText } from '../ci/domain/run.ts'
 
 interface RunOptions {
   log: (line: string) => void
@@ -43,7 +43,7 @@ interface RunOptions {
 // The runs the Promise form started and has not finished: stopRunning stops them.
 const running = new Set<{ stop: () => void; done: Promise<unknown> }>()
 
-const live = async () => (await import('./live.ts')).StepsLive
+const live = async () => (await import('../ci/live.ts')).StepsLive
 
 // The run on the machine. An abort of `signal` starts nothing more and stops the running command;
 // the results still come back, the rest skipped as interrupted.
@@ -51,7 +51,7 @@ export async function runJobs(jobs: Job[], options: RunOptions): Promise<JobResu
   const [Effect, Deferred, runner, layer] = await Promise.all([
     import('effect/Effect'),
     import('effect/Deferred'),
-    import('./app/run-jobs.ts'),
+    import('../ci/app/run-jobs.ts'),
     live(),
   ])
   const stop = Deferred.makeUnsafe<void>()
@@ -99,6 +99,6 @@ export function stopRunning({ capMs = KILL_AFTER_MS }: { killAfterMs?: number; c
 
 // The load average, the cores, and the containers running.
 export async function machineLoad(): Promise<string> {
-  const [Effect, runner, layer] = await Promise.all([import('effect/Effect'), import('./app/run-jobs.ts'), live()])
+  const [Effect, runner, layer] = await Promise.all([import('effect/Effect'), import('../ci/app/run-jobs.ts'), live()])
   return Effect.runPromise(runner.machineLoad.pipe(Effect.provide(layer)))
 }

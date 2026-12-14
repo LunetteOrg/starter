@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { candidateNumber, candidateRules, defaultOf, highestCandidate, localRefs, openCandidateOf } from './names.ts'
+import { candidateNumber, candidateRules, defaultOf, highestCandidate, localRefs, openCandidateOf } from './base.ts'
 
 describe('the names the base reads', () => {
   it('delivery.candidate gives the base, main by default, and the prefix; no section is no candidate', () => {

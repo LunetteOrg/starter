@@ -8,6 +8,7 @@
 
 import { env } from 'node:process'
 import * as Layer from 'effect/Layer'
+import { BranchBaseGit } from '../branch/adapters/branch-base-git.ts'
 import { BranchIssuesGitHub } from '../branch/adapters/github.ts'
 import { ProjectConfigLive } from '../config/live.ts'
 import { messagesLive } from '../messages/live.ts'
@@ -40,7 +41,7 @@ export const startLive = (host: WorktreeHost | undefined) => {
     hosts[host ?? worktreeHost(env)],
     ApprovalsFiles.pipe(Layer.provide(mailbox)),
     BriefsFiles,
-    BasesGit,
+    BasesGit.pipe(Layer.provide(BranchBaseGit)),
     BranchIssuesGitHub,
     ProjectConfigLive,
   ).pipe(
