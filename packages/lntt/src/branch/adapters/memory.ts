@@ -4,7 +4,7 @@
 
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import type { Base, BaseFor } from '../domain/base.ts'
+import type { Base, BaseFor, CandidateRules } from '../domain/base.ts'
 import type { IssueData } from '../domain/convention.ts'
 import { BaseError, BranchBase } from '../ports/branch-base.ts'
 import { BranchIssues } from '../ports/branch-issues.ts'
@@ -61,8 +61,8 @@ export interface BranchBaseState {
   repositoryDefault: string
   // The candidate pointing at HEAD, by prefix.
   candidates: Record<string, string>
-  // The kinds of base asked, in order.
-  asked: BaseFor[]
+  // The bases asked, in order: the project's delivery.candidate and the kind.
+  asked: { candidate: CandidateRules | null; kind: BaseFor }[]
 }
 
 // The bases given: the ref of a branch is its origin/ copy when the clone has it, else the branch.
@@ -71,9 +71,9 @@ export const BranchBaseMemory = (state: BranchBaseState) => {
   const missing = (message: string) => Effect.fail(new BaseError({ message }))
   return Layer.succeed(BranchBase)(
     BranchBase.of({
-      of: (_candidate, kind) =>
+      of: (candidate, kind) =>
         Effect.suspend(() => {
-          state.asked.push(kind)
+          state.asked.push({ candidate, kind })
           const base = state.bases[kind]
           return base ? Effect.succeed(base) : missing(`no base for a ${kind} branch`)
         }),

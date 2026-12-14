@@ -19,7 +19,10 @@ describe('BranchBaseMemory', () => {
       assert.strictEqual((yield* base.of(null, 'new')).ref, 'origin/candidate/13')
       const error = yield* Effect.flip(base.of(null, 'head'))
       assert.strictEqual(error._tag, 'BaseError')
-      assert.deepStrictEqual(given.asked, ['new', 'head'])
+      assert.deepStrictEqual(given.asked, [
+        { candidate: null, kind: 'new' },
+        { candidate: null, kind: 'head' },
+      ])
     }),
   )
 

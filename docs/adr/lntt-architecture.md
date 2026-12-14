@@ -93,7 +93,8 @@ src/
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
 `adapters/` or `cli/`; only the composing files (`live.ts`, `main.ts`, `lib/`) take another
-area's adapters or live layers, as the table says. The areas form no cycle. A piece several areas need lives in the
+area's adapters or live layers, as the table says, and the tests, which import what they test and
+their harness, another area's `memory` adapters included. The areas form no cycle. A piece several areas need lives in the
 area whose terms it is in, and the others reach it through that area's `domain/` and `ports/`:
 the base of a branch and the candidates' names are `branch`'s (`branch/domain/base.ts`, the port
 `BranchBase`), which the adapters of `ci`, `review` and `worktree` take, and `branch` imports
@@ -264,8 +265,9 @@ test and their harness.
   layer says nothing about which port a program reaches or which technology an adapter wraps.
 - **Ports shaped by the technology** (`Gh.graphql`, `Git` commands). They tie each use case to
   GitHub and git, which the goals of `lntt` allow to change.
-- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves some tens of
-  milliseconds at start, and keeps a parser, help text and error handling per group to
+- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saved about 35 ms at start:
+  `lntt get project.phase` took 158 ms on it and 193 ms on `effect/cli` (mean of 10 runs, three
+  series, `effect` 4.1.4, measured on the change that moved `config` to it, merged on 2026-12-01). It keeps a parser, help text and error handling per group to
   maintain by hand.
 - **`--json` and `--query` as global flags of `lntt`.** A flag of the root command is written
   before the subcommand (`lntt --json board`), which breaks every script and hook that writes it
