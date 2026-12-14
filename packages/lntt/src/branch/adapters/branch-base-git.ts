@@ -1,13 +1,13 @@
-// The base a branch is compared with or started from, found one way by lntt worktree start, lntt
-// review and lntt ci local (docs/adr/worktree-tooling.md): the open candidate when there is one,
-// else the default branch, always as the remote's copy. A local branch may be behind its remote,
-// so it is never the base unless --base names it. On Effect, over the Git and Gh services.
+// BranchBaseGit: the BranchBase port on git's refs and, for the open candidate, GitHub (the Git and
+// Gh services of platform/): the open candidate when there is one, else the default branch, always
+// as the remote's copy. A local branch may be behind its remote, so it is never the base unless
+// --base names it. The functions below are the adapter's steps, which its spec runs one by one.
 
 import * as Config from 'effect/Config'
-import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
-import { Gh } from '../platform/gh.ts'
-import { Git } from '../platform/git.ts'
+import * as Layer from 'effect/Layer'
+import { Gh } from '../../platform/gh.ts'
+import { Git } from '../../platform/git.ts'
 import {
   type Base,
   type BaseFor,
@@ -16,10 +16,8 @@ import {
   highestCandidate,
   localRefs,
   openCandidateOf,
-} from './names.ts'
-
-// A base the clone cannot give: a ref not fetched, a --base that names nothing.
-export class BaseError extends Data.TaggedError('BaseError')<{ message: string }> {}
+} from '../domain/base.ts'
+import { BaseError, BranchBase } from '../ports/branch-base.ts'
 
 // The branch origin/HEAD points at, else `main`.
 export const repositoryDefault = Effect.flatMap(Git, (git) => Effect.map(git.originHead, defaultOf))
@@ -124,3 +122,24 @@ export const projectBase = (candidate: CandidateRules | null, kind: BaseFor) =>
     openCandidate: candidate ? githubCandidate(candidate) : Effect.succeed(null),
     for: kind,
   })
+
+// What git, gh or the environment said, as the port's failure.
+const failed = (error: { readonly message: string }) =>
+  error instanceof BaseError ? error : new BaseError({ message: error.message })
+
+export const BranchBaseGit = Layer.effect(BranchBase)(
+  Effect.gen(function* () {
+    const git = yield* Git
+    const gh = yield* Gh
+    const provided = <A, E extends { readonly message: string }>(effect: Effect.Effect<A, E, Git | Gh>) =>
+      effect.pipe(Effect.provideService(Git, git), Effect.provideService(Gh, gh), Effect.mapError(failed))
+    return BranchBase.of({
+      of: (candidate, kind) => provided(projectBase(candidate, kind)),
+      named: (branch) => provided(localRef(branch)),
+      remote: (branch) => provided(remoteRef(branch)),
+      defaultBranch: (candidate) => provided(defaultBranch(candidate)),
+      repositoryDefault: provided(repositoryDefault),
+      candidateAtHead: (prefix) => provided(candidateAt(prefix)),
+    })
+  }),
+)

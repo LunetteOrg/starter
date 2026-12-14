@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import { BLOCKER, reviewWorld } from '../../testing/review-branch.ts'
-import { lnttReview } from '../../testing/review-cli.ts'
+import { lnttReview } from '../../testing/review-command.ts'
 
 describe('lntt review: a round, and its exit code', () => {
   it.effect('0 clean, 1 with a finding open, 3 at the limit, 1 for a failure, its error line said once', () =>

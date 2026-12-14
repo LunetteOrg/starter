@@ -2,7 +2,7 @@
 // issue or pull request of a repository, with its title and URL from `gh`, cached in
 // <git dir>/lntt-issue-titles.json for a day. The plugin's issue-titles hook shows what
 // this finds; any agent can ask it before writing (`lntt refs`, ../cli/refs.ts).
-// Nothing here loads src/index.ts: the hook waits for it.
+// Nothing here loads src/lib/index.ts: the hook waits for it.
 //
 // Plain logic, no node: module and no Effect: the mentions of a text, what is safe to show,
 // and the cache as text. The lookups are ../app/resolve.ts, over the ports RefTitles and

@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { SHELLS } from '../../src/ci/domain/actions.ts'
 import type { Job, Local, Step } from '../../src/ci/domain/plan.ts'
-import { runJobs, stopRunning } from '../../src/ci/index.ts'
+import { runJobs, stopRunning } from '../../src/lib/ci.ts'
 
-// The library's Promise form of the run (src/ci/index.ts) on real processes: what only a process
+// The library's Promise form of the run (src/lib/ci.ts) on real processes: what only a process
 // group on the machine shows. The run's logic is src/ci/app/run-jobs.spec.ts's, on an in-memory spawner.
 
 let dir: string

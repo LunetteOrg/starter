@@ -8,7 +8,7 @@
 
 import * as Data from 'effect/Data'
 import * as Result from 'effect/Result'
-import { candidateNumber as numberOf } from '../../base/names.ts'
+import { candidateNumber as numberOf } from '../../branch/domain/base.ts'
 import { matchAutomated } from '../../sync/domain/automated.ts'
 import type { CandidateConfig } from './candidate-config.ts'
 

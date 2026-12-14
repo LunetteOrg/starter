@@ -121,6 +121,12 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   pays for one way to run: `lntt guide`, which prints a file, took 120 ms before it ran on
   Effect (commit 8b077ee) and 156 ms after (09be0a7), measured on 2026-11-20, `effect` 4.1.4,
   node 24.22.1, median of 21 fresh processes.
+- **What a command costs at start, with every command on `effect/cli`** (the revisit trigger of
+  [lntt-architecture](./lntt-architecture.md#when-to-deviate-revisit-triggers) reads it): `lntt get
+  project.phase` takes 225 ms and `lntt --help` 155 ms, against node's own 22 ms (`node -e 0`).
+  Measured on 2026-12-14 as above: `node bin/lntt.ts <args>` from `packages/lntt`, `effect` 4.1.4,
+  node 24.22.1, median of 21 fresh processes after one warm-up, three series (224–227 ms and
+  155–159 ms), on a machine with a load average between 4 and 7.
 - **A resource is acquired with its release** (`Effect.acquireRelease`), in the scope of
   the command or of the step that uses it. Nothing on Effect is released from
   `process.on('exit')` or from a signal handler.
@@ -165,8 +171,9 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   What the command takes from the session (the directory, the operator's home, the variables, the
   platform) is read in the area's `live.ts`.
 - **The library is on `Promise`,** its functions running an area's use cases over its live layers
-  (`packages/lntt/src/ci/index.ts` for `ci`, `packages/lntt/src/lib/review.ts` for `review`). `@lntt/lntt` (`packages/lntt/src/index.ts`) and
-  `@lntt/lntt/ci` export plain functions and `Promise` functions, so a script that imports them
+  (`packages/lntt/src/lib/ci.ts` for `ci`, `packages/lntt/src/lib/review.ts` for `review`,
+  `packages/lntt/src/lib/refs.ts` for `refs`). `@lntt/lntt` (`packages/lntt/src/lib/index.ts`) and
+  `@lntt/lntt/ci` (`packages/lntt/src/lib/ci.ts`) export plain functions and `Promise` functions, so a script that imports them
   writes no Effect. Importing `@lntt/lntt` loads of Effect what the plain functions and their errors
   are made of (`effect/Glob`, `effect/Data`, `effect/Result`, the `Context` of a
   port's file, and what these import), and no use case, live
@@ -183,7 +190,7 @@ repository and in `dist/`, which a spec places in memory (`PackageDir` in
   at most the modules that work on values ([the list](./lntt-architecture.md#the-domain-data-errors-and-rules)),
   and the Effect form beside them reads and writes what they compute: the rules of the locks (`packages/lntt/src/worktree/domain/holder.ts`,
   `packages/lntt/src/ci/domain/lock.ts`), what the base reads from the names git and GitHub give
-  (`packages/lntt/src/base/names.ts`).
+  (`packages/lntt/src/branch/domain/base.ts`).
 - **A sequence of calls to tools with decisions between them is a generator** that yields the
   step it needs (a tool to run, a setup script, a pause, a file, the PATH, the files changed, a
   CircleCI configuration processed) and receives its result: the host adapters of `lntt

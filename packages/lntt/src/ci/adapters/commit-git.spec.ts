@@ -1,6 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { BranchBaseGit } from '../../branch/adapters/branch-base-git.ts'
 import { Gh, GhError, type GhOperations } from '../../platform/gh.ts'
 import { Git, GitError, type GitOperations } from '../../platform/git.ts'
 import { candidateConfigOf } from '../domain/candidate-config.ts'
@@ -10,7 +11,7 @@ import { LocalCommitGit } from './commit-git.ts'
 
 // A clone on feat/x, with origin/main fetched and src/a.ts changed against it.
 const clone = (answers: Partial<GitOperations> = {}, gh: Partial<GhOperations> = {}) =>
-  LocalCommitGit.pipe(Layer.provide(Layer.merge(repository(answers), Gh.memory(gh))))
+  LocalCommitGit.pipe(Layer.provide(BranchBaseGit), Layer.provide(Layer.merge(repository(answers), Gh.memory(gh))))
 
 const localEvent = (name: EventName, base: string, options?: EventOptions) =>
   Effect.flatMap(LocalCommit, (commit) => commit.event(name, base, options))

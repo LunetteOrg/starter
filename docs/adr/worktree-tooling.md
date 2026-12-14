@@ -85,7 +85,8 @@ small adapter that makes the calls it understands.
     `terminal wait --for tui-idle`, up to two minutes; Herdr's agent list, looked at once a
     second for a minute); one not ready by then gets no brief, and the start fails.
   - Herdr: `herdr agent start --kind` with the model and effort after `--`.
-- **One base, found one way** (`packages/lntt/src/base/base.ts`) by `lntt worktree start` on
+- **One base, found one way** (the `BranchBase` port, `packages/lntt/src/branch/ports/branch-base.ts`, on git by
+  `packages/lntt/src/branch/adapters/branch-base-git.ts`) by `lntt worktree start` on
   every host, `lntt review` and `lntt ci local`; an explicit `--base` wins in each
   (`origin/<base>`, else the branch of that name, which a stacked child's sibling may
   have only locally). Without `--base` the base is the open candidate when there is one,

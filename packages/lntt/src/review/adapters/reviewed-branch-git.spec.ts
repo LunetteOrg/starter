@@ -2,6 +2,7 @@ import { assert, describe, it } from '@effect/vitest'
 import * as ConfigProvider from 'effect/ConfigProvider'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { BranchBaseGit } from '../../branch/adapters/branch-base-git.ts'
 import { ProjectConfigMemory } from '../../config/adapters/memory.ts'
 import { Gh } from '../../platform/gh.ts'
 import { Git } from '../../platform/git.ts'
@@ -21,6 +22,7 @@ const over = (
   }: { git?: Parameters<typeof Git.memory>[0]; data?: Record<string, unknown>; invalid?: string | null } = {},
 ) =>
   ReviewedBranchGit.pipe(
+    Layer.provide(BranchBaseGit),
     Layer.provide(
       Layer.mergeAll(
         Git.memory({

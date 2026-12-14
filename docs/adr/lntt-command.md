@@ -181,7 +181,8 @@ rests on these criteria:
    read the branch rules (`branchRules`, from `delivery`) for the conventional name of a branch (`liveChildren` in
    `packages/lntt/src/messages/app/started.ts`); `lntt worktree start`,
    `lntt review` and `lntt ci local` read `delivery.candidate` to find a branch's base
-   (`projectBase` in `packages/lntt/src/base/base.ts`); `lntt retro add` reads
+   (the `BranchBase` port, `packages/lntt/src/branch/ports/branch-base.ts`, which reads
+   `delivery.candidate` through `candidateRules` in `packages/lntt/src/branch/domain/base.ts`); `lntt retro add` reads
    `delivery.candidate` and `delivery.pullRequest.retrospective` (`candidateConfigOf` in
    `packages/lntt/src/ci/domain/candidate-config.ts`, `retrospectiveRules` in
    `packages/lntt/src/pull-request/domain/retrospective.ts`). Every read validates the

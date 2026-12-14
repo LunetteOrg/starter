@@ -1,6 +1,6 @@
 // The agent a worktree starts and the host that creates the worktree, as plain rules: the host a
 // session runs in, an agent's arguments and its launch line, what a tool's refusal says. The
-// library exports them (src/index.ts); the host adapters (../adapters/host-steps.ts) use them.
+// library exports them (src/lib/index.ts); the host adapters (../adapters/host-steps.ts) use them.
 
 export type WorktreeHost = 'orca' | 'herdr' | 'git'
 

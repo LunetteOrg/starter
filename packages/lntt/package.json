@@ -12,8 +12,8 @@
   "homepage": "https://github.com/LunetteOrg/starter/tree/main/packages/lntt#readme",
   "bugs": "https://github.com/LunetteOrg/starter/issues",
   "exports": {
-    ".": "./src/index.ts",
-    "./ci": "./src/ci/index.ts",
+    ".": "./src/lib/index.ts",
+    "./ci": "./src/lib/ci.ts",
     "./schema.json": "./schema/config.schema.json",
     "./operator-schema.json": "./schema/operator.schema.json"
   },
@@ -50,12 +50,12 @@
     },
     "exports": {
       ".": {
-        "types": "./dist/src/index.d.ts",
-        "default": "./dist/src/index.js"
+        "types": "./dist/src/lib/index.d.ts",
+        "default": "./dist/src/lib/index.js"
       },
       "./ci": {
-        "types": "./dist/src/ci/index.d.ts",
-        "default": "./dist/src/ci/index.js"
+        "types": "./dist/src/lib/ci.d.ts",
+        "default": "./dist/src/lib/ci.js"
       },
       "./schema.json": "./schema/config.schema.json",
       "./operator-schema.json": "./schema/operator.schema.json"

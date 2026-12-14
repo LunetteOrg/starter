@@ -1,12 +1,11 @@
-// The branch under review in git, compared with the base every lntt command resolves
-// (../../base/base.ts), which may ask GitHub for the open candidate.
+// The branch under review in git, compared with the base every lntt command resolves (the branch
+// area's BranchBase port), which may ask GitHub for the open candidate.
 
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { BaseError, localRef, projectBase } from '../../base/base.ts'
-import { candidateRules } from '../../base/names.ts'
+import { candidateRules } from '../../branch/domain/base.ts'
+import { BaseError, BranchBase } from '../../branch/ports/branch-base.ts'
 import { ProjectConfig } from '../../config/ports/project-config.ts'
-import { Gh } from '../../platform/gh.ts'
 import { Git } from '../../platform/git.ts'
 import type { BranchRefs } from '../domain/prune.ts'
 import { BranchUnread, type CommitRange, ReviewedBranch } from '../ports/reviewed-branch.ts'
@@ -40,11 +39,9 @@ export function parseRefs(forEachRef: string, worktrees: string): BranchRefs {
 export const ReviewedBranchGit = Layer.effect(ReviewedBranch)(
   Effect.gen(function* () {
     const git = yield* Git
-    const gh = yield* Gh
+    const branchBase = yield* BranchBase
     const config = yield* ProjectConfig
-    const over = <A, E>(effect: Effect.Effect<A, E, Git | Gh>) =>
-      effect.pipe(Effect.provideService(Git, git), Effect.provideService(Gh, gh))
-    const base = Effect.flatMap(config.data, (data) => over(projectBase(candidateRules(data), 'head')))
+    const base = Effect.flatMap(config.data, (data) => branchBase.of(candidateRules(data), 'head'))
     const range = ({ from, to }: CommitRange) => `${from}..${to}`
     const commit = (rev: string) => git.verify(`${rev}^{commit}`).pipe(Effect.orElseSucceed(() => null))
 
@@ -61,7 +58,7 @@ export const ReviewedBranchGit = Layer.effect(ReviewedBranch)(
               const found = yield* base
               return { ref: found.ref, said: found.warning ?? `base ${found.reason}` }
             }
-            const ref = yield* over(localRef(given))
+            const ref = yield* branchBase.named(given)
             if (ref === null) {
               return yield* new BaseError({
                 message: `no ${given} or origin/${given} to compare the branch with: run git fetch origin, or check --base`,

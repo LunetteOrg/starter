@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, describe, it } from '@effect/vitest'
-import { resolveRefs } from '../index.ts'
-import { CACHE_FILE, DAY, GH_TIMEOUT_MS, LOOKUPS_AT_ONCE, type RefsRun } from './domain/refs.ts'
+import { CACHE_FILE, DAY, GH_TIMEOUT_MS, LOOKUPS_AT_ONCE, type RefsRun } from '../refs/domain/refs.ts'
+import { resolveRefs } from './refs.ts'
 
-// The library's resolveRefs (src/index.ts): the use case over the adapters of ./live.ts, git and gh
+// The library's resolveRefs (./refs.ts): the use case over the adapters of src/refs/live.ts, git and gh
 // run through a RefsRun, the cache on this machine's file system.
 
 const HOME = 'o/r'

@@ -15,7 +15,7 @@ import {
   runRound,
   type Spawn,
   unreadableFindings,
-} from '../../src/index.ts'
+} from '../../src/lib/index.ts'
 
 describe('what the library refuses', () => {
   test('a lens with no brief, an agent with no read-only mode and an output that is no answer throw an Error', () => {

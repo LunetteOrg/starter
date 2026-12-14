@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { candidateConfigOf } from '../../src/ci/domain/candidate-config.ts'
 import { validation } from '../../src/config/app/validate.ts'
-import { getValue } from '../../src/index.ts'
+import { getValue } from '../../src/lib/index.ts'
 import { findConfig, loadConfig, setValue } from './config-files.ts'
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '../../bin/lntt.ts')

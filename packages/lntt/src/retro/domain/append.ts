@@ -7,7 +7,7 @@
 // Plain logic, no node: module and no Effect: lntt check body reads isCandidate here. The
 // append is ../app/add.ts.
 
-import { candidateNumber } from '../../base/names.ts'
+import { candidateNumber } from '../../branch/domain/base.ts'
 
 // How many writes an append gets when reading it back does not find it.
 export const ATTEMPTS = 3

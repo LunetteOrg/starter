@@ -3,7 +3,7 @@
 // `lntt refs` loads this module with import() when it runs (./cli/refs.ts).
 //
 // refsOverRun is the same adapters with git and gh run through a RefsRun, the cache on this
-// machine's file system: what the library's resolveRefs (src/index.ts) runs on.
+// machine's file system: what the library's resolveRefs (src/lib/refs.ts) runs on.
 
 import * as NodeFileSystem from '@effect/platform-node-shared/NodeFileSystem'
 import * as NodeStdio from '@effect/platform-node-shared/NodeStdio'

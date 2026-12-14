@@ -1,5 +1,5 @@
 // spawnerOver: Effect's ChildProcessSpawner over a RefsRun, the function a script gives the
-// library's resolveRefs (src/index.ts) to run git and gh. It lets ./github.ts and ./cache-files.ts
+// library's resolveRefs (src/lib/refs.ts) to run git and gh. It lets ./github.ts and ./cache-files.ts
 // run over the script's processes as they run over Node's.
 
 import * as Effect from 'effect/Effect'
