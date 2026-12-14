@@ -265,9 +265,9 @@ test and their harness.
   layer says nothing about which port a program reaches or which technology an adapter wraps.
 - **Ports shaped by the technology** (`Gh.graphql`, `Git` commands). They tie each use case to
   GitHub and git, which the goals of `lntt` allow to change.
-- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saved about 35 ms at start:
-  `lntt get project.phase` took 158 ms on it and 193 ms on `effect/cli` (mean of 10 runs, three
-  series, `effect` 4.1.4, measured on the change that moved `config` to it, merged on 2026-12-01). It keeps a parser, help text and error handling per group to
+- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves part of what `effect/cli` costs at start
+  ([effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits) measures `lntt get`
+  and `lntt --help`). It keeps a parser, help text and error handling per group to
   maintain by hand.
 - **`--json` and `--query` as global flags of `lntt`.** A flag of the root command is written
   before the subcommand (`lntt --json board`), which breaks every script and hook that writes it
