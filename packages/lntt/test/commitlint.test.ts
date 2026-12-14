@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import lint from '@commitlint/lint'
 import load from '@commitlint/load'
-import { commitlintConfig } from '../src/index.ts'
+import { commitlintConfig } from '../src/lib/index.ts'
 
 let root: string
 

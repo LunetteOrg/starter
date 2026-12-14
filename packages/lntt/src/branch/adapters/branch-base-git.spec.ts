@@ -2,11 +2,13 @@ import { assert, describe, it } from '@effect/vitest'
 import * as ConfigProvider from 'effect/ConfigProvider'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { Gh, GhError, type GhOperations } from '../platform/gh.ts'
-import { Git, GitError } from '../platform/git.ts'
-import { clone } from '../testing/repository.ts'
+import { Gh, GhError, type GhOperations } from '../../platform/gh.ts'
+import { Git, GitError } from '../../platform/git.ts'
+import { clone } from '../../testing/repository.ts'
+import { BranchBase } from '../ports/branch-base.ts'
 import {
   type BaseLookup,
+  BranchBaseGit,
   candidateAt,
   githubCandidate,
   localRef,
@@ -14,7 +16,7 @@ import {
   remoteRef,
   repositoryDefault,
   resolveBase,
-} from './base.ts'
+} from './branch-base-git.ts'
 
 const CANDIDATE = { base: 'main', prefix: 'candidate/' }
 
@@ -327,6 +329,44 @@ describe('the open candidate, from GitHub', () => {
         base.warning,
         'the open candidate is unknown (gh repo view failed: no auth): the base is origin/main; give --base if the branch is on a candidate',
       )
+    }),
+  )
+})
+
+describe('BranchBaseGit, the port over these steps', () => {
+  const env = ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))
+
+  it.effect('each operation answers as its step does, on the git and gh it took', () =>
+    Effect.gen(function* () {
+      const c = clone()
+      c.detach('origin/candidate/13')
+      const gh = Gh.memory({
+        repository: Effect.succeed('org/repo'),
+        openPullRequests: () => Effect.succeed([{ number: 1, headRefName: 'candidate/13' }]),
+      })
+      const base = yield* BranchBase.pipe(Effect.provide(BranchBaseGit.pipe(Layer.provide(Layer.merge(c.layer(), gh)))))
+      const created = yield* base.of(CANDIDATE, 'new').pipe(Effect.provide(env))
+      assert.deepStrictEqual([created.branch, created.ref], ['candidate/13', 'origin/candidate/13'])
+      assert.strictEqual(yield* base.named('candidate/13'), 'origin/candidate/13')
+      assert.strictEqual(yield* base.named('nowhere'), null)
+      assert.strictEqual(yield* base.remote('main'), 'origin/main')
+      assert.strictEqual(yield* base.defaultBranch({ base: 'trunk', prefix: 'rc/' }), 'trunk')
+      assert.strictEqual(yield* base.defaultBranch(null), 'main')
+      assert.strictEqual(yield* base.repositoryDefault, 'main')
+      assert.strictEqual(yield* base.candidateAtHead('candidate/'), 'candidate/13')
+    }),
+  )
+
+  it.effect("what git says when it fails is the port's BaseError, with git's message", () =>
+    Effect.gen(function* () {
+      const failing = Git.memory({
+        pointingAt: () => Effect.fail(new GitError({ args: ['for-each-ref'], output: 'fatal: bad object' })),
+      })
+      const base = yield* BranchBase.pipe(
+        Effect.provide(BranchBaseGit.pipe(Layer.provide(Layer.merge(failing, Gh.memory({}))))),
+      )
+      const error = yield* Effect.flip(base.candidateAtHead('candidate/'))
+      assert.deepStrictEqual([error._tag, error.message], ['BaseError', 'git for-each-ref failed: fatal: bad object'])
     }),
   )
 })

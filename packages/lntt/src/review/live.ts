@@ -6,6 +6,7 @@ import { env } from 'node:process'
 import * as Digest from 'effect/crypto/Digest'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
+import { BranchBaseGit } from '../branch/adapters/branch-base-git.ts'
 import { ChecksLive } from '../check/live.ts'
 import { operatorProfileLive, ProjectConfigLive } from '../config/live.ts'
 import { messagesLive } from '../messages/live.ts'
@@ -33,7 +34,7 @@ export const ReviewLive = Layer.mergeAll(
   PromptTextsPackage,
   LedgerFs(homedir()).pipe(Layer.provide(operatorProfileLive(homedir()))),
   RoundProgressFile,
-  ReviewedBranchGit,
+  ReviewedBranchGit.pipe(Layer.provide(BranchBaseGit)),
   ReviewedTreeFs,
   SubagentsOrca(env),
   KeepAwakeCaffeinate,

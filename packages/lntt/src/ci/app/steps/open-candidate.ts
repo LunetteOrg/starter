@@ -3,7 +3,7 @@
 
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
-import { openCandidateOf } from '../../../base/names.ts'
+import { openCandidateOf } from '../../../branch/domain/base.ts'
 import { retroComment } from '../../../pull-request/domain/retrospective.ts'
 import { shortSha, workflowLine } from '../../domain/automation-line.ts'
 import {
@@ -27,7 +27,7 @@ export const openCandidates = Effect.fnUntraced(function* ({ repo, config }: Can
     .sort((a, b) => (candidateNumber(config, a.headRefName) ?? 0) - (candidateNumber(config, b.headRefName) ?? 0))
 })
 
-// The lowest open one, as the base reads it (src/base/names.ts).
+// The lowest open one, as the base reads it (src/branch/domain/base.ts).
 export const openCandidate = (run: CandidateRun) =>
   Effect.map(openCandidates(run), (prs) => openCandidateOf(prs, run.config.prefix))
 

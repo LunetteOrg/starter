@@ -8,7 +8,7 @@
 // waiting and closes the scope, which stops the group; so does an interrupt of the run. A command
 // that passed leaves what it started in the background running, as the cloud does for the job's
 // next steps; a command that failed takes its group with it. The library's Promise form is
-// `runJobs` in src/ci/index.ts.
+// `runJobs` in src/lib/ci.ts.
 
 import * as Clock from 'effect/Clock'
 import * as Deferred from 'effect/Deferred'

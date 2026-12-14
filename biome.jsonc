@@ -44,36 +44,18 @@
       "includes": ["packages/lntt/test/**"],
       "linter": { "domains": { "test": "none" } }
     },
-    // The areas that have taken the shape of docs/adr/lntt-architecture.md, platform/ and the
-    // shared src/ports/: no import cycle, and each folder imports only what the record's table
+    // lntt's code, in the shape of docs/adr/lntt-architecture.md: no import cycle anywhere, and each
+    // folder of an area, platform/ and the shared src/ports/ import only what the record's table
     // allows. Between areas, a file imports another area's domain/, ports/ and app/. A spec
-    // imports what it tests and its harness, so the folder rules leave the specs out.
+    // imports what it tests and its harness (src/testing/), so the folder rules leave the specs out.
     {
-      "includes": [
-        "packages/lntt/src/board/**",
-        "packages/lntt/src/branch/**",
-        "packages/lntt/src/check/**",
-        "packages/lntt/src/ci/**",
-        "packages/lntt/src/config/**",
-        "packages/lntt/src/messages/**",
-        "packages/lntt/src/pull-request/**",
-        "packages/lntt/src/refs/**",
-        "packages/lntt/src/retro/**",
-        "packages/lntt/src/review/**",
-        "packages/lntt/src/sync/**",
-        "packages/lntt/src/worktree/**",
-        "packages/lntt/src/lib/**",
-        "packages/lntt/src/platform/**",
-        "packages/lntt/src/ports/**",
-        "packages/lntt/src/main.ts"
-      ],
+      "includes": ["packages/lntt/src/**", "packages/lntt/bin/**"],
       "linter": { "rules": { "suspicious": { "noImportCycles": "error" } } }
     },
     {
       // domain/: data, errors and rules, domain/ files only, the package's schemas, data the
       // configuration's rules read, and the modules of Effect that work on values, one by one
-      // (docs/adr/lntt-architecture.md#the-domain-data-errors-and-rules). base/names.ts, the plain
-      // rules of the candidates' names, is shared across areas and not yet moved (#370).
+      // (docs/adr/lntt-architecture.md#the-domain-data-errors-and-rules).
       // review/prompts/, the texts its agents are asked with, is domain/ in a folder of its own.
       "includes": [
         "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/domain/**",
@@ -92,7 +74,6 @@
                       "../**",
                       "!../domain/**",
                       "!../../*/domain/**",
-                      "!../../base/names.ts",
                       "!../../../schema/*.json",
                       "node:*",
                       "effect",
@@ -145,8 +126,7 @@
     },
     {
       // app/: domain/, ports/, the shared src/ports/, Effect, and another area's domain/, ports/
-      // and app/, and the prompts review/app/ asks its agents (review/prompts/). The candidates'
-      // names come from base/ (#370). A use case with
+      // and app/, and the prompts review/app/ asks its agents (review/prompts/). A use case with
       // many steps keeps them in a folder of its own (ci/app/steps/), one level further down.
       "includes": [
         "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/app/**",
@@ -169,11 +149,9 @@
                       "!../../*/ports/**",
                       "!../../*/app/**",
                       "!../prompts/**",
-                      "!../../base/names.ts",
                       "!../../domain/**",
                       "!../../../*/domain/**",
                       "!../../../*/ports/**",
-                      "!../../../base/names.ts",
                       "node:*",
                       "@effect/**"
                     ],
@@ -187,8 +165,7 @@
       }
     },
     {
-      // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect. base/ (the base and
-      // the candidates read from git's refs) is shared across areas and not yet moved (#370).
+      // adapters/: domain/, ports/, the shared src/ports/, platform/, Effect.
       "includes": [
         "packages/lntt/src/{board,branch,check,ci,config,messages,pull-request,refs,retro,review,sync,worktree}/adapters/**",
         "!**/*.spec.ts",
@@ -211,8 +188,6 @@
                       "!../../*/domain/**",
                       "!../../*/ports/**",
                       "!../../platform/**",
-                      "!../../base/base.ts",
-                      "!../../base/names.ts",
                       "node:*"
                     ],
                     "message": "adapters/ import domain/, ports/, the shared src/ports/, platform/ and Effect (docs/adr/lntt-architecture.md)"

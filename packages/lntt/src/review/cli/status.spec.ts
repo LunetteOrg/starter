@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import { BRANCH, reviewWorld, SAVED_BLOCKER, stateOf } from '../../testing/review-branch.ts'
-import { lnttReview } from '../../testing/review-cli.ts'
+import { lnttReview } from '../../testing/review-command.ts'
 import { savedAt } from '../adapters/ledger-memory.ts'
 
 const NO_ROUND = 'lntt review: no round on feat/1/x yet'

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { INSTALL_HOOK, PLUGIN } from '../../src/index.ts'
+import { INSTALL_HOOK, PLUGIN } from '../../src/lib/index.ts'
 
 // The main path of the settings through the CLI, and the install hook run as the shell line it is;
 // what sync writes and the check reads: src/sync/domain/claude-settings.spec.ts, src/check/domain/synced.spec.ts.

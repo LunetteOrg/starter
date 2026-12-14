@@ -25,8 +25,7 @@ The goals of `lntt` are a board, a version control and a way of isolating work t
 replaced: GitHub Projects by GitLab or another tracker, git by Jujutsu, a worktree per issue by
 another way of isolating work, the history kept elsewhere until it is published.
 
-Every command's area has this shape. `packages/lntt/src/base/` (the branch names and the base of a
-branch) and `packages/lntt/src/host.ts` do not.
+Every command's area has this shape.
 
 ## Decision
 
@@ -54,14 +53,19 @@ that knows the technology.
 
 ### An area and its folders
 
-An area is a feature of `lntt`: `board`, `worktree`, `review`, `ci`, `local` (the project's
-app run on the machine), `check`, `config`, and the others its commands name. Its folder shows
+An area is a feature of `lntt`, named after its commands: `board`, `branch`, `check`, `ci`,
+`config`, `messages` (`lntt ask`, `inbox`, `answer`), `pull-request` (`lntt pr`), `refs`, `retro`,
+`review`, `sync` (`lntt sync`, `guide`) and `worktree` (`lntt worktree`, `env`). Its folder shows
 the hexagon:
 
 ```
 src/
-  main.ts                 the CLI: every area's command and the exit codes
-  lib/                    the library's Promise functions (review.ts)
+  main.ts                 the CLI: every area's command and the exit codes, with exit.ts (the drain
+                          before the process exits), run-command.ts (the runner and its teardown)
+                          and query.ts (--query's result)
+  lib/                    the library: index.ts (@lntt/lntt) and ci.ts (@lntt/lntt/ci), and the
+                          Promise functions they export (review.ts, refs.ts, commitlint.ts)
+  testing/                the specs' harness: memory file system and spawner, repositories, fixtures
   ports/                  what more than one area reads: WorkingDir, Stdin, PackageDir, --json and --query
   board/
     domain/               data, errors and rules: plain functions over values, nothing of the machine
@@ -88,22 +92,22 @@ src/
 | `platform/` | `platform/`, the shared `src/ports/`, Effect: no area |
 
 Between areas, a file imports another area's `domain/`, `ports/` and `app/`, never its
-`adapters/` or `cli/`, and the areas form no cycle: `ci` runs `local`'s use case, `local` imports
-nothing of `ci`.
+`adapters/` or `cli/`; only the composing files (`live.ts`, `main.ts`, `lib/`) take another
+area's adapters or live layers, as the table says, and the tests, which import what they test and
+their harness, another area's `memory` adapters included. The areas form no cycle. A piece several areas need lives in the
+area whose terms it is in, and the others reach it through that area's `domain/` and `ports/`:
+the base of a branch and the candidates' names are `branch`'s (`branch/domain/base.ts`, the port
+`BranchBase`), which the adapters of `ci`, `review` and `worktree` take, and `branch` imports
+nothing of them.
 
 A file has one responsibility: one that needs an "and" to be described is two files. Biome
-enforces the graph: `noImportCycles` for cycles, `noRestrictedImports` per folder for the table
-above, each turned on for an area when its code takes this shape, and for `platform/` and the
-shared `src/ports/`. Biome reads an `import()` as an
+enforces the graph: `noImportCycles` on the whole package, `noRestrictedImports` per folder for
+the table above, on every area, `platform/` and the shared `src/ports/`. Biome reads an `import()` as an
 import: the `import()` of `app/` and `live.ts` in `cli/` carries a `biome-ignore` that names this
 record, so a static one still fails.
 
-An area takes this shape in one change, with its tests and the passages of the other records
-that describe its code. Before that change, new code in the area (a new command, a new use case)
-takes this shape beside the code that has not moved; a fix to existing code keeps the shape of
-the code it fixes. A piece shared across areas that has not moved yet (`base/names.ts`) is
-imported from where it is, as a named exception to the table in `biome.jsonc` with the issue
-that moves it.
+A new area takes this shape from its first change, with its tests, its folders in the rules of
+`biome.jsonc` and the passages of the other records that describe its code.
 
 ### The domain: data, errors and rules
 
@@ -196,17 +200,16 @@ that moves it.
   [effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits)'s.
 - **The library's place is `lib/`:** its `Promise` functions (`askAll`, `runRound`) run a
   use case with its live layers, and a function whose domain form gives a `Result` throws an `Error`
-  (`reviewConfig`). No file in an area imports `lib/`. Three of its
-  modules are outside that folder: its two indexes, `src/index.ts` and `src/ci/index.ts` (which holds
-  `runJobs`), and `src/commitlint.ts` (`commitlintConfig()`).
+  (`reviewConfig`). No file in an area imports `lib/`. Its two indexes are the package's `exports`:
+  `lib/index.ts` is `@lntt/lntt`, `lib/ci.ts` is `@lntt/lntt/ci` (which holds `runJobs`).
 
 ### Names
 
 An exported name says what it is read alone, in an import or a search across the package:
 `ReviewVerdict`, `ReadyVerdict`, `LockVerdict`; `AgentsFile`, `AgentProcess`, the port `Agents`.
 A short name stays inside the `domain/` file that defines it. The one exception is the library's
-public names, a contract with the scripts that import them: `src/index.ts` exports an area's name
-under the public one where the two differ (`AgentReply` as `Reply`).
+public names, a contract with the scripts that import them: `src/lib/index.ts` exports an area's
+name under the public one where the two differ (`AgentReply` as `Reply`, `SessionHost` as `Host`).
 
 ### Tests
 
@@ -262,8 +265,9 @@ test and their harness.
   layer says nothing about which port a program reaches or which technology an adapter wraps.
 - **Ports shaped by the technology** (`Gh.graphql`, `Git` commands). They tie each use case to
   GitHub and git, which the goals of `lntt` allow to change.
-- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves some tens of
-  milliseconds at start, and keeps a parser, help text and error handling per group to
+- **A dispatcher and parsers of `lntt`'s own**, with a usage error before Effect loads. It saves part of what `effect/cli` costs at start
+  ([effect-in-lntt](./effect-in-lntt.md#how-a-command-runs-is-interrupted-and-exits) measures `lntt get`
+  and `lntt --help`). It keeps a parser, help text and error handling per group to
   maintain by hand.
 - **`--json` and `--query` as global flags of `lntt`.** A flag of the root command is written
   before the subcommand (`lntt --json board`), which breaks every script and hook that writes it

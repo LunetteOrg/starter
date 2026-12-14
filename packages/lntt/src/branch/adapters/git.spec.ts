@@ -1,14 +1,21 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
+import { Gh } from '../../platform/gh.ts'
 import { repository } from '../../testing/repository.ts'
 import { Checkout } from '../ports/checkout.ts'
+import { BranchBaseGit } from './branch-base-git.ts'
 import { CheckoutGit } from './git.ts'
 
-// CheckoutGit over git in memory (src/testing/repository.ts).
+// CheckoutGit over git in memory (src/testing/repository.ts), with the base's own adapter on it.
 const on =
   (repo: ReturnType<typeof repository>) =>
   <A, E>(program: Effect.Effect<A, E, Checkout>) =>
-    program.pipe(Effect.provide(CheckoutGit), Effect.provide(repo.layer()))
+    program.pipe(
+      Effect.provide(CheckoutGit),
+      Effect.provide(BranchBaseGit),
+      Effect.provide(repo.layer()),
+      Effect.provide(Gh.memory({})),
+    )
 
 describe('CheckoutGit', () => {
   it.effect('the current branch, whether a name is taken, and the rename', () =>

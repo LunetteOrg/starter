@@ -38,9 +38,9 @@ const IDENTIFIER = [
 async function commits(cwd: string): Promise<Commits> {
   const [Effect, { ProjectConfig }, { ProjectConfigLive }, { WorkingDir }] = await Promise.all([
     import('effect/Effect'),
-    import('./config/ports/project-config.ts'),
-    import('./config/live.ts'),
-    import('./ports/working-dir.ts'),
+    import('../config/ports/project-config.ts'),
+    import('../config/live.ts'),
+    import('../ports/working-dir.ts'),
   ])
   const read = Effect.flatMap(ProjectConfig, (config) => config.data).pipe(
     Effect.map((data) => (data.delivery as { commits?: Commits } | undefined)?.commits ?? {}),

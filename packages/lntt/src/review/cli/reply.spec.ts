@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest'
 import * as Effect from 'effect/Effect'
 import { BLOCKER, reviewWorld } from '../../testing/review-branch.ts'
-import { lnttReview } from '../../testing/review-cli.ts'
+import { lnttReview } from '../../testing/review-command.ts'
 
 // A branch whose round left one note open, f1; `commit` one after it.
 const withNote = (commit = false) =>
